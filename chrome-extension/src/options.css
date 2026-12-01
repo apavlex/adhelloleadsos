@@ -108,13 +108,18 @@ label span {
   font-weight: 600;
 }
 
-input {
+input,
+select.folder-select {
   width: 100%;
   border: 1px solid #d1d5db;
   border-radius: 8px;
   padding: 10px 12px;
   font: inherit;
   background: #fff;
+}
+
+.folder-new-wrap.hidden {
+  display: none;
 }
 
 button[type='submit'] {

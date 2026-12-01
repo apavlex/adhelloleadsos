@@ -918,6 +918,27 @@ router.post('/import-csv', apiKeyAuth, express.json({ limit: '15mb' }), async (r
 // ── 8. STATUS / HEALTH ────────────────────────────────────────────────────────
 
 /**
+ * GET /autonomous/folders
+ * Existing pipeline folders so the Chrome extension can save into one
+ * instead of typing a new name.
+ */
+router.get('/folders', apiKeyAuth, async (req, res, next) => {
+  try {
+    const wid = workspaceId(req);
+    const rows = await dbService.listFoldersLite(wid);
+    const folders = (rows || [])
+      .map((f) => ({
+        key: String(f.key || ''),
+        name: String(f.name || '').trim(),
+      }))
+      .filter((f) => f.name);
+    res.json({ success: true, folders });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /autonomous/workspaces
  * List workspaces the extension user can save into (requires x-user-email when multi-workspace).
  */

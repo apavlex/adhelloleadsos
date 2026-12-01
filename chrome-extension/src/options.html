@@ -54,11 +54,17 @@
 
     <section class="help">
       <h2>Import a lead list</h2>
-      <p class="help-lead">Upload a CSV or Excel file and file every row into a folder (created automatically if it does not exist).</p>
+      <p class="help-lead">Upload a CSV and file every row into a folder you already have. Create a new one only if you need it.</p>
       <form id="importForm">
         <label>
-          <span>Folder name</span>
-          <input type="text" name="importFolderName" required placeholder="e.g. Vancouver flooring — March" />
+          <span>Folder</span>
+          <select name="importFolderSelect" id="importFolderSelect" class="folder-select" required>
+            <option value="">Loading folders…</option>
+          </select>
+        </label>
+        <label id="importFolderNewWrap" class="folder-new-wrap hidden">
+          <span>New folder name</span>
+          <input type="text" name="importFolderName" placeholder="e.g. Vancouver flooring — March" autocomplete="off" />
         </label>
         <label>
           <span>CSV / Excel file</span>
@@ -90,6 +96,7 @@
     </section>
   </main>
   <script src="theme.js"></script>
+  <script src="folder-picker.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

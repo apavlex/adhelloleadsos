@@ -73,15 +73,13 @@ async function load() {
   if (form.showSaveLeadFab) {
     form.showSaveLeadFab.checked = stored.showSaveLeadFab !== false;
   }
-  if (importForm) {
-    importForm.importFolderName.value = stored.defaultFolderName || '';
-  }
   await refreshWorkspaceLists({
     apiBaseUrl: form.apiBaseUrl.value.trim().replace(/\/+$/, ''),
     apiKey: form.apiKey.value.trim(),
     accountEmail: form.accountEmail.value.trim().toLowerCase(),
     workspaceId: form.workspaceId.value.trim() || 'default',
   });
+  await refreshImportFolders(stored.defaultFolderName || '');
 }
 
 form.addEventListener('submit', async (e) => {
@@ -90,6 +88,7 @@ form.addEventListener('submit', async (e) => {
   await chrome.storage.sync.set(next);
   statusEl.textContent = 'Settings saved.';
   await refreshWorkspaceLists(next);
+  await refreshImportFolders(next.defaultFolderName);
   setTimeout(() => { statusEl.textContent = ''; }, 2500);
 });
 
@@ -140,11 +139,46 @@ form.showSaveLeadFab?.addEventListener('change', async () => {
 
 form.workspaceId?.addEventListener('change', () => {
   refreshThemeFromForm().catch(() => {});
+  refreshImportFolders().catch(() => {});
 });
 headerWorkspaceSelect?.addEventListener('change', () => {
   form.workspaceId.value = headerWorkspaceSelect.value;
   refreshThemeFromForm().catch(() => {});
+  refreshImportFolders().catch(() => {});
 });
+
+const importFolderSelect = document.getElementById('importFolderSelect');
+const importFolderNewWrap = document.getElementById('importFolderNewWrap');
+
+function syncOptionsFolderNew() {
+  if (!window.AdHelloFolderPicker) return;
+  window.AdHelloFolderPicker.syncNew(importFolderSelect, importFolderNewWrap, importForm?.importFolderName);
+}
+
+importFolderSelect?.addEventListener('change', syncOptionsFolderNew);
+
+async function refreshImportFolders(preferredName) {
+  if (!importFolderSelect || !window.AdHelloFolderPicker) return;
+  const cfg = readFormSettings();
+  let folders = [];
+  if (cfg.apiKey) {
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: 'GET_FOLDERS',
+        workspaceId: cfg.workspaceId,
+      });
+      if (res?.ok) folders = res.data?.folders || [];
+    } catch (_) {
+      folders = [];
+    }
+  }
+  window.AdHelloFolderPicker.render(importFolderSelect, folders, {
+    preferredName: preferredName || '',
+    allowDefault: false,
+    wrap: importFolderNewWrap,
+    input: importForm?.importFolderName || null,
+  });
+}
 
 function readFileAsText(file) {
   return new Promise((resolve, reject) => {
@@ -160,10 +194,17 @@ importForm?.addEventListener('submit', async (e) => {
   importStatusEl.textContent = '';
   importStatusEl.className = 'status';
 
-  const folderName = importForm.importFolderName.value.trim();
+  const folderError = window.AdHelloFolderPicker
+    ? window.AdHelloFolderPicker.selectionError(importFolderSelect, importForm.importFolderName, {
+        allowDefault: false,
+      })
+    : '';
+  const folderName = window.AdHelloFolderPicker
+    ? window.AdHelloFolderPicker.chosenName(importFolderSelect, importForm.importFolderName)
+    : importForm.importFolderName.value.trim();
   const file = importForm.importFile.files && importForm.importFile.files[0];
-  if (!folderName) {
-    importStatusEl.textContent = 'Folder name is required.';
+  if (folderError || !folderName) {
+    importStatusEl.textContent = folderError || 'Choose a folder.';
     importStatusEl.className = 'status status--error';
     return;
   }
@@ -199,8 +240,8 @@ importForm?.addEventListener('submit', async (e) => {
     const folderLabel = data.folderName ? ` into “${data.folderName}”` : '';
     importStatusEl.textContent = `Imported ${data.created || 0} lead(s)${folderLabel}${data.failed ? ` · ${data.failed} failed` : ''}.`;
     importStatusEl.className = 'status status--ok';
-    importForm.reset();
-    importForm.importFolderName.value = folderName;
+    importForm.importFile.value = '';
+    await refreshImportFolders(data.folderName || folderName);
   } catch (err) {
     importStatusEl.textContent = err.message || 'Import failed';
     importStatusEl.className = 'status status--error';

@@ -969,6 +969,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === 'GET_FOLDERS') {
+    apiFetch('/autonomous/folders', {}, message.workspaceId)
+      .then((data) => sendResponse({ ok: true, data }))
+      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
+    return true;
+  }
+
   if (message?.type === 'GET_REENRICH_QUEUE') {
     getReEnrichQueue(message)
       .then((data) => sendResponse({ ok: true, data }))

@@ -442,13 +442,19 @@ label span {
 }
 
 input,
-textarea {
+textarea,
+select.folder-select {
   width: 100%;
   max-width: 100%;
   border: 1px solid #d1d5db;
   border-radius: 8px;
   padding: 8px 10px;
   font: inherit;
+  background: #fff;
+}
+
+.folder-new-wrap.hidden {
+  display: none;
 }
 
 input[type='file'] {

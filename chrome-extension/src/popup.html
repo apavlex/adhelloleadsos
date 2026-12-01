@@ -59,7 +59,13 @@
         </label>
         <label>
           <span>Folder</span>
-          <input type="text" name="folderName" placeholder="Chrome Extension (default)" />
+          <select name="folderSelect" id="folderSelect" class="folder-select">
+            <option value="">Loading folders…</option>
+          </select>
+        </label>
+        <label id="saveFolderNewWrap" class="folder-new-wrap hidden">
+          <span>New folder name</span>
+          <input type="text" name="folderName" placeholder="e.g. Gig Harbor electricians" autocomplete="off" />
         </label>
         <label>
           <span>Source</span>
@@ -217,8 +223,14 @@
       <p id="bulkMapsHint" class="bulk-maps-hint">Checking active tab…</p>
       <form id="bulkForm">
         <label>
-          <span>Folder name</span>
-          <input type="text" name="bulkFolderName" required placeholder="e.g. Gig Harbor electricians — March" />
+          <span>Folder</span>
+          <select name="bulkFolderSelect" id="bulkFolderSelect" class="folder-select" required>
+            <option value="">Loading folders…</option>
+          </select>
+        </label>
+        <label id="bulkFolderNewWrap" class="folder-new-wrap hidden">
+          <span>New folder name</span>
+          <input type="text" name="bulkFolderName" placeholder="e.g. Gig Harbor electricians — March" autocomplete="off" />
         </label>
         <label class="bulk-check-row">
           <input type="checkbox" name="bulkScrollAll" id="bulkScrollAll" checked />
@@ -228,7 +240,7 @@
           <input type="checkbox" name="bulkEnrichDetails" id="bulkEnrichDetails" checked />
           <span id="bulkEnrichDetailsLabel">After import, fetch websites in parallel (<strong>5 Maps tabs</strong> at once)</span>
         </label>
-        <p class="bulk-folder-note">Leads are saved to the folder above first. The floating <strong>Save lead</strong> button saves one at a time to your default folder in Settings — not the bulk folder.</p>
+        <p class="bulk-folder-note">Leads go into the folder you pick. Choose an existing one, or <strong>Create new folder…</strong> at the bottom of the list. The floating <strong>Save lead</strong> button still uses your default folder in Settings.</p>
         <div class="popup-form-actions popup-form-actions--top">
           <button type="submit" id="bulkRunBtnTop">Scrape &amp; import to AdHello</button>
         </div>
@@ -255,8 +267,14 @@
           <button type="submit" id="importBtnTop">Import list to AdHello</button>
         </div>
         <label>
-          <span>Folder name</span>
-          <input type="text" name="importFolderName" required placeholder="e.g. Vancouver flooring — March" />
+          <span>Folder</span>
+          <select name="importFolderSelect" id="importFolderSelect" class="folder-select" required>
+            <option value="">Loading folders…</option>
+          </select>
+        </label>
+        <label id="importFolderNewWrap" class="folder-new-wrap hidden">
+          <span>New folder name</span>
+          <input type="text" name="importFolderName" placeholder="e.g. Vancouver flooring — March" autocomplete="off" />
         </label>
         <label>
           <span>CSV file</span>
@@ -270,6 +288,7 @@
     </div>
   </main>
   <script src="theme.js"></script>
+  <script src="folder-picker.js"></script>
   <script src="address-utils.js"></script>
   <script src="popup.js"></script>
 </body>

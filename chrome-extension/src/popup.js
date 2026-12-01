@@ -21,7 +21,7 @@ const workspaceThemeRow = document.getElementById('workspaceThemeRow');
 const showSaveLeadFabEl = document.getElementById('showSaveLeadFab');
 const findLoyaltyBtn = document.getElementById('findLoyaltyBtn');
 const loyaltyStatusEl = document.getElementById('loyaltyStatus');
-const EXT_VERSION = '1.9.14';
+const EXT_VERSION = '1.9.16';
 const PARALLEL_LABEL = '5 at a time';
 
 let bulkRunning = false;
@@ -552,7 +552,6 @@ function fillForm(lead, defaultFolderName) {
   form.baths.value = lead.listingBaths ?? lead.listing?.baths ?? '';
   form.sqft.value = lead.listingSqft ?? lead.listing?.sqft ?? '';
   form.note.value = lead.note || '';
-  if (defaultFolderName) form.folderName.value = defaultFolderName;
   form.address.value =
     lead.address && lead.address !== 'N/A' ? cleanAddress(lead.address) : '';
   form.city.value = lead.city || '';
@@ -612,6 +611,89 @@ function fillForm(lead, defaultFolderName) {
 
 function getSelectedWorkspaceId() {
   return workspaceSelect?.value || cachedSettings?.workspaceId || 'default';
+}
+
+const saveFolderPicker = {
+  select: () => document.getElementById('folderSelect'),
+  wrap: () => document.getElementById('saveFolderNewWrap'),
+  input: () => form?.folderName || null,
+  allowDefault: true,
+};
+const bulkFolderPicker = {
+  select: () => document.getElementById('bulkFolderSelect'),
+  wrap: () => document.getElementById('bulkFolderNewWrap'),
+  input: () => bulkForm?.bulkFolderName || null,
+  allowDefault: false,
+};
+const importFolderPicker = {
+  select: () => document.getElementById('importFolderSelect'),
+  wrap: () => document.getElementById('importFolderNewWrap'),
+  input: () => importForm?.importFolderName || null,
+  allowDefault: false,
+};
+const folderPickers = [saveFolderPicker, bulkFolderPicker, importFolderPicker];
+
+function wireFolderPickers() {
+  if (!window.AdHelloFolderPicker) return;
+  folderPickers.forEach((picker) => {
+    picker.select()?.addEventListener('change', () => {
+      window.AdHelloFolderPicker.syncNew(picker.select(), picker.wrap(), picker.input());
+    });
+  });
+}
+
+function renderFolderPicker(picker, folders, preferredName) {
+  if (!window.AdHelloFolderPicker) return;
+  window.AdHelloFolderPicker.render(picker.select(), folders, {
+    preferredName,
+    allowDefault: picker.allowDefault,
+    defaultLabel: 'Default folder',
+    wrap: picker.wrap(),
+    input: picker.input(),
+  });
+}
+
+async function rememberFolderChoice(workspaceId, name) {
+  const folderName = String(name || '').trim();
+  if (!folderName) return;
+  const wid = workspaceId || 'default';
+  const stored = await chrome.storage.local.get('lastFolderByWorkspace');
+  const map = { ...(stored.lastFolderByWorkspace || {}), [wid]: folderName };
+  await chrome.storage.local.set({ lastFolderByWorkspace: map });
+}
+
+async function loadFolderPickers(workspaceId, preferredName) {
+  const wid = workspaceId || 'default';
+  let remembered = '';
+  try {
+    const stored = await chrome.storage.local.get('lastFolderByWorkspace');
+    remembered = (stored.lastFolderByWorkspace || {})[wid] || '';
+  } catch (_) {
+    remembered = '';
+  }
+  let folders = [];
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'GET_FOLDERS', workspaceId: wid });
+    if (res?.ok) folders = res.data?.folders || [];
+  } catch (_) {
+    folders = [];
+  }
+  const preferred = remembered || preferredName || '';
+  folderPickers.forEach((picker) => renderFolderPicker(picker, folders, preferred));
+}
+
+function folderNameFrom(picker) {
+  if (!window.AdHelloFolderPicker) return String(picker.input()?.value || '').trim();
+  return window.AdHelloFolderPicker.chosenName(picker.select(), picker.input());
+}
+
+function folderErrorFrom(picker) {
+  if (!window.AdHelloFolderPicker) {
+    return folderNameFrom(picker) || picker.allowDefault ? '' : 'Choose a folder.';
+  }
+  return window.AdHelloFolderPicker.selectionError(picker.select(), picker.input(), {
+    allowDefault: picker.allowDefault,
+  });
 }
 
 async function persistWorkspaceSelection(workspaceId) {
@@ -675,6 +757,7 @@ workspaceSelect?.addEventListener('change', async () => {
   const ws = await window.AdHelloTheme.fetchAndApplyTheme(nextSettings);
   const swatch = document.getElementById('workspaceThemeSwatch');
   if (swatch && ws?.accentColor) swatch.style.backgroundColor = ws.accentColor;
+  await loadFolderPickers(wid, nextSettings.defaultFolderName || '');
 });
 
 async function init() {
@@ -683,11 +766,6 @@ async function init() {
   const hasKey = !!settings.apiKey;
   const defaultFolderName = settings.defaultFolderName || '';
   setupNotice.classList.toggle('hidden', hasKey);
-  if (defaultFolderName) {
-    form.folderName.value = defaultFolderName;
-    if (importForm) importForm.importFolderName.value = defaultFolderName;
-    if (bulkForm) bulkForm.bulkFolderName.value = defaultFolderName;
-  }
 
   if (showSaveLeadFabEl) {
     showSaveLeadFabEl.checked = settings.showSaveLeadFab !== false;
@@ -697,6 +775,12 @@ async function init() {
     settings = await loadWorkspacePicker(settings);
   } else if (window.AdHelloTheme && settings) {
     await window.AdHelloTheme.fetchAndApplyTheme(settings);
+  }
+
+  if (hasKey) {
+    await loadFolderPickers(settings.workspaceId || 'default', defaultFolderName);
+  } else {
+    folderPickers.forEach((picker) => renderFolderPicker(picker, [], defaultFolderName));
   }
 
   refreshBulkMapsHint();
@@ -733,7 +817,6 @@ async function init() {
   } catch (err) {
     platformLabel.textContent = 'Could not read this page. Save from this popup, or enable the on-page button in Settings.';
     setStatus(err.message, 'error');
-    if (defaultFolderName) form.folderName.value = defaultFolderName;
     await detectActiveFacebookGroup().catch(() => {});
   }
 }
@@ -788,7 +871,12 @@ form.addEventListener('submit', async (e) => {
       sourceChannel: String(form.sourceChannel?.value || base?.sourceChannel || '').trim(),
       ...loyaltyFieldsFromResult(lastLoyaltyResult),
     });
-    const folderName = form.folderName.value.trim();
+    const folderError = folderErrorFrom(saveFolderPicker);
+    if (folderError) {
+      setStatus(folderError, 'error');
+      return;
+    }
+    const folderName = folderNameFrom(saveFolderPicker);
     if (folderName) payload.folderName = folderName;
 
     const res = await chrome.runtime.sendMessage({
@@ -811,6 +899,9 @@ form.addEventListener('submit', async (e) => {
           : '';
     setStatus(`Saved (${res.data?.key || 'ok'})${mergeNote}${folderNote}`, 'success');
     saveSucceeded = true;
+    if (folderName) {
+      await rememberFolderChoice(getSelectedWorkspaceId(), res.data?.folderName || folderName);
+    }
     saveButtons.forEach((btn) => {
       btn.textContent = 'Saved';
     });
@@ -875,11 +966,12 @@ async function runBulkScrapeSubmit(e) {
     bulkProgressEl.classList.remove('bulk-progress--active');
   }
 
-  const folderName = bulkForm.bulkFolderName.value.trim();
+  const folderError = folderErrorFrom(bulkFolderPicker);
+  const folderName = folderNameFrom(bulkFolderPicker);
   const scrollAll = !!bulkForm.bulkScrollAll?.checked;
   const enrichDetails = !!bulkForm.bulkEnrichDetails?.checked;
-  if (!folderName) {
-    setBulkStatus('Folder name is required.', 'error');
+  if (folderError) {
+    setBulkStatus(folderError, 'error');
     return;
   }
 
@@ -924,6 +1016,8 @@ async function runBulkScrapeSubmit(e) {
       `Imported ${data.companiesCount || 0} ${noun} (${parts.join(', ')}) into “${folderLabel}”.${enrichNote} Check Pipeline → Folders.`,
       'success',
     );
+    await rememberFolderChoice(getSelectedWorkspaceId(), folderLabel);
+    await loadFolderPickers(getSelectedWorkspaceId(), folderLabel);
     if (bulkProgressEl) bulkProgressEl.textContent = '';
   } catch (err) {
     setBulkStatus(err.message || 'Bulk scrape failed', 'error');
@@ -939,9 +1033,10 @@ bulkForm?.addEventListener('submit', runBulkScrapeSubmit);
 async function runReEnrichFolder() {
   if (bulkRunning || reEnrichRunning || websiteEnrichRunning) return;
 
-  const folderName = bulkForm.bulkFolderName.value.trim();
-  if (!folderName) {
-    setBulkStatus('Folder name is required.', 'error');
+  const folderError = folderErrorFrom(bulkFolderPicker);
+  const folderName = folderNameFrom(bulkFolderPicker);
+  if (folderError) {
+    setBulkStatus(folderError, 'error');
     return;
   }
 
@@ -1087,10 +1182,11 @@ importForm?.addEventListener('submit', async (e) => {
   importStatusEl.textContent = '';
   importStatusEl.className = 'status';
 
-  const folderName = importForm.importFolderName.value.trim();
+  const folderError = folderErrorFrom(importFolderPicker);
+  const folderName = folderNameFrom(importFolderPicker);
   const file = importForm.importFile.files && importForm.importFile.files[0];
-  if (!folderName) {
-    importStatusEl.textContent = 'Folder name is required.';
+  if (folderError) {
+    importStatusEl.textContent = folderError;
     importStatusEl.className = 'status status--error';
     return;
   }
@@ -1119,9 +1215,12 @@ importForm?.addEventListener('submit', async (e) => {
     });
     if (!res?.ok) throw new Error(res?.error || 'Import failed');
     const data = res.data || {};
-    importStatusEl.textContent = `Imported ${data.created || 0} lead(s) into “${data.folderName || folderName}”.`;
+    const savedFolder = data.folderName || folderName;
+    importStatusEl.textContent = `Imported ${data.created || 0} lead(s) into “${savedFolder}”.`;
     importStatusEl.className = 'status status--success';
     importForm.importFile.value = '';
+    await rememberFolderChoice(getSelectedWorkspaceId(), savedFolder);
+    await loadFolderPickers(getSelectedWorkspaceId(), savedFolder);
   } catch (err) {
     importStatusEl.textContent = err.message || 'Import failed';
     importStatusEl.className = 'status status--error';
@@ -1830,4 +1929,5 @@ document.getElementById('saveGroupBtn')?.addEventListener('click', async () => {
   }
 });
 
+wireFolderPickers();
 init();

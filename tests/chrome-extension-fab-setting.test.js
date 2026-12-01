@@ -32,7 +32,7 @@ test('options and popup expose Show Save lead button on pages toggle', () => {
 
   const popupJs = readExt('src/popup.js');
   assert.match(popupJs, /chrome\.storage\.sync\.set\(\{\s*showSaveLeadFab:/);
-  assert.match(popupJs, /EXT_VERSION = '1\.9\.14'/);
+  assert.match(popupJs, /EXT_VERSION = '1\.9\.16'/);
 });
 
 test('content script skips FAB when showSaveLeadFab is off and reacts to storage', () => {
@@ -45,9 +45,9 @@ test('content script skips FAB when showSaveLeadFab is off and reacts to storage
   assert.doesNotMatch(content, /buildPanel\(extractLeadFromPage\(\)\);\s*\}\)\(\);/);
 });
 
-test('manifest is 1.9.14 and still injects extractors for popup save', () => {
+test('manifest is 1.9.16 and still injects extractors for popup save', () => {
   const manifest = JSON.parse(readExt('manifest.json'));
-  assert.equal(manifest.version, '1.9.14');
+  assert.equal(manifest.version, '1.9.16');
   const scripts = manifest.content_scripts[0].js;
   assert.ok(scripts.includes('src/extractors.js'));
   assert.ok(scripts.includes('src/zillow-bulk-scrape.js'));
