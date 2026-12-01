@@ -135,6 +135,14 @@ test('light pages skip softphone helper scripts in head (lazy on dialer open)', 
   // Absolute fallback only — idle callback was firing right after paint and frosting hydrate.
   assert.doesNotMatch(navScripts, /requestIdleCallback\(boot/);
   assert.match(navScripts, /setTimeout\(boot,\s*15000\)/);
+  // A missing ">" on search-engine-toggle's </script made the deferred boot IIFE
+  // parse as body text. The shell grid then painted it down the sidebar (Folders,
+  // Reviews, SEO, Reports) — visible source on every workspace, including HomeElk.
+  assert.match(
+    navScripts,
+    /search-engine-toggle\.js\?v=<%= typeof assetVersion !== 'undefined' \? assetVersion : '1' %>" defer><\/script>/,
+  );
+  assert.doesNotMatch(navScripts, /<\/script(?!\s*>)/);
 });
 
 test('opportunities board does not load maps scripts', () => {
