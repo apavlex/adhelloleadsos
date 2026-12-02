@@ -137,6 +137,22 @@ test('login page clears Sign-in loading on every pageshow', () => {
   assert.match(html, /pageshow/);
   assert.match(html, /setLoading\(false\)/);
   assert.doesNotMatch(html, /if \(e\.persisted\) setLoading\(false\)/);
+  // Chrome drops <a> navigation if the click handler sets pointer-events:none.
+  // Follow the link ourselves, and unlock if this page is still here.
+  assert.match(html, /window\.location\.assign\(href\)/);
+  assert.match(html, /STALL_MS = 12000/);
+  assert.match(html, /Google didn't open/);
+});
+
+test('oauth callback does not scan leads before the redirect', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  const start = server.indexOf('async function (req, res) {');
+  assert.ok(start > 0);
+  const slice = server.slice(start, server.indexOf('res.redirect(safe);', start));
+  assert.match(slice, /activeWorkspaceId/);
+  assert.doesNotMatch(slice, /getAllLeads\(/);
 });
 
 test('withWorkspace light path covers post-login /today', () => {

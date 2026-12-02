@@ -351,8 +351,9 @@ app.get(
     if (req.session) delete req.session.returnTo;
     const safe =
       typeof dest === 'string' && dest.startsWith('/') && !dest.startsWith('//') ? dest : '/today';
-    // Seed session workspace + start lead warm before redirect so /today can paint
-    // without waiting on switcher N×getWorkspace (desktop "login stuck" symptom).
+    // Seed the session workspace before redirect so /today can paint without
+    // switcher N×getWorkspace. Do not scan leads here — a cold getAllLeads
+    // blocks the event loop and the browser stays on "Signing you in…".
     try {
       const email =
         (req.user && req.user.emails && req.user.emails[0] && req.user.emails[0].value) ||
@@ -364,11 +365,6 @@ app.get(
         if (wid && req.session) {
           req.session.activeWorkspaceId = wid;
           req.session.workspaceId = wid;
-        }
-        if (wid) {
-          void dbService.getAllLeads(wid).catch((e) => {
-            console.warn('[Google OAuth] post-login lead warm failed:', e && e.message);
-          });
         }
       }
     } catch (e) {
