@@ -220,6 +220,47 @@ describe('public business directory', () => {
     assert.equal(unpubSel.changed, 2);
   });
 
+  it('bulk remove deletes only the selected directory listings', async () => {
+    await dbService.saveLead({
+      key: 'lead:dir_keep_bulk',
+      workspaceId: WID,
+      title: 'Keep This Listing',
+      city: 'Vancouver',
+      state: 'WA',
+    });
+    await dbService.saveLead({
+      key: 'lead:dir_drop_a',
+      workspaceId: WID,
+      title: 'Drop A',
+      city: 'Vancouver',
+      state: 'WA',
+    });
+    await dbService.saveLead({
+      key: 'lead:dir_drop_b',
+      workspaceId: WID,
+      title: 'Drop B',
+      city: 'Camas',
+      state: 'WA',
+    });
+    const keep = await directoryStore.upsertFromLead(WID, 'lead:dir_keep_bulk', { published: true });
+    const dropA = await directoryStore.upsertFromLead(WID, 'lead:dir_drop_a', { published: false });
+    const dropB = await directoryStore.upsertFromLead(WID, 'lead:dir_drop_b', { published: true });
+    const result = await directoryStore.removeListingsBulk(WID, [dropA.id, dropB.id, 'missing-id', dropA.id]);
+    assert.equal(result.removed, 2);
+    assert.equal(result.missing, 1);
+    const bundle = await directoryStore.load(WID);
+    assert.ok(bundle.listings[keep.id]);
+    assert.equal(bundle.listings[dropA.id], undefined);
+    assert.equal(bundle.listings[dropB.id], undefined);
+    const lead = await dbService.getLead('lead:dir_drop_a', WID);
+    assert.ok(lead);
+    assert.equal(lead.title, 'Drop A');
+    await assert.rejects(
+      () => directoryStore.removeListingsBulk(WID, []),
+      (err) => err && err.code === 'BAD_REQUEST',
+    );
+  });
+
   it('updates listing fields from the edit drawer save path', async () => {
     const listing = await directoryStore.upsertFromLead(WID, 'lead:chimney_1', { published: true });
     const updated = await directoryStore.updateListing(WID, listing.id, {
@@ -295,7 +336,15 @@ describe('public business directory', () => {
     assert.match(routes, /upsertManyFromLeads/);
     assert.match(routes, /\/listings\/publish-bulk/);
     assert.match(routes, /setPublishedBulk/);
+    assert.match(routes, /\/listings\/remove-bulk/);
+    assert.match(routes, /removeListingsBulk/);
+    const removeBulkAt = routes.indexOf("router.post('/listings/remove-bulk'");
+    const removeOneAt = routes.indexOf("router.post('/listings/:id/remove'");
+    assert.ok(removeBulkAt > 0 && removeOneAt > removeBulkAt);
     assert.match(view, /dirUnpublishOthersBtn/);
+    assert.match(view, /dirRemoveSelectedBtn/);
+    assert.match(view, /runRemoveBulk/);
+    assert.match(view, /\/directory\/listings\/remove-bulk/);
     assert.match(view, /dirPublishSelectedBtn/);
     assert.match(view, /dirUnpublishSelectedBtn/);
     assert.match(view, /runPublishBulk/);

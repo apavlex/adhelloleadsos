@@ -645,6 +645,32 @@ router.post('/listings/publish-bulk', async (req, res) => {
 });
 
 /**
+ * Remove the checked listings from this directory in one save.
+ * Registered before /listings/:id so "remove-bulk" is not captured as an id.
+ * Does not delete the pipeline leads.
+ */
+router.post('/listings/remove-bulk', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const body = req.body || {};
+    const listingIds = Array.isArray(body.listingIds)
+      ? body.listingIds
+      : String(body.listingIds || '')
+          .split(/[\n,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+    const result = await directoryStore.removeListingsBulk(req.workspaceId, listingIds);
+    return res.json({
+      success: true,
+      removed: result.removed,
+      missing: result.missing,
+    });
+  } catch (e) {
+    return res.status(400).json({ success: false, error: e.message || 'Bulk remove failed' });
+  }
+});
+
+/**
  * Pull Google reviews for selected Directory listings (Outscraper + optional AI summary).
  * Returns immediately and runs in the background — the sync 768 path froze the whole app
  * while Outscraper polled (up to minutes) and saveWorkspace locked SQLite.

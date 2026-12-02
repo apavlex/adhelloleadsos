@@ -134,10 +134,11 @@
           <button type="button" id="dirPublishSelectedBtn" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Publish the checked listings to the public feed">Publish</button>
           <button type="button" id="dirUnpublishSelectedBtn" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Unpublish the checked listings">Unpublish</button>
           <button type="button" id="dirUnpublishOthersBtn" class="btn-pill border border-amber-400/50 text-amber-900 dark:text-amber-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Keep the checked listings published; unpublish every other listing in this directory">Unpublish others</button>
+          <button type="button" id="dirRemoveSelectedBtn" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Remove the checked listings from this directory. Pipeline leads stay.">Remove</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -1233,10 +1234,48 @@
         void runPublishBulk({ except: true });
       });
     }
+    function runRemoveBulk() {
+      var ids = selectedListingIds();
+      if (!ids.length) {
+        say('Select at least one listing.', false);
+        return Promise.resolve();
+      }
+      if (!window.confirm(
+        'Remove ' + ids.length + ' listing' + (ids.length === 1 ? '' : 's') +
+        ' from the directory? Pipeline leads stay.'
+      )) {
+        return Promise.resolve();
+      }
+      say('Removing…');
+      var btn = document.getElementById('dirRemoveSelectedBtn');
+      if (btn) btn.disabled = true;
+      return postJson('/directory/listings/remove-bulk', { listingIds: ids })
+        .then(function (data) {
+          var n = data && data.removed != null ? data.removed : 0;
+          if (!n) {
+            say('Those listings are already gone.', false);
+          } else {
+            say('Removed ' + n + ' listing' + (n === 1 ? '' : 's') + ' from the directory.', true);
+          }
+          return refreshInboxAfterBulk();
+        })
+        .catch(function (err) {
+          say(err.message || 'Bulk remove failed', false);
+        })
+        .finally(function () {
+          if (btn) btn.disabled = false;
+        });
+    }
     var pullBtn = document.getElementById('dirPullReviewsBtn');
     if (pullBtn) {
       pullBtn.addEventListener('click', function () {
         void scrapeReviews(selectedListingIds());
+      });
+    }
+    var removeSelectedBtn = document.getElementById('dirRemoveSelectedBtn');
+    if (removeSelectedBtn) {
+      removeSelectedBtn.addEventListener('click', function () {
+        void runRemoveBulk();
       });
     }
     syncBulkBar();

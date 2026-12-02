@@ -801,6 +801,47 @@ async function removeListing(workspaceId, listingId) {
   return { ok: true, id };
 }
 
+/**
+ * Remove many listings in one load + one save. Missing ids are skipped.
+ * Pipeline leads are not deleted.
+ */
+async function removeListingsBulk(workspaceId, listingIds = []) {
+  const wid = String(workspaceId || '').trim();
+  if (!wid) {
+    const err = new Error('Workspace required.');
+    err.code = 'BAD_REQUEST';
+    throw err;
+  }
+  const want = [
+    ...new Set(
+      (Array.isArray(listingIds) ? listingIds : [])
+        .map((id) => String(id || '').trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!want.length) {
+    const err = new Error('Select at least one listing.');
+    err.code = 'BAD_REQUEST';
+    throw err;
+  }
+  const bundle = await load(wid);
+  const nextListings = { ...(bundle.listings || {}) };
+  let removed = 0;
+  let missing = 0;
+  for (const id of want) {
+    if (!nextListings[id]) {
+      missing += 1;
+      continue;
+    }
+    delete nextListings[id];
+    removed += 1;
+  }
+  if (removed) {
+    await save(wid, { listings: nextListings, settings: bundle.settings || {} });
+  }
+  return { removed, missing };
+}
+
 function findBySlug(bundle, slug) {
   const want = slugify(slug);
   return Object.values((bundle && bundle.listings) || {}).find(
@@ -833,6 +874,7 @@ module.exports = {
   setPublished,
   setPublishedBulk,
   removeListing,
+  removeListingsBulk,
   findBySlug,
   deriveReviewSentiment,
   leadReviewSnippets,
