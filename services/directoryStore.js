@@ -43,6 +43,26 @@ function slugify(value) {
   return base || `listing-${crypto.randomBytes(3).toString('hex')}`;
 }
 
+/**
+ * Turn slug-style business names into readable display names.
+ * "4-Elements-Landscape-Design" → "4 Elements Landscape Design"
+ * Keeps single-hyphen names (A-1, Coca-Cola) and restores A-1 / 24/7 patterns.
+ */
+function humanizeListingName(value) {
+  let name = clean(value, 160);
+  if (!name) return name;
+  // Already a normal display name (has spaces) — leave alone.
+  if (/\s/.test(name)) return name;
+  const hyphens = (name.match(/-/g) || []).length;
+  // One hyphen is often intentional (A-1, Twenty-Four); two+ usually means a slug.
+  if (hyphens < 2) return name;
+  name = name.replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+  // Restore common patterns that slugs flattened (A-1, 24/7).
+  name = name.replace(/\b([A-Za-z]) (\d)\b/g, '$1-$2');
+  name = name.replace(/^(\d+) (\d+)\b/, '$1/$2');
+  return name;
+}
+
 function emptyBundle(workspaceId) {
   return {
     workspaceId: String(workspaceId || ''),
@@ -133,7 +153,7 @@ function leadCategoryLabel(lead) {
 
 function leadPublicFields(lead) {
   const l = lead && typeof lead === 'object' ? lead : {};
-  const title = clean(l.title || l.name || l.companyName, 160);
+  const title = humanizeListingName(clean(l.title || l.name || l.companyName, 160));
   const city = clean(l.city || (l.addressComponents && l.addressComponents.city), 80);
   const state = clean(l.state || (l.addressComponents && l.addressComponents.state), 40);
   const address = clean(l.address || l.fullAddress || [l.street, city, state].filter(Boolean).join(', '), 240);
@@ -233,7 +253,7 @@ function normalizeListing(raw, fallbackId) {
   const row = raw && typeof raw === 'object' ? raw : {};
   const id = clean(row.id || fallbackId || newListingId(), 80) || newListingId();
   const leadKey = clean(row.leadKey, 200);
-  const name = clean(row.name, 160) || 'Business';
+  const name = humanizeListingName(clean(row.name, 160) || 'Business') || 'Business';
   const slug = slugify(row.slug || name);
   const rating =
     row.rating == null || row.rating === '' ? null : Number(row.rating);
@@ -404,7 +424,7 @@ function lightListing(raw, fallbackId) {
     leadKey: clean(row.leadKey, 200),
     memberId: clean(row.memberId, 80),
     slug: clean(row.slug, 120) || slugify(row.name || id),
-    name: clean(row.name, 160) || 'Business',
+    name: humanizeListingName(clean(row.name, 160) || 'Business') || 'Business',
     category: isJobTypeCategorySlug(categoryRaw) ? '' : categoryRaw,
     city: clean(row.city, 80),
     state: clean(row.state, 40),
@@ -855,6 +875,7 @@ module.exports = {
   newPublicToken,
   clean,
   slugify,
+  humanizeListingName,
   leadPublicFields,
   leadCategoryLabel,
   isJobTypeCategorySlug,
