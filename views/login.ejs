@@ -94,6 +94,11 @@
         var spinner = btn.querySelector('.login-spinner');
         var icon = btn.querySelector('.login-google-icon');
         var slowTimer = null;
+        var stallTimer = null;
+        // If this document is still showing, Google never took over. Unlock the
+        // button — is-loading sets pointer-events:none, so a stall otherwise
+        // leaves Sign in dead.
+        var STALL_MS = 12000;
 
         function setLoading(on) {
             btn.classList.toggle('is-loading', on);
@@ -103,10 +108,18 @@
             label.textContent = on ? 'Signing you in…' : 'Sign in with Google';
             if (status) status.textContent = on ? 'Connecting to Google' : '';
             clearTimeout(slowTimer);
+            clearTimeout(stallTimer);
             if (on) {
                 slowTimer = setTimeout(function () {
-                    if (status) status.textContent = 'Still working — this can take a few seconds';
+                    if (status && btn.classList.contains('is-loading')) {
+                        status.textContent = 'Still working — this can take a few seconds';
+                    }
                 }, 6000);
+                stallTimer = setTimeout(function () {
+                    if (!btn.classList.contains('is-loading')) return;
+                    setLoading(false);
+                    if (status) status.textContent = "Google didn't open. Click Sign in to try again.";
+                }, STALL_MS);
             }
         }
 
@@ -115,7 +128,14 @@
                 e.preventDefault();
                 return;
             }
+            var href = btn.getAttribute('href');
+            if (!href) return;
+            // Setting pointer-events:none on this <a> during the click makes
+            // Chrome drop the default navigation, so the spinner never leaves.
+            // Follow the link ourselves after the loading state is on.
+            e.preventDefault();
             setLoading(true);
+            window.location.assign(href);
         });
 
         // Always clear on pageshow — desktop Chrome often restores without e.persisted,
@@ -123,9 +143,9 @@
         window.addEventListener('pageshow', function () {
             setLoading(false);
         });
-        // Safety: if navigation never leaves (popup blocker / stalled), re-enable after 20s.
         window.addEventListener('pagehide', function () {
             clearTimeout(slowTimer);
+            clearTimeout(stallTimer);
         });
     })();
     </script>
