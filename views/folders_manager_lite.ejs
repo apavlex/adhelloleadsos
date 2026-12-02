@@ -138,10 +138,17 @@
         ' data-folder-is-trade="' + (f.isTradeFolder ? '1' : '0') + '"';
     }
 
+    function mapsLinkHtml(f, extraClass) {
+      if (!f || !f.mapsUrl) return '';
+      var terms = f.mapsQuery || f.name || 'this folder';
+      return '<a href="' + esc(f.mapsUrl) + '" target="_blank" rel="noopener noreferrer" class="folder-lite-maps ' + extraClass + '" title="Open Google Maps search: ' + esc(terms) + '">Google Maps</a>';
+    }
+
     function actionButtonsHtml(f, isSystemRoot) {
       var openHref = '/prospecting?tab=pipeline&folderKey=' + encodeURIComponent(f.key);
       var name = f.name || 'Folder';
       var moreItems = '';
+      moreItems += mapsLinkHtml(f, 'folder-lite-more-btn text-emerald-800 dark:text-emerald-200');
       moreItems += '<button type="button" class="folder-lite-share js-folder-share folder-lite-more-btn text-sky-700 dark:text-sky-300" data-folder-key="' + esc(f.key) + '" data-folder-name="' + esc(name) + '" title="Copy all leads in this folder into another workspace">Share</button>';
       if (!isSystemRoot && !f.isPipelineDefault) {
         moreItems += '<button type="button" class="folder-lite-rename folder-lite-more-btn text-brand-muted hover:text-brand-dark dark:hover:text-white" data-folder-key="' + esc(f.key) + '">Rename</button>';
@@ -155,6 +162,7 @@
       /* Mobile: Open + More pull-down — keeps long names from overlapping action links */
       html += '<div class="folder-lite-phonebar flex sm:hidden items-center gap-2 w-full">';
       html += '<a href="' + openHref + '" class="js-folder-row-cta flex-1 text-center px-3 py-2.5 rounded-xl bg-brand-yellow text-brand-dark border border-brand-yellow text-[11px] font-black uppercase tracking-widest shadow-sm">Open →</a>';
+      html += mapsLinkHtml(f, 'shrink-0 px-3 py-2.5 rounded-xl border border-emerald-600/30 bg-emerald-600/10 text-[11px] font-black uppercase tracking-widest text-emerald-800 dark:text-emerald-200');
       html += '<button type="button" class="folder-lite-more-toggle inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border border-brand-border dark:border-white/20 text-[11px] font-black uppercase tracking-widest text-brand-dark dark:text-white shrink-0" aria-expanded="false" aria-label="More actions for ' + esc(name) + '">More<svg class="folder-lite-more-chevron w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
       html += '</div>';
       html += '<div class="folder-lite-more flex flex-wrap items-center justify-start sm:justify-end gap-1">';

@@ -194,6 +194,71 @@ test('searchPresetToFindContext keeps stored city and state', () => {
   assert.equal(ctx.searchPrefill.state, 'WA');
 });
 
+test('maps search link uses the folder keyword and workspace area', () => {
+  const { mapsSearchQueryForFolder, googleMapsSearchUrl, attachMapsSearchLinks } = require('../services/folderSearchPreset');
+  const folders = attachMapsSearchLinks(
+    [
+      {
+        key: 'biz',
+        name: 'Businesses',
+        isPipelineDefault: true,
+        jobType: 'maps_business',
+      },
+      {
+        key: 'elec',
+        name: 'Electricians',
+        parentFolderKey: 'biz',
+        jobType: 'maps_business',
+        isTradeFolder: true,
+        tradeSlug: 'electrical',
+      },
+      {
+        key: 'tile',
+        name: 'Tile and Masonry',
+        parentFolderKey: 'biz',
+        searchKeyword: 'tile and masonry',
+        searchCity: 'Gig Harbor',
+        searchState: 'WA',
+      },
+    ],
+    { city: 'Gig Harbor', state: 'WA' }
+  );
+  const businesses = folders.find((f) => f.key === 'biz');
+  const electricians = folders.find((f) => f.key === 'elec');
+  const tile = folders.find((f) => f.key === 'tile');
+  assert.equal(businesses.mapsQuery, '');
+  assert.equal(businesses.mapsUrl, '');
+  assert.equal(electricians.mapsQuery, 'electrician near Gig Harbor, WA');
+  assert.equal(
+    electricians.mapsUrl,
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('electrician near Gig Harbor, WA')
+  );
+  assert.equal(tile.mapsQuery, 'tile and masonry near Gig Harbor, WA');
+  assert.equal(mapsSearchQueryForFolder({ name: 'Plumbers' }, { icp: { city: 'Tacoma', state: 'wa' } }), 'plumber near Tacoma, WA');
+  assert.equal(googleMapsSearchUrl(''), '');
+});
+
+test('maps search link inherits a parent folder city when the child has none', () => {
+  const { attachMapsSearchLinks } = require('../services/folderSearchPreset');
+  const folders = attachMapsSearchLinks([
+    {
+      key: 'biz',
+      name: 'Businesses',
+      isPipelineDefault: true,
+      searchCity: 'Olympia',
+      searchState: 'WA',
+    },
+    {
+      key: 'cab',
+      name: 'Cabinetry',
+      parentFolderKey: 'biz',
+    },
+  ]);
+  const cab = folders.find((f) => f.key === 'cab');
+  assert.equal(cab.mapsQuery, 'cabinetry near Olympia, WA');
+  assert.match(cab.mapsUrl, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
+});
+
 test('locationFromLeads picks majority city/state for folder refresh', () => {
   const { locationFromLeads } = require('../services/folderSearchRun');
   const loc = locationFromLeads([

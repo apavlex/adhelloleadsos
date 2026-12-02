@@ -551,6 +551,94 @@ async function rememberFolderSearchFromRun(workspaceId, folderKey, searchRecord)
   return dbService.updateFolder(wid, folderKey, { searchPreset });
 }
 
+function mapsStateToken(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.length <= 2) return s.toUpperCase();
+  return s;
+}
+
+/**
+ * Terms to open in Google Maps for a folder row.
+ * Saved search keyword/query wins. Otherwise the trade or folder name.
+ * City and state come from the folder, then a parent folder, then workspace ICP.
+ */
+function mapsSearchQueryForFolder(folder, ctx = {}) {
+  if (!folder) return '';
+  const preset = folder.searchPreset && typeof folder.searchPreset === 'object' ? folder.searchPreset : null;
+  const parent = ctx.parent || null;
+  const parentPreset =
+    parent && parent.searchPreset && typeof parent.searchPreset === 'object' ? parent.searchPreset : null;
+  const icp = ctx.icp || {};
+  const keyword = firstNonEmpty(
+    folder.searchKeyword,
+    preset && preset.keyword,
+    folder.searchQuery,
+    preset && preset.query,
+    inferKeywordForFolder(folder)
+  );
+  if (!keyword) return '';
+  const city = firstNonEmpty(
+    folder.searchCity,
+    preset && preset.city,
+    parent && parent.searchCity,
+    parentPreset && parentPreset.city,
+    icp.city
+  );
+  const state = mapsStateToken(
+    firstNonEmpty(
+      folder.searchState,
+      preset && preset.state,
+      parent && parent.searchState,
+      parentPreset && parentPreset.state,
+      icp.state
+    )
+  );
+  const place = [city, state].filter(Boolean).join(', ');
+  return place ? `${keyword} near ${place}` : keyword;
+}
+
+function googleMapsSearchUrl(query) {
+  const q = String(query || '').trim();
+  if (!q) return '';
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+
+/**
+ * Stamp mapsQuery + mapsUrl onto lite folder rows. Walks parents for city/state,
+ * then falls back to the workspace ICP area.
+ */
+function attachMapsSearchLinks(folders, icp = {}) {
+  const byKey = new Map();
+  for (const folder of folders || []) {
+    if (folder && folder.key) byKey.set(String(folder.key), folder);
+  }
+  for (const folder of folders || []) {
+    if (!folder || !folder.key) continue;
+    let city = '';
+    let state = '';
+    let cur = folder;
+    const seen = new Set();
+    while (cur && cur.key && !seen.has(cur.key)) {
+      seen.add(cur.key);
+      if (!city) city = String(cur.searchCity || (cur.searchPreset && cur.searchPreset.city) || '').trim();
+      if (!state) state = String(cur.searchState || (cur.searchPreset && cur.searchPreset.state) || '').trim();
+      if (city && state) break;
+      const parentKey = String(cur.parentFolderKey || '').trim();
+      cur = parentKey ? byKey.get(parentKey) : null;
+    }
+    const query = mapsSearchQueryForFolder(folder, {
+      icp: {
+        city: city || (icp && icp.city) || '',
+        state: state || (icp && icp.state) || '',
+      },
+    });
+    folder.mapsQuery = query;
+    folder.mapsUrl = googleMapsSearchUrl(query);
+  }
+  return folders || [];
+}
+
 module.exports = {
   normalizeSearchPreset,
   describeSearchPreset,
@@ -565,6 +653,9 @@ module.exports = {
   keywordFromFolderName,
   rememberFolderSearchFromRun,
   rememberFieldsFromSearchRecord,
+  mapsSearchQueryForFolder,
+  googleMapsSearchUrl,
+  attachMapsSearchLinks,
   MAPS_PROVIDER_LABELS,
   REAL_ESTATE_SCRAPER_LABELS,
   DEFAULT_FLIP_FILTER,

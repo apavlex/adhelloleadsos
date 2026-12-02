@@ -62,6 +62,7 @@ test('listFoldersLite returns slim tree fields', async () => {
     jobType: 'maps_business',
     isTradeFolder: true,
     tradeSlug: 'hvac',
+    searchPreset: { keyword: 'HVAC contractor', city: 'Gig Harbor', state: 'WA', query: 'HVAC' },
   });
   const lite = await dbService.listFoldersLite(WS);
   const biz = lite.find((f) => f.key === root.key);
@@ -72,4 +73,9 @@ test('listFoldersLite returns slim tree fields', async () => {
   assert.equal(hvac.isTradeFolder, true);
   assert.equal(hvac.parentFolderKey, root.key);
   assert.equal(hvac.tradeSlug, 'hvac');
+  assert.equal(hvac.searchKeyword, 'HVAC contractor');
+  assert.equal(hvac.searchQuery, 'HVAC');
+  assert.equal(hvac.searchCity, 'Gig Harbor');
+  assert.equal(hvac.searchState, 'WA');
+  assert.equal(biz.searchKeyword, '');
 });

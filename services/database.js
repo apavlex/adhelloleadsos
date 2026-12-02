@@ -1672,7 +1672,11 @@ module.exports = {
               json_extract(CASE WHEN json_valid(value) THEN value END, '$.jobType') AS jobType,
               json_extract(CASE WHEN json_valid(value) THEN value END, '$.isPipelineDefault') AS isPipelineDefault,
               json_extract(CASE WHEN json_valid(value) THEN value END, '$.isTradeFolder') AS isTradeFolder,
-              json_extract(CASE WHEN json_valid(value) THEN value END, '$.tradeSlug') AS tradeSlug
+              json_extract(CASE WHEN json_valid(value) THEN value END, '$.tradeSlug') AS tradeSlug,
+              json_extract(CASE WHEN json_valid(value) THEN value END, '$.searchPreset.keyword') AS searchKeyword,
+              json_extract(CASE WHEN json_valid(value) THEN value END, '$.searchPreset.query') AS searchQuery,
+              json_extract(CASE WHEN json_valid(value) THEN value END, '$.searchPreset.city') AS searchCity,
+              json_extract(CASE WHEN json_valid(value) THEN value END, '$.searchPreset.state') AS searchState
            FROM kv
            WHERE key LIKE ?
            ORDER BY name COLLATE NOCASE`,
@@ -1704,6 +1708,10 @@ module.exports = {
       isPipelineDefault: truthy(r.isPipelineDefault),
       isTradeFolder: truthy(r.isTradeFolder),
       tradeSlug: r.tradeSlug || '',
+      searchKeyword: r.searchKeyword ? String(r.searchKeyword).trim() : '',
+      searchQuery: r.searchQuery ? String(r.searchQuery).trim() : '',
+      searchCity: r.searchCity ? String(r.searchCity).trim() : '',
+      searchState: r.searchState ? String(r.searchState).trim() : '',
     }));
   },
 

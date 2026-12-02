@@ -85,6 +85,15 @@ test('prospecting folders tab skips unused lead JSON and Drive OAuth', () => {
   assert.match(lite, /folder-lite-move/);
   assert.match(lite, /folder-lite-more-toggle/);
   assert.match(lite, /folder-lite-phonebar/);
+  assert.match(lite, /folder-lite-maps/);
+  assert.match(
+    fs.readFileSync(path.join(root, 'routes/prospecting.js'), 'utf8'),
+    /attachMapsSearchLinks/
+  );
+  assert.match(
+    fs.readFileSync(path.join(root, 'services/folderSearchPreset.js'), 'utf8'),
+    /google\.com\/maps\/search/
+  );
   assert.match(lite, /is-more-open/);
   assert.match(lite, /\/folders\/rename/);
   assert.match(lite, /\/folders\/move/);

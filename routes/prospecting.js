@@ -26,6 +26,8 @@ const {
   maybeMigrateLegacyFolders,
 } = require('../services/pipelineFolders');
 const { TRADE_FOLDERS } = require('../services/tradeFoldersCatalog');
+const { attachMapsSearchLinks } = require('../services/folderSearchPreset');
+const { getWorkspaceIcp } = require('../services/workspaceIcp');
 const {
   buildFolderTree,
   buildFolderPickerTree,
@@ -619,6 +621,8 @@ function slimFoldersForInbox(rows) {
       isPipelineDefault: !!(f && f.isPipelineDefault),
       isTradeFolder: !!(f && f.isTradeFolder),
       tradeSlug: (f && f.tradeSlug) || '',
+      mapsQuery: (f && f.mapsQuery) || '',
+      mapsUrl: (f && f.mapsUrl) || '',
     }))
     .filter((f) => f.key);
 }
@@ -635,6 +639,8 @@ function slimFolderGroupsForInbox(folderTree) {
           name: group.folder.name || 'Folder',
           jobType: group.folder.jobType || '',
           isPipelineDefault: !!group.folder.isPipelineDefault,
+          mapsQuery: group.folder.mapsQuery || '',
+          mapsUrl: group.folder.mapsUrl || '',
         }
       : null,
     childRows: (group.childRows || [])
@@ -651,6 +657,8 @@ function slimFolderGroupsForInbox(folderTree) {
             parentFolderKey: f.parentFolderKey || '',
             isPipelineDefault: !!f.isPipelineDefault,
             isTradeFolder: !!f.isTradeFolder,
+            mapsQuery: f.mapsQuery || '',
+            mapsUrl: f.mapsUrl || '',
           },
         };
       })
@@ -683,7 +691,9 @@ router.get('/folders-inbox.json', async (req, res, next) => {
       console.warn('[prospecting] folders-inbox list failed:', err && err.message);
       folders = [];
     }
-    folders = slimFoldersForInbox(folders);
+    folders = slimFoldersForInbox(
+      attachMapsSearchLinks(folders, getWorkspaceIcp(req.workspace))
+    );
     let folderTree = { groups: [] };
     try {
       folderTree = buildFolderTree(folders);
