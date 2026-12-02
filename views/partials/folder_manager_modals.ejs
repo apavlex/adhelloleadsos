@@ -2,8 +2,8 @@
     <div id="folderCreateBackdrop" class="absolute inset-0 bg-brand-dark/60 backdrop-blur-sm cursor-pointer" tabindex="-1"></div>
     <div class="relative max-w-md w-full rounded-[2rem] border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 p-8 shadow-2xl z-10">
       <h2 id="folderCreateTitle" class="font-display font-black text-xl text-brand-dark dark:text-white mb-2">New folder</h2>
-      <p class="text-sm text-brand-muted mb-5">Create a subfolder under a system folder or an existing subfolder. Assign leads from the Pipeline tab.</p>
-      <label for="folderCreateParent" class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Parent folder</label>
+      <p class="text-sm text-brand-muted mb-5">Name the folder and choose the category it belongs under. You can also nest it under an existing folder in that category.</p>
+      <label for="folderCreateParent" class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Category</label>
       <select id="folderCreateParent" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-brand-cream/30 dark:bg-slate-800/80 px-4 py-3 text-sm font-semibold text-brand-dark dark:text-white mb-3">
         <% const _roots = typeof folderTree !== 'undefined' && folderTree && folderTree.groups ? folderTree.groups.filter(function (g) { return g.isSystem && g.folder; }) : []; %>
         <% _roots.forEach(function (g) {

@@ -20,8 +20,9 @@
           e.stopPropagation();
           var key = btn.getAttribute('data-folder-key') || '';
           var row = btn.closest('[data-folder-row]');
-          var currentName = (row && row.getAttribute('data-folder-name')) || '';
-          var nextName = window.prompt('Rename folder', currentName);
+          var currentName = btn.getAttribute('data-folder-name') || (row && row.getAttribute('data-folder-name')) || '';
+          var isCategory = btn.classList.contains('folder-category-rename');
+          var nextName = window.prompt(isCategory ? 'Category name' : 'Folder name', currentName);
           if (nextName == null || !String(nextName).trim()) return;
           fetch('/folders/rename', {
             method: 'POST',

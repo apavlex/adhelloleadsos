@@ -694,6 +694,23 @@ router.get('/folders-inbox.json', async (req, res, next) => {
     folders = slimFoldersForInbox(
       attachMapsSearchLinks(folders, getWorkspaceIcp(req.workspace))
     );
+    if (!folders.some((f) => f && f.isPipelineDefault)) {
+      try {
+        const seeded = await ensurePipelineFolders(wid);
+        folders = slimFoldersForInbox(
+          attachMapsSearchLinks(seeded, getWorkspaceIcp(req.workspace))
+        );
+      } catch (err) {
+        if (isSqliteBusyError(err)) {
+          return res.status(503).json({
+            success: false,
+            pending: true,
+            error: 'Folders temporarily busy — retrying…',
+          });
+        }
+        console.warn('[prospecting] folders-inbox seed failed:', err && err.message);
+      }
+    }
     let folderTree = { groups: [] };
     try {
       folderTree = buildFolderTree(folders);

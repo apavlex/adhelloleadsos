@@ -27,7 +27,7 @@
       </button>
       <button type="button" id="folderCreateOpen" class="btn-pill btn-primary px-6 md:px-8 py-3.5 text-[10px] font-black uppercase tracking-widest shrink-0 inline-flex items-center justify-center gap-2">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
-        New subfolder
+        New folder
       </button>
     </div>
   </div>
@@ -72,11 +72,14 @@
           <div class="min-w-0 flex-1">
             <p class="font-display font-black text-lg text-brand-dark dark:text-white flex flex-wrap items-center gap-2">
               <%= group.name %>
-              <% if (group.isSystem) { %><span class="text-[9px] font-black uppercase tracking-widest text-brand-muted border border-brand-border/50 rounded-full px-2 py-0.5">System</span><% } %>
-              <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted"><%= (group.childRows || group.children || []).length %> subfolder<%= (group.childRows || group.children || []).length === 1 ? '' : 's' %></span>
+              <% if (group.isSystem) { %><span class="text-[9px] font-black uppercase tracking-widest text-brand-muted border border-brand-border/50 rounded-full px-2 py-0.5">Category</span><% } %>
+              <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted"><%= (group.childRows || group.children || []).length %> folder<%= (group.childRows || group.children || []).length === 1 ? '' : 's' %></span>
             </p>
             <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mt-1"><%= groupTotal %> lead<%= groupTotal === 1 ? '' : 's' %> total</p>
           </div>
+          <% if (rootFolder) { %>
+          <button type="button" class="folder-rename folder-category-rename shrink-0 px-3 py-2 rounded-xl border border-brand-border dark:border-white/20 bg-white dark:bg-slate-900 text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-white hover:border-brand-yellow/60" data-folder-key="<%= rootFolder.key %>" data-folder-name="<%= String(rootFolder.name || group.name).replace(/"/g, '&quot;') %>">Edit name</button>
+          <% } %>
           <span class="folder-group-chevron text-brand-muted text-xs font-bold uppercase tracking-widest transition-transform group-open/folder:rotate-180" aria-hidden="true">▾</span>
         </summary>
         <ul class="m-0 p-0 list-none divide-y divide-brand-border/20 dark:divide-white/5">

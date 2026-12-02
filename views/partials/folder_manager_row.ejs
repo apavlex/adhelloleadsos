@@ -72,9 +72,7 @@
       <button type="button" class="folder-move px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-widest text-brand-muted hover:text-brand-dark dark:hover:text-white hover:bg-brand-cream/70 dark:hover:bg-white/10 transition-colors" data-folder-key="<%= _f.key %>">Move</button>
       <button type="button" class="folder-merge-into px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-widest text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors" data-folder-key="<%= _f.key %>" data-folder-name="<%= _f.name.replace(/"/g, '&quot;') %>" title="Move all leads into another folder and remove this one">Merge into…</button>
       <% } %>
-      <% if (!_f.isPipelineDefault) { %>
-      <button type="button" class="folder-rename px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-widest text-brand-muted hover:text-brand-dark dark:hover:text-white hover:bg-brand-cream/70 dark:hover:bg-white/10 transition-colors" data-folder-key="<%= _f.key %>">Rename</button>
-      <% } %>
+      <button type="button" class="folder-rename px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-widest text-brand-muted hover:text-brand-dark dark:hover:text-white hover:bg-brand-cream/70 dark:hover:bg-white/10 transition-colors" data-folder-key="<%= _f.key %>" data-folder-name="<%= _f.name.replace(/"/g, '&quot;') %>">Edit name</button>
       <button type="button" class="folder-delete px-2 py-1 rounded-lg text-[9px] font-bold uppercase tracking-widest text-red-600/80 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors" data-folder-key="<%= _f.key %>">Delete</button>
     </div>
     </div>

@@ -1861,12 +1861,7 @@ module.exports = {
     if (!raw) return null;
     const existing = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if ((existing.workspaceId || 'default') !== wid) return null;
-    if (existing.isPipelineDefault) {
-      const err = new Error('System folders cannot be renamed.');
-      err.code = 'SYSTEM_FOLDER_RENAME';
-      throw err;
-    }
-    const nextName = String(name || '').trim();
+    const nextName = String(name || '').trim().slice(0, 120);
     if (!nextName) {
       const err = new Error('Folder name is required.');
       err.code = 'FOLDER_NAME_REQUIRED';
