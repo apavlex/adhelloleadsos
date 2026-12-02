@@ -7,6 +7,14 @@ const { postalCodeOf } = require('../public/js/directory-list-filter');
 const dbService = require('./database');
 const { JOB_TYPES } = require('./scrapeJobTypes');
 const { toPublicReviewSummary, toPublicReviewSnippet } = require('./reviewIntel');
+const {
+  normalizePhone,
+  normalizeName,
+  normalizeGeo,
+  normalizeGoogleMapsPlaceKey,
+  normalizeListingPageUrl,
+  leadMapsPlaceKey,
+} = require('./leadDedupe');
 
 const TOKEN_KV_PREFIX = 'directoryToken:';
 
@@ -61,6 +69,258 @@ function humanizeListingName(value) {
   name = name.replace(/\b([A-Za-z]) (\d)\b/g, '$1-$2');
   name = name.replace(/^(\d+) (\d+)\b/, '$1/$2');
   return name;
+}
+
+/** Directory / social hosts are not a business's own website. */
+const PROFILE_HOST_RE =
+  /(?:^|\.)(?:yelp\.com|angi\.com|angieslist\.com|yellowpages\.com|bbb\.org|thumbtack\.com|homeadvisor\.com|houzz\.com|facebook\.com|instagram\.com|procore\.com)$/i;
+
+function websiteHost(website) {
+  const raw = String(website || '').trim();
+  if (!raw || /^n\/?a$/i.test(raw)) return '';
+  let host = '';
+  try {
+    host = new URL(raw.includes('://') ? raw : `https://${raw}`).hostname.replace(/^www\./i, '').toLowerCase();
+  } catch {
+    host = raw
+      .replace(/^https?:\/\//i, '')
+      .replace(/^www\./i, '')
+      .split(/[/?#]/)[0]
+      .toLowerCase();
+  }
+  if (!host) return '';
+  if (host === 'google.com' || host.endsWith('.google.com') || host === 'goo.gl' || host.endsWith('.goo.gl')) {
+    return '';
+  }
+  if (PROFILE_HOST_RE.test(host)) return '';
+  if (/(?:^|\.)(?:craigslist\.org|offerup\.com|ebay\.com|zillow\.com|realtor\.com|redfin\.com|mhvillage\.com)$/i.test(host)) {
+    return '';
+  }
+  return host;
+}
+
+function profileUrlKey(url) {
+  const page = normalizeListingPageUrl(url);
+  if (!page) return '';
+  const host = page.split('/')[0];
+  if (!PROFILE_HOST_RE.test(host)) return '';
+  return `url:${page}`;
+}
+
+/** Keys that mean "this is the same business." Different cities stay separate. */
+function businessKeys(row) {
+  const r = row && typeof row === 'object' ? row : {};
+  const name = r.name || r.title || r.companyName || '';
+  const city = r.city || '';
+  const state = r.state || '';
+  const phone = normalizePhone(r.phone || r.phoneNumber || '');
+  const license = String(r.licenseNumber || r.contractorLicenseNumber || r.license_number || '')
+    .trim()
+    .toLowerCase();
+  const website = r.website || r.websiteUrl || '';
+  const url = r.sourceUrl || r.url || '';
+  const keys = [];
+  const maps =
+    leadMapsPlaceKey({ url, website }) ||
+    normalizeGoogleMapsPlaceKey(url) ||
+    normalizeGoogleMapsPlaceKey(website);
+  if (maps) keys.push(maps);
+  const profile = profileUrlKey(url) || profileUrlKey(website);
+  if (profile) keys.push(profile);
+  if (license && license !== 'n/a' && license !== 'na') keys.push(`license:${license}`);
+  if (phone && phone.length >= 10) keys.push(`phone:${phone}`);
+  const host = websiteHost(website);
+  const geo = normalizeGeo(city, state);
+  if (host && geo) keys.push(`domain:${host}|${geo}`);
+  else if (host) keys.push(`domain:${host}`);
+  const nm = normalizeName(name);
+  if (nm && geo) keys.push(`namegeo:${nm}|${geo}`);
+  return keys;
+}
+
+function sameBusiness(a, b) {
+  if (!a || !b) return false;
+  const ka = businessKeys(a);
+  const kb = businessKeys(b);
+  if (!ka.length || !kb.length) return false;
+  const mapsA = ka.find((k) => k.startsWith('gmaps:'));
+  const mapsB = kb.find((k) => k.startsWith('gmaps:'));
+  if (mapsA && mapsB) return mapsA === mapsB;
+  const urlA = ka.find((k) => k.startsWith('url:'));
+  const urlB = kb.find((k) => k.startsWith('url:'));
+  if (urlA && urlB && urlA === urlB) return true;
+  const licA = ka.find((k) => k.startsWith('license:'));
+  const licB = kb.find((k) => k.startsWith('license:'));
+  if (licA && licB && licA === licB) return true;
+  const phoneA = ka.find((k) => k.startsWith('phone:'));
+  const phoneB = kb.find((k) => k.startsWith('phone:'));
+  // Same phone or license is one business even when Yelp and Angi URLs differ.
+  if (phoneA && phoneB) return phoneA === phoneB;
+  if (urlA && urlB && urlA !== urlB) return false;
+  const domA = ka.find((k) => k.startsWith('domain:'));
+  const domB = kb.find((k) => k.startsWith('domain:'));
+  if (domA && domB && domA === domB) return true;
+  const nameA = ka.find((k) => k.startsWith('namegeo:'));
+  const nameB = kb.find((k) => k.startsWith('namegeo:'));
+  return !!(nameA && nameB && nameA === nameB);
+}
+
+function listingRichness(row) {
+  const fields = [
+    'phone',
+    'website',
+    'address',
+    'city',
+    'state',
+    'category',
+    'description',
+    'blurb',
+    'imageUrl',
+    'licenseNumber',
+    'memberId',
+    'leadKey',
+    'sourceUrl',
+  ];
+  let score = 0;
+  for (const f of fields) {
+    if (clean(row && row[f])) score += 1;
+  }
+  if (row && row.rating != null) score += 1;
+  if (row && row.reviewCount) score += 1;
+  if (row && Array.isArray(row.reviewSnippets)) score += Math.min(3, row.reviewSnippets.length);
+  if (row && row.published === true) score += 2;
+  return score;
+}
+
+function mergeListingPair(keeper, other) {
+  const next = { ...keeper };
+  const copyIfEmpty = [
+    'leadKey',
+    'memberId',
+    'category',
+    'city',
+    'state',
+    'address',
+    'postalCode',
+    'phone',
+    'website',
+    'imageUrl',
+    'description',
+    'blurb',
+    'reviewSummary',
+    'reviewSentiment',
+    'licenseNumber',
+    'licenseLabel',
+    'sourceUrl',
+  ];
+  for (const f of copyIfEmpty) {
+    if (!clean(next[f]) && clean(other && other[f])) next[f] = other[f];
+  }
+  if (next.rating == null && other && other.rating != null) next.rating = other.rating;
+  if ((Number(other && other.reviewCount) || 0) > (Number(next.reviewCount) || 0)) {
+    next.reviewCount = other.reviewCount;
+    if (other.rating != null) next.rating = other.rating;
+  }
+  const seen = new Set();
+  const snippets = [];
+  for (const s of [...(next.reviewSnippets || []), ...((other && other.reviewSnippets) || [])]) {
+    const text = clean(s, 400);
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    snippets.push(text);
+    if (snippets.length >= 5) break;
+  }
+  next.reviewSnippets = snippets;
+  const aliases = new Set(
+    [...(next.slugAliases || []), ...((other && other.slugAliases) || [])]
+      .map((s) => slugify(s))
+      .filter(Boolean),
+  );
+  if (other && other.slug) aliases.add(slugify(other.slug));
+  aliases.delete(slugify(next.slug));
+  next.slugAliases = [...aliases].slice(0, 12);
+  next.published = !!((keeper && keeper.published) || (other && other.published));
+  if (next.published) next.publishedAt = (keeper && keeper.publishedAt) || (other && other.publishedAt) || next.publishedAt;
+  const aAt = Date.parse((keeper && keeper.createdAt) || '') || Date.now();
+  const bAt = Date.parse((other && other.createdAt) || '') || Date.now();
+  next.createdAt = new Date(Math.min(aAt, bAt)).toISOString();
+  next.updatedAt = new Date().toISOString();
+  return next;
+}
+
+function findMatchingListing(listings, probe, excludeId) {
+  return (
+    Object.values(listings || {}).find((r) => r && r.id !== excludeId && sameBusiness(r, probe)) || null
+  );
+}
+
+/**
+ * One row per business. Same phone, license, Maps place, profile URL, website
+ * in the same city, or same name in the same city collapse together. A second
+ * city stays its own listing.
+ */
+function collapseDuplicateListings(listings) {
+  const rows = Object.values(listings || {}).filter((r) => r && r.id);
+  const n = rows.length;
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const find = (i) => {
+    let x = i;
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
+    }
+    return x;
+  };
+  const union = (i, j) => {
+    const a = find(i);
+    const b = find(j);
+    if (a !== b) parent[b] = a;
+  };
+  const buckets = new Map();
+  for (let i = 0; i < n; i += 1) {
+    for (const key of businessKeys(rows[i])) {
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(i);
+    }
+  }
+  for (const idxs of buckets.values()) {
+    for (let k = 1; k < idxs.length; k += 1) {
+      if (sameBusiness(rows[idxs[0]], rows[idxs[k]])) union(idxs[0], idxs[k]);
+    }
+  }
+  const groups = new Map();
+  for (let i = 0; i < n; i += 1) {
+    const root = find(i);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(rows[i]);
+  }
+  const out = {};
+  let removed = 0;
+  for (const group of groups.values()) {
+    const ranked = [...group].sort((a, b) => {
+      const diff = listingRichness(b) - listingRichness(a);
+      if (diff) return diff;
+      const aAt = Date.parse(a.createdAt || '') || 0;
+      const bAt = Date.parse(b.createdAt || '') || 0;
+      if (aAt !== bAt) return aAt - bAt;
+      return String(a.id).localeCompare(String(b.id));
+    });
+    let keeper = ranked[0];
+    for (const other of ranked.slice(1)) {
+      keeper = mergeListingPair(keeper, other);
+      removed += 1;
+    }
+    out[keeper.id] = keeper;
+  }
+  return { listings: out, removed };
+}
+
+function profileSourceUrl(lead) {
+  const url = clean(lead && (lead.url || lead.mapsUrl || ''), 500);
+  if (!url) return '';
+  if (leadMapsPlaceKey({ url }) || profileUrlKey(url)) return url;
+  return '';
 }
 
 function emptyBundle(workspaceId) {
@@ -295,6 +555,10 @@ function normalizeListing(raw, fallbackId) {
     reviewSentiment,
     licenseNumber: clean(row.licenseNumber, 80),
     licenseLabel: clean(row.licenseLabel, 40),
+    sourceUrl: clean(row.sourceUrl, 500),
+    slugAliases: Array.isArray(row.slugAliases)
+      ? [...new Set(row.slugAliases.map((s) => slugify(s)).filter((s) => s && s !== slug))].slice(0, 12)
+      : [],
     published: row.published === true,
     createdAt: row.createdAt || new Date().toISOString(),
     publishedAt: row.publishedAt || (row.published === true ? new Date().toISOString() : null),
@@ -363,6 +627,11 @@ async function save(workspaceId, patch) {
       if (!row) continue;
       listings[id] = normalizeListing(row, id);
     }
+  }
+  const collapsed = collapseDuplicateListings(listings);
+  listings = {};
+  for (const [id, row] of Object.entries(collapsed.listings)) {
+    listings[id] = normalizeListing(row, id);
   }
   const next = {
     workspaceId: wid,
@@ -447,7 +716,8 @@ function lightListing(raw, fallbackId) {
 }
 
 function listListings(bundle, { published, light = false } = {}) {
-  let rows = Object.values((bundle && bundle.listings) || {})
+  const unique = collapseDuplicateListings((bundle && bundle.listings) || {}).listings;
+  let rows = Object.values(unique)
     .filter(Boolean)
     .map((r) => {
       try {
@@ -526,7 +796,7 @@ async function repairJobTypeCategories(workspaceId, bundle, opts = {}) {
 }
 
 function inboxSummary(bundle) {
-  const rows = Object.values((bundle && bundle.listings) || {});
+  const rows = Object.values(collapseDuplicateListings((bundle && bundle.listings) || {}).listings);
   return {
     total: rows.length,
     published: rows.filter((r) => r.published === true).length,
@@ -539,7 +809,7 @@ function uniqueSlug(listings, desired, excludeId) {
   const used = new Set(
     Object.values(listings || {})
       .filter((r) => r && r.id !== excludeId)
-      .map((r) => String(r.slug || '').toLowerCase()),
+      .flatMap((r) => [String(r.slug || '').toLowerCase(), ...(r.slugAliases || []).map((s) => String(s).toLowerCase())]),
   );
   if (!used.has(slug)) return slug;
   let i = 2;
@@ -555,7 +825,17 @@ function applyLeadToBundle(bundle, lead, leadKey, opts = {}) {
     err.code = 'INVALID';
     throw err;
   }
-  const existing = Object.values(bundle.listings).find((r) => r && r.leadKey === key);
+  const sourceUrl = profileSourceUrl(lead);
+  const probe = { ...fields, sourceUrl: sourceUrl || (lead && lead.url) || '' };
+  const byLead = Object.values(bundle.listings).find((r) => r && r.leadKey === key) || null;
+  const byBiz = findMatchingListing(bundle.listings, probe, byLead && byLead.id);
+  let existing = byBiz || byLead;
+  let droppedSlug = '';
+  if (byBiz && byLead && byBiz.id !== byLead.id) {
+    droppedSlug = byLead.slug || '';
+    existing = mergeListingPair(byBiz, byLead);
+    delete bundle.listings[byLead.id];
+  }
   const id = existing ? existing.id : newListingId();
   const now = new Date().toISOString();
   const publish =
@@ -564,17 +844,21 @@ function applyLeadToBundle(bundle, lead, leadKey, opts = {}) {
         ? !!existing.published
         : true
       : opts.published === true || opts.published === '1' || opts.published === 'on';
-  const slug = uniqueSlug(
-    bundle.listings,
-    opts.slug || (existing && existing.slug) || fields.name,
-    id,
-  );
+  const slug =
+    existing && existing.slug
+      ? existing.slug
+      : uniqueSlug(bundle.listings, opts.slug || fields.name, id);
   const row = normalizeListing(
     {
       ...(existing || {}),
       id,
-      leadKey: key,
+      leadKey: (existing && existing.leadKey) || key,
       slug,
+      sourceUrl: sourceUrl || (existing && existing.sourceUrl) || '',
+      slugAliases: [
+        ...((existing && existing.slugAliases) || []),
+        droppedSlug,
+      ].filter(Boolean),
       ...fields,
       blurb:
         opts.blurb != null
@@ -864,9 +1148,14 @@ async function removeListingsBulk(workspaceId, listingIds = []) {
 
 function findBySlug(bundle, slug) {
   const want = slugify(slug);
-  return Object.values((bundle && bundle.listings) || {}).find(
-    (r) => r && r.published === true && slugify(r.slug) === want,
-  ) || null;
+  const unique = collapseDuplicateListings((bundle && bundle.listings) || {}).listings;
+  return (
+    Object.values(unique).find((r) => {
+      if (!r || r.published !== true) return false;
+      if (slugify(r.slug) === want) return true;
+      return (r.slugAliases || []).some((a) => slugify(a) === want);
+    }) || null
+  );
 }
 
 module.exports = {
@@ -876,6 +1165,8 @@ module.exports = {
   clean,
   slugify,
   humanizeListingName,
+  sameBusiness,
+  collapseDuplicateListings,
   leadPublicFields,
   leadCategoryLabel,
   isJobTypeCategorySlug,

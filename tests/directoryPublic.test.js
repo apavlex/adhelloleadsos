@@ -457,4 +457,127 @@ describe('public business directory', () => {
     assert.match(store, /omitted/);
     assert.match(routes, /omitted: result\.omitted/);
   });
+
+  it('keeps one directory listing per business', async () => {
+    const wid = 'ws_directory_unique';
+    await dbService.saveWorkspace(wid, {
+      id: wid,
+      name: 'Unique Directory',
+      ownerUserId: 'owner@example.com',
+      members: [{ email: 'owner@example.com', role: 'admin' }],
+      directory: null,
+    });
+    const austinKey = await dbService.saveLead({
+      workspaceId: wid,
+      title: 'Acme Chimney Sweep',
+      city: 'Austin',
+      state: 'TX',
+      phone: '(555) 123-4567',
+      website: 'https://acmechimney.example',
+    });
+    // Saved as a different business, then edited to the Austin phone so the lead
+    // store keeps two rows and the directory has to collapse them.
+    const twinKey = await dbService.saveLead({
+      workspaceId: wid,
+      title: 'Totally Different Shop',
+      city: 'Houston',
+      state: 'TX',
+      phone: '5552223333',
+    });
+    const dallasKey = await dbService.saveLead({
+      workspaceId: wid,
+      title: 'Acme Chimney Sweep',
+      city: 'Dallas',
+      state: 'TX',
+      phone: '5559990000',
+    });
+    await dbService.updateLead(
+      twinKey,
+      {
+        title: 'Acme Chimney Sweep',
+        city: 'Austin',
+        state: 'TX',
+        phone: '5551234567',
+        website: 'https://www.acmechimney.example/contact',
+      },
+      wid,
+    );
+    const result = await directoryStore.upsertManyFromLeads(
+      wid,
+      [austinKey, twinKey, dallasKey],
+      { published: true },
+    );
+    assert.equal(result.added, 2);
+    assert.equal(result.refreshed, 1);
+    const bundle = await directoryStore.load(wid);
+    const rows = directoryStore.listListings(bundle, { published: true });
+    assert.equal(rows.length, 2);
+    assert.equal(rows.filter((r) => /austin/i.test(r.city)).length, 1);
+
+    await directoryStore.save(wid, {
+      listings: {
+        ...bundle.listings,
+        dup_phone: {
+          id: 'dup_phone',
+          name: 'Acme Chimney Sweep',
+          city: 'Austin',
+          state: 'TX',
+          phone: '555-123-4567',
+          slug: 'acme-austin-copy',
+          published: true,
+          leadKey: 'lead:acme_extra',
+        },
+      },
+    });
+    const collapsed = await directoryStore.load(wid);
+    assert.equal(directoryStore.listListings(collapsed, { published: true }).length, 2);
+    assert.equal(Object.keys(collapsed.listings).length, 2);
+    const austin = directoryStore.listListings(collapsed).find((r) => /austin/i.test(r.city));
+    assert.ok(directoryStore.findBySlug(collapsed, austin.slug));
+    assert.equal(directoryStore.findBySlug(collapsed, 'acme-austin-copy').id, austin.id);
+
+    assert.equal(
+      directoryStore.sameBusiness(
+        {
+          name: 'Acme Chimney Sweep',
+          city: 'Austin',
+          state: 'TX',
+          phone: '5551234567',
+          sourceUrl: 'https://www.yelp.com/biz/acme-austin',
+        },
+        {
+          name: 'Acme Chimney Sweep',
+          city: 'Austin',
+          state: 'TX',
+          phone: '5551234567',
+          sourceUrl: 'https://www.angi.com/companylist/us/tx/austin/acme.htm',
+        },
+      ),
+      true,
+    );
+    assert.equal(
+      directoryStore.sameBusiness(
+        {
+          name: 'Acme Chimney Sweep',
+          city: 'Austin',
+          state: 'TX',
+          sourceUrl: 'https://www.yelp.com/biz/acme-austin',
+        },
+        {
+          name: 'Acme Chimney Sweep',
+          city: 'Austin',
+          state: 'TX',
+          sourceUrl: 'https://www.yelp.com/biz/other-austin',
+        },
+      ),
+      false,
+    );
+    assert.equal(
+      directoryStore.sameBusiness(
+        { name: 'Acme Chimney Sweep', city: 'Austin', state: 'TX', phone: '5551234567' },
+        { name: 'Acme Chimney Sweep', city: 'Dallas', state: 'TX', phone: '5559990000' },
+      ),
+      false,
+    );
+  });
 });
