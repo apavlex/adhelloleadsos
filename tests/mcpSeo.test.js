@@ -50,7 +50,7 @@ describe('SEO / Local Rank MCP tools', () => {
       assert.ok(fnNames.includes(name), `inline missing ${name}`);
       assert.ok(manifestNames.includes(name), `manifest missing ${name}`);
     }
-    assert.equal(getOpenAiToolManifest().version, '1.10.0');
+    assert.equal(getOpenAiToolManifest().version, '1.11.0');
     assert.equal(new Set(TOOL_NAMES).size, TOOL_NAMES.length);
     assert.ok(CRM_COMMAND_HINTS.includes('get_seo_overview'));
     assert.ok(CRM_COMMAND_HINTS.includes('research_seo_keyword'));
