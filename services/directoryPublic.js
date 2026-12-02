@@ -29,7 +29,7 @@ function publicListingView(row, settings = {}) {
   return {
     id: row.id,
     slug: row.slug,
-    name: row.name,
+    name: directoryStore.humanizeListingName(row.name) || row.name || '',
     category: row.category || '',
     city: row.city || '',
     state: row.state || '',

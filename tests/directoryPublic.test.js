@@ -104,6 +104,50 @@ describe('public business directory', () => {
     assert.equal(feed.businesses.length, 0);
   });
 
+  it('humanizes slug-style business names to spaces (keeps A-1 / 24/7)', () => {
+    assert.equal(
+      directoryStore.humanizeListingName('4-Elements-Landscape-Design'),
+      '4 Elements Landscape Design',
+    );
+    assert.equal(
+      directoryStore.humanizeListingName('A-1-Top-Notch-Roofing-INC'),
+      'A-1 Top Notch Roofing INC',
+    );
+    assert.equal(directoryStore.humanizeListingName('24-7-Heating-Cooling'), '24/7 Heating Cooling');
+    assert.equal(directoryStore.humanizeListingName('A-1'), 'A-1');
+    assert.equal(directoryStore.humanizeListingName('Acme Chimney Sweep'), 'Acme Chimney Sweep');
+  });
+
+  it('serves humanized names on the public feed when stored names are slug-like', async () => {
+    const bundle = await directoryStore.ensurePublicToken(WID);
+    const id = 'dir_slug_name_1';
+    bundle.listings[id] = {
+      id,
+      slug: '4-elements-landscape-design',
+      name: '4-Elements-Landscape-Design',
+      category: 'Landscaping',
+      city: 'Portland',
+      state: 'OR',
+      published: true,
+      publishedAt: new Date().toISOString(),
+    };
+    await directoryStore.save(WID, { listings: bundle.listings, settings: bundle.settings });
+
+    const listed = directoryStore.listListings(await directoryStore.load(WID), { published: true });
+    const row = listed.find((r) => r.id === id);
+    assert.equal(row.name, '4 Elements Landscape Design');
+    assert.equal(row.slug, '4-elements-landscape-design');
+
+    const feed = await directoryPublic.getPublicFeed(bundle.settings.publicToken);
+    const biz = feed.businesses.find((b) => b.slug === '4-elements-landscape-design');
+    assert.ok(biz);
+    assert.equal(biz.name, '4 Elements Landscape Design');
+    const schemaItem = feed.item_list_schema.itemListElement.find(
+      (el) => el.name === '4 Elements Landscape Design',
+    );
+    assert.ok(schemaItem);
+  });
+
   it('uses Maps category, never pipeline jobType maps_business', async () => {
     await dbService.saveLead({
       key: 'lead:hvac_1',
