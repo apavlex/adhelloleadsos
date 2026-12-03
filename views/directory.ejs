@@ -76,6 +76,7 @@
           <label class="inline-flex items-center gap-2"><input type="checkbox" name="showAddress" value="1" <%= _settings.showAddress !== false ? 'checked' : '' %> class="rounded border-brand-border" /> Address</label>
           <label class="inline-flex items-center gap-2"><input type="checkbox" name="showRating" value="1" <%= _settings.showRating !== false ? 'checked' : '' %> class="rounded border-brand-border" /> Rating</label>
           <label class="inline-flex items-center gap-2"><input type="checkbox" name="showReviews" value="1" <%= _settings.showReviews !== false ? 'checked' : '' %> class="rounded border-brand-border" /> Reviews / sentiment</label>
+          <label class="inline-flex items-center gap-2" title="Public feed description and short blurb"><input type="checkbox" name="showDescription" value="1" <%= _settings.showDescription !== false ? 'checked' : '' %> class="rounded border-brand-border" /> Business description</label>
         </div>
         <div class="sm:col-span-2 flex flex-wrap gap-2">
           <button type="submit" class="btn-pill btn-primary px-5 py-2.5 text-[10px] font-black uppercase tracking-widest">Save settings</button>
@@ -960,7 +961,7 @@
           var input = form.querySelector('[name="' + name + '"]');
           if (input && settings[name] != null) input.value = String(settings[name]);
         });
-        ['showPhone', 'showWebsite', 'showAddress', 'showRating', 'showReviews'].forEach(function (name) {
+        ['showPhone', 'showWebsite', 'showAddress', 'showRating', 'showReviews', 'showDescription'].forEach(function (name) {
           var input = form.querySelector('[name="' + name + '"]');
           if (input) input.checked = settings[name] !== false;
         });
@@ -1112,7 +1113,7 @@
         e.preventDefault();
         var fd = new FormData(settingsForm);
         var body = Object.fromEntries(fd.entries());
-        ['showPhone', 'showWebsite', 'showAddress', 'showRating', 'showReviews'].forEach(function (k) {
+        ['showPhone', 'showWebsite', 'showAddress', 'showRating', 'showReviews', 'showDescription'].forEach(function (k) {
           body[k] = fd.get(k) ? '1' : '0';
         });
         say('Saving…');
@@ -1128,7 +1129,7 @@
         var fd = new FormData(settingsForm);
         var body = Object.fromEntries(fd.entries());
         body.rotate_token = '1';
-        ['showPhone', 'showWebsite', 'showAddress', 'showRating', 'showReviews'].forEach(function (k) {
+        ['showPhone', 'showWebsite', 'showAddress', 'showRating', 'showReviews', 'showDescription'].forEach(function (k) {
           body[k] = fd.get(k) ? '1' : '0';
         });
         say('Rotating token…');

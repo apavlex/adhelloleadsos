@@ -539,6 +539,10 @@ router.post('/settings', async (req, res, next) => {
           body.showReviews === undefined
             ? bundle.settings.showReviews !== false
             : body.showReviews === '1' || body.showReviews === true || body.showReviews === 'on',
+        showDescription:
+          body.showDescription === undefined
+            ? bundle.settings.showDescription !== false
+            : body.showDescription === '1' || body.showDescription === true || body.showDescription === 'on',
         publicToken: rotate
           ? directoryStore.newPublicToken()
           : bundle.settings.publicToken || directoryStore.newPublicToken(),

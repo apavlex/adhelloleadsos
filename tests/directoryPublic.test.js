@@ -95,6 +95,36 @@ describe('public business directory', () => {
     assert.equal(detail.local_business_schema.aggregateRating.ratingValue, 4.8);
     assert.equal(detail.local_business_schema.review.length, 2);
     assert.equal(detail.local_business_schema.review[0]['@type'], 'Review');
+    assert.match(detail.local_business_schema.description, /Family-owned|chimney/i);
+  });
+
+  it('omits business description from the public API when the option is off', async () => {
+    await directoryStore.upsertFromLead(WID, 'lead:chimney_1', {
+      published: true,
+      blurb: 'Austin chimney crew',
+    });
+    const bundle = await directoryStore.ensurePublicToken(WID);
+    await directoryStore.save(WID, {
+      settings: { ...bundle.settings, showDescription: false },
+    });
+    const token = bundle.settings.publicToken;
+    const feed = await directoryPublic.getPublicFeed(token);
+    assert.equal(feed.businesses.length, 1);
+    assert.equal(feed.businesses[0].description, '');
+    assert.equal(feed.businesses[0].blurb, '');
+    assert.equal(feed.businesses[0].phone, '+15551234567');
+
+    const detail = await directoryPublic.getPublicBusiness(token, 'acme-chimney-sweep');
+    assert.equal(detail.business.description, '');
+    assert.equal(detail.business.blurb, '');
+    assert.equal(detail.local_business_schema.description, undefined);
+    assert.equal(detail.local_business_schema.telephone, '+15551234567');
+
+    const stored = directoryStore.listListings(await directoryStore.load(WID)).find(
+      (row) => row.slug === 'acme-chimney-sweep',
+    );
+    assert.match(stored.description, /Family-owned/);
+    assert.equal(stored.blurb, 'Austin chimney crew');
   });
 
   it('hides unpublished listings from the public feed', async () => {
@@ -425,6 +455,8 @@ describe('public business directory', () => {
     );
     ejsCompileOrThrow(view);
     assert.match(view, /showReviews/);
+    assert.match(view, /showDescription/);
+    assert.match(view, /Business description/);
     assert.match(view, /reviewSentiment/);
     assert.match(view, /dirLeadFormUrl/);
     assert.match(view, /js-dir-open/);
@@ -434,6 +466,7 @@ describe('public business directory', () => {
     assert.match(view, /dirEditDrawer[\s\S]*\bhidden\b/);
     assert.doesNotMatch(view, /listings:\s*<%=\s*JSON\.stringify\(_listings\)/);
     assert.match(routes, /showReviews/);
+    assert.match(routes, /showDescription/);
     assert.match(routes, /updateListing/);
     assert.match(routes, /\/listings\/:id\.json/);
     assert.match(routes, /router\.post\('\/listings\/:id'/);
@@ -454,6 +487,7 @@ describe('public business directory', () => {
     assert.match(dirClick, /function nextBatch/);
     const store = fs.readFileSync(path.join(root, 'services/directoryStore.js'), 'utf8');
     assert.match(store, /BULK_UPSERT_MAX = 200/);
+    assert.match(store, /showDescription: true/);
     assert.match(store, /omitted/);
     assert.match(routes, /omitted: result\.omitted/);
   });

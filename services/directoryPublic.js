@@ -20,6 +20,7 @@ function publicListingView(row, settings = {}) {
   const showAddress = settings.showAddress !== false;
   const showRating = settings.showRating !== false;
   const showReviews = settings.showReviews !== false;
+  const showDescription = settings.showDescription !== false;
   const snippets = Array.isArray(row.reviewSnippets)
     ? row.reviewSnippets
         .map((s) => toPublicReviewSnippet(String(s || ''), 400))
@@ -45,8 +46,8 @@ function publicListingView(row, settings = {}) {
       ? snippets.map((text) => ({ text }))
       : [],
     image_url: row.imageUrl || '',
-    description: row.description || '',
-    blurb: row.blurb || '',
+    description: showDescription ? row.description || '' : '',
+    blurb: showDescription ? row.blurb || '' : '',
     license_number: row.licenseNumber || '',
     license_label: row.licenseLabel || (row.licenseNumber ? 'License' : ''),
     published_at: row.publishedAt || null,
