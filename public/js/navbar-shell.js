@@ -564,12 +564,18 @@ function readJsonReply(r) {
     if (!document.hidden && !showNavLoading._leaving) hideNavLoading();
   });
   // In-app link clicks that never leave (preventDefault later) used to leave the frost up.
+  // The capture listener paints the infinite progress bar before that preventDefault.
+  // Leaving the bar up looked like a refresh, and Retry then location.reload()'d.
+  // Mobile menu hops preventDefault and assign — keep their bar.
   document.addEventListener(
     'click',
     function (e) {
       if (!e.defaultPrevented) return;
       var el = document.getElementById('adhelloNavLoading');
       if (el && el.classList.contains('is-on')) hideNavLoading();
+      var t = e.target;
+      var menuHop = t && t.closest && t.closest('#mobileMenu a[href]');
+      if (!menuHop) hideNavProgress();
     },
     false
   );

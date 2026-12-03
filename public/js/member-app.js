@@ -3931,8 +3931,21 @@
       return false;
     }
 
+    function scrollOffset() {
+      var top = shell.scrollTop || 0;
+      var doc = document.scrollingElement || document.documentElement;
+      if (doc && doc !== shell) top = Math.max(top, doc.scrollTop || 0);
+      if (typeof window.scrollY === 'number') top = Math.max(top, window.scrollY || 0);
+      return top;
+    }
+
     function atTop() {
-      return (shell.scrollTop || 0) <= 0;
+      return scrollOffset() <= 0;
+    }
+
+    function onControl(target) {
+      if (!target || !target.closest) return false;
+      return !!target.closest('a[href], button, input, textarea, select, label, summary, [role="button"], [role="link"]');
     }
 
     function setPull(px) {
@@ -3984,7 +3997,7 @@
     shell.addEventListener(
       'touchstart',
       function (e) {
-        if (blocked() || !atTop() || !e.touches || e.touches.length !== 1) {
+        if (blocked() || !atTop() || !e.touches || e.touches.length !== 1 || onControl(e.target)) {
           pulling = false;
           return;
         }

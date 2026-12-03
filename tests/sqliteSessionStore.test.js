@@ -90,6 +90,36 @@ test('session store retries SQLITE_BUSY instead of failing the hop', async () =>
   db.close();
 });
 
+test('a thrown session callback is not invoked a second time', async () => {
+  const db = new Database(':memory:');
+  const store = new SqliteSessionStore({ db, pruneEveryMs: 0, touchAfterMs: 0 });
+  let calls = 0;
+  await new Promise((resolve) => {
+    store.set('once', { cookie: { expires: new Date(Date.now() + 60000).toISOString() } }, () => {
+      calls += 1;
+      throw new Error('session callback blew up');
+    });
+    setTimeout(resolve, 30);
+  });
+  assert.equal(calls, 1);
+  db.close();
+});
+
+test('nested fail-fast session reads keep busy_timeout at 0 until the outer call ends', () => {
+  const db = new Database(':memory:');
+  const store = new SqliteSessionStore({ db, pruneEveryMs: 0 });
+  let innerTimeout = null;
+  store._runFailFast(() => {
+    store._runFailFast(() => {
+      innerTimeout = db.pragma('busy_timeout', { simple: true });
+    });
+    assert.equal(db.pragma('busy_timeout', { simple: true }), 0);
+  });
+  assert.equal(innerTimeout, 0);
+  assert.equal(db.pragma('busy_timeout', { simple: true }), 5000);
+  db.close();
+});
+
 test('touch is throttled so menu hops do not rewrite expires every request', async () => {
   const db = new Database(':memory:');
   const store = new SqliteSessionStore({ db, pruneEveryMs: 0, touchAfterMs: 60_000 });

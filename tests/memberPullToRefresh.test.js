@@ -19,6 +19,12 @@ describe('memberPullToRefresh', () => {
     assert.match(js, /ma-ptr/);
     assert.match(js, /is-refreshing/);
     assert.match(js, /location\.reload/);
+    // A tap on a link or tab must not reload, and a scrolled window is not "at top".
+    assert.match(js, /function onControl/);
+    assert.match(js, /a\[href\], button, input, textarea, select, label/);
+    assert.match(js, /onControl\(e\.target\)/);
+    assert.match(js, /scrollingElement/);
+    assert.match(js, /window\.scrollY/);
     assert.match(css, /\.ma-ptr\b/);
     assert.match(css, /ma-ptr-spin/);
     assert.match(css, /\.ma-ptr\.is-refreshing/);
