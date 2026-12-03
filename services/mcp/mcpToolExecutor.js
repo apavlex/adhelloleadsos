@@ -19,6 +19,7 @@ const marketingTools = require('./mcpMarketing');
 const socialTools = require('./mcpSocial');
 const sopTools = require('./mcpSops');
 const seoTools = require('./mcpSeo');
+const directoryTools = require('./mcpDirectory');
 const botActivity = require('./mcpBotActivity');
 const mcpLogger = require('./mcpLogger');
 const pavlexLogger = require('../pavlex/pavlexLogger');
@@ -68,6 +69,7 @@ const TOOL_NAMES = [
   ...socialTools.SOCIAL_TOOL_NAMES,
   ...sopTools.SOP_TOOL_NAMES,
   ...seoTools.SEO_TOOL_NAMES,
+  ...directoryTools.DIRECTORY_TOOL_NAMES,
 ];
 
 const LIST_LEADS_DESCRIPTION =
@@ -256,6 +258,10 @@ async function executeCrmTool(rawCtx, toolName, args) {
         }
         if (seoTools.SEO_TOOL_NAMES.includes(name)) {
           result = await seoTools.executeSeoTool(ctx, name, input);
+          break;
+        }
+        if (directoryTools.DIRECTORY_TOOL_NAMES.includes(name)) {
+          result = await directoryTools.executeDirectoryTool(ctx, name, input);
           break;
         }
         if (require('../tregChatTools').TOOL_NAMES.includes(name)) {
@@ -618,6 +624,7 @@ function getOpenAiFunctionTools() {
     ...socialTools.openAiFunctionTools(),
     ...sopTools.openAiFunctionTools(),
     ...seoTools.openAiFunctionTools(),
+    ...directoryTools.openAiFunctionTools(),
     {
       type: 'function',
       function: {

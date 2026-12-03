@@ -26,6 +26,7 @@ const marketingTools = require('./mcpMarketing');
 const socialTools = require('./mcpSocial');
 const sopTools = require('./mcpSops');
 const seoTools = require('./mcpSeo');
+const directoryTools = require('./mcpDirectory');
 const mcpOAuth = require('./mcpOAuth');
 const mcpLogger = require('./mcpLogger');
 
@@ -184,6 +185,7 @@ const READ_ONLY_TOOLS = new Set([
   ...socialTools.READ_ONLY_SOCIAL_TOOLS,
   ...sopTools.READ_ONLY_SOP_TOOLS,
   ...seoTools.READ_ONLY_SEO_TOOLS,
+  ...directoryTools.READ_ONLY_DIRECTORY_TOOLS,
 ]);
 
 // Overwrites or removes data, or pushes it somewhere it can't be pulled back from.
@@ -202,6 +204,7 @@ const DESTRUCTIVE_TOOLS = new Set([
   ...socialTools.DESTRUCTIVE_SOCIAL_TOOLS,
   ...sopTools.DESTRUCTIVE_SOP_TOOLS,
   ...seoTools.DESTRUCTIVE_SEO_TOOLS,
+  ...directoryTools.DESTRUCTIVE_DIRECTORY_TOOLS,
 ]);
 
 // Reaches outside this app: paid lead searches, enrichment, GHL, texting businesses.
@@ -244,7 +247,7 @@ function createCrmMcpServer(ctx) {
   const server = new McpServer(
     {
       name: 'adhello-ceo-crm',
-      version: '1.10.0',
+      version: '1.11.0',
     },
     multi
       ? {
@@ -694,6 +697,7 @@ function createCrmMcpServer(ctx) {
     ...socialTools.SOCIAL_TOOLS,
     ...sopTools.SOP_TOOLS,
     ...seoTools.SEO_TOOLS,
+    ...directoryTools.DIRECTORY_TOOLS,
   ]) {
     register(tool.name, { description: tool.description, inputSchema: tool.schema }, async (args) => runTool(ctx, tool.name, args));
   }
@@ -710,9 +714,9 @@ function getOpenAiToolManifest() {
 
   return {
     name: 'adhello-ceo-crm',
-    version: '1.10.0',
+    version: '1.11.0',
     description:
-      'AdHello CEO Command Center — full workspace platform for AI managers: CRM and prospecting, referral network and trades pool, team field work, appointment packages, Marketing Studio (direct-mail queue, playbooks, brand kit), Social Posts and Facebook Groups, SOPs, messaging, and Ops agents.',
+      'AdHello CEO Command Center — full workspace platform for AI managers: CRM and prospecting, public business directory listings, referral network and trades pool, team field work, appointment packages, Marketing Studio (direct-mail queue, playbooks, brand kit), Social Posts and Facebook Groups, SOPs, messaging, and Ops agents.',
     authentication: {
       type: 'oauth2',
       header: 'Authorization',
@@ -977,6 +981,7 @@ function getOpenAiToolManifest() {
         ...socialTools.openAiFunctionTools(),
         ...sopTools.openAiFunctionTools(),
         ...seoTools.openAiFunctionTools(),
+        ...directoryTools.openAiFunctionTools(),
       ].map(({ function: fn }) => ({
         name: fn.name,
         description: fn.description,

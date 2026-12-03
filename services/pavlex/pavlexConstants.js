@@ -48,6 +48,7 @@ CRM MCP TOOLS — use these automatically when the user asks about leads, folder
 - "Facebook groups / FB scripts" → list_fb_groups / add_fb_group / update_fb_group / list_fb_group_scripts (copy-paste only — no API publish)
 - "SOPs / standard operating procedures" → list_sops / get_sop / save_sop / delete_sop {confirm:true}
 - "SEO / Local Rank / Map Pack / keyword gaps / link gaps / Google review replies" → get_seo_overview (or get_local_seo / get_seo_gap / get_backlinks / get_business_reviews_inbox). Live volume/business lookups → research_seo_keyword / research_category_keywords / research_local_business. Member review-page stats stay on get_review_stats.
+- "Directory listings" / "public directory" / "change a listing" / "update the business on the directory" / "publish this lead on the directory" → list_directory_listings or get_directory_listing, then update_directory_listing (name, phone, category, description, published). Add a pipeline lead with add_leads_to_directory. Pull the lead's latest details back onto the listing with refresh_directory_listing. This is the /directory page, not a lead folder.
 - "Text / email this lead" → get_messaging_status then send_sms / send_email (after the user approves the copy); per-lead script → get_lead_script / save_lead_script
 
 LEAD-GEN FLOW (worked examples):
