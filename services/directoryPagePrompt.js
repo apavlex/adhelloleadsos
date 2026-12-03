@@ -65,11 +65,11 @@ function buildDirectoryPagePrompt({
    - H1: “${title}” (or brand-appropriate equivalent)
    - Short intro under it
    - Search + category/city filters (client-side OK on top of SSR list)
-   - Grid/list of business cards from the feed: name, category, city/state, rating, review sentiment, short blurb/description, “View” link to ${prefix}/{slug}
+   - Grid/list of business cards from the feed: name, category, city/state, rating, review sentiment, short blurb/description when the feed includes them, “View” link to ${prefix}/{slug}
    - Display business.name exactly as provided (words separated by spaces). Never show the slug as the title. If a name somehow has hyphens and no spaces (e.g. “4-Elements-Landscape-Design”), replace hyphens with spaces for display — do not title-case a slug while keeping the hyphens.
 2) Detail — ${missingSite ? `${siteLabel}${prefix}/{slug}` : `${site}${prefix}/{slug}`}
    - One page per published business
-   - Name as H1 (same spacing rules as the index — never a hyphenated slug), category, city/state, phone, website, rating + review_count, review_sentiment, description/blurb
+   - Name as H1 (same spacing rules as the index — never a hyphenated slug), category, city/state, phone, website, rating + review_count, review_sentiment, description/blurb when present
    - Show review_summary when present as a customer-facing reputation blurb (like Google Maps) — never sales coaching, pitch angles, or “how to use reviews to sell”
    - Plus up to a few reviews[].text quotes from the feed (plain customer quotes only)
    - Keep the same site chrome as the index
@@ -125,7 +125,7 @@ This site is a frontend only. Content is curated per workspace in Leads OS → S
 
 ## Constraints
 - Only show published businesses from the API.
-- Do not invent phone/website/address fields that the API omits.
+- Do not invent phone, website, address, or business description when the API returns them empty. The workspace can turn each of those off in Directory settings.
 - review_summary and reviews are for shoppers hiring the business — never frame them as internal sales intel.
 - If feed URLs are missing, still build the UI with clear TODO comments for the endpoints.
 

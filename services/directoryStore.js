@@ -77,6 +77,7 @@ function emptyBundle(workspaceId) {
       showAddress: true,
       showRating: true,
       showReviews: true,
+      showDescription: true,
     },
     listings: {},
     updatedAt: new Date().toISOString(),
