@@ -228,6 +228,9 @@ describe('directory profile lead intake', () => {
     assert.match(prompt, /\/leads/);
     assert.match(prompt, /Reviews app/i);
     assert.match(prompt, /app_url/);
+    assert.match(prompt, /Existing-site hotfix/i);
+    assert.match(prompt, /displayName\(/);
+    assert.match(prompt, /join the parts with a space/i);
   });
 
   it('wires public POST route and review footer powered-by homeelk', () => {

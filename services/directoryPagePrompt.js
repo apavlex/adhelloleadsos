@@ -66,10 +66,10 @@ function buildDirectoryPagePrompt({
    - Short intro under it
    - Search + category/city filters (client-side OK on top of SSR list)
    - Grid/list of business cards from the feed: name, category, city/state, rating, review sentiment, short blurb/description, “View” link to ${prefix}/{slug}
-   - Display business.name exactly as provided (words separated by spaces). Never show the slug as the title. If a name somehow has hyphens and no spaces (e.g. “4-Elements-Landscape-Design”), replace hyphens with spaces for display — do not title-case a slug while keeping the hyphens.
+   - Display titles (critical): always render business.name for card titles and H1s. Never derive the visible title from slug. Never title-case a slug and re-join with hyphens (that produces broken titles like “4-Elements-Landscape-Design”). If name has hyphens and no spaces, replace hyphens with spaces before display (keep short patterns like A-1 and turn leading 24-7 into 24/7).
 2) Detail — ${missingSite ? `${siteLabel}${prefix}/{slug}` : `${site}${prefix}/{slug}`}
    - One page per published business
-   - Name as H1 (same spacing rules as the index — never a hyphenated slug), category, city/state, phone, website, rating + review_count, review_sentiment, description/blurb
+   - Name as H1 from business.name (spaces, never a hyphenated slug title), category, city/state, phone, website, rating + review_count, review_sentiment, description/blurb
    - Show review_summary when present as a customer-facing reputation blurb (like Google Maps) — never sales coaching, pitch angles, or “how to use reviews to sell”
    - Plus up to a few reviews[].text quotes from the feed (plain customer quotes only)
    - Keep the same site chrome as the index
@@ -128,6 +128,16 @@ This site is a frontend only. Content is curated per workspace in Leads OS → S
 - Do not invent phone/website/address fields that the API omits.
 - review_summary and reviews are for shoppers hiring the business — never frame them as internal sales intel.
 - If feed URLs are missing, still build the UI with clear TODO comments for the endpoints.
+- Do not hardcode a local business catalog that title-cases slugs into names. Prefer the live Directory feed name field on every request.
+
+## Existing-site hotfix (if titles show like 4-Elements-Landscape-Design)
+Paste into the live AI Studio project and ship:
+1) Add a displayName(name, slug) helper used everywhere a business title is shown (index cards, detail H1, compare drawer, aria-labels, JSON-LD name):
+   - Prefer name when it differs from slug (ignore case) and contains spaces or has fewer than 2 hyphens.
+   - Otherwise take name or slug, replace -/g with spaces, restore \b([A-Za-z]) (\d)\b → $1-$2 and leading (\d+) (\d+) → $1/$2, collapse spaces, then normal title-case per word (keep LLC/INC/HVAC acronyms).
+2) In any titleCase helper: when splitting on "-", join the parts with a space — never join with "-".
+3) In the directory-feed server function: set each business.name through displayName(...) before returning JSON. Do not set name = titleCase(slug) with hyphens kept.
+4) Republish the AI Studio project and hard-refresh /pros.
 
 Deliver production-ready AI Studio pages (index + dynamic {slug} detail) that work on ${siteLabel}.`;
 }
