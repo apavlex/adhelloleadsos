@@ -20,4 +20,7 @@
   <% if (_seoCan('directory')) { %>
   <a href="/directory" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'directory' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Directory</a>
   <% } %>
+  <% if (_seoCan('directory-seo')) { %>
+  <a href="/directory-seo" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'directory-seo' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Directory SEO</a>
+  <% } %>
 </nav>

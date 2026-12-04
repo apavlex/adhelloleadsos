@@ -855,13 +855,18 @@ async function getWorkspaceOverview(ctx) {
             projects: (seo.backlinks && seo.backlinks.projects) || [],
           },
           business_reviews: seo.business_reviews || null,
+          directory_seo: {
+            project_count: seo.directory_seo && seo.directory_seo.project_count,
+            projects: (seo.directory_seo && seo.directory_seo.projects) || [],
+          },
           pages: {
             local_seo: '/local-seo',
             seo_gap: '/seo-gap',
             backlinks: '/backlinks',
             business_reviews: '/business-reviews',
+            directory_seo: '/directory-seo',
           },
-          note: 'For deeper SEO advice use get_seo_overview, get_local_seo, get_seo_gap, get_backlinks, or get_business_reviews_inbox.',
+          note: 'For deeper SEO advice use get_seo_overview, get_local_seo, get_seo_gap, get_backlinks, get_business_reviews_inbox, or get_directory_seo.',
         }
       : undefined,
     ...trialSummary(ws),

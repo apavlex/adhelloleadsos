@@ -55,6 +55,7 @@ describe('publicBaseUrl', () => {
     const uris = googleOAuthRedirectUris('https://leads.adhello.io');
     assert.equal(uris.signIn, 'https://leads.adhello.io/auth/google/callback');
     assert.equal(uris.drive, 'https://leads.adhello.io/auth/google/drive/callback');
+    assert.equal(uris.gsc, 'https://leads.adhello.io/auth/google/gsc/callback');
   });
 
   it('brands review + reviews-app links to reviews.adhello.io even when BASE_URL is the CRM host', () => {

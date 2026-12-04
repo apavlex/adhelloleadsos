@@ -820,6 +820,66 @@ async function backlinksTimeseriesNewLostLive({
   });
 }
 
+/**
+ * One ChatGPT answer with web search, for Prompt Explorer.
+ * Billed on the same DataForSEO account as LLM Mentions. One prompt per call.
+ */
+async function llmResponseLive({
+  prompt,
+  webSearch = true,
+  countryCode = 'US',
+  modelName,
+  integrationEnv,
+  fetchImpl,
+}) {
+  const userPrompt = String(prompt || '').trim();
+  if (!userPrompt) {
+    const err = new Error('Prompt required');
+    err.code = 'NO_PROMPT';
+    throw err;
+  }
+  const task = {
+    user_prompt: userPrompt.slice(0, 2000),
+    web_search: webSearch !== false,
+    max_output_tokens: 700,
+  };
+  if (modelName) task.model_name = String(modelName).slice(0, 80);
+  const country = String(countryCode || '').trim().toUpperCase();
+  if (country) task.web_search_country_iso_code = country.slice(0, 2);
+  return dfsRequest('/v3/ai_optimization/chat_gpt/llm_responses/live', {
+    method: 'POST',
+    body: [task],
+    integrationEnv,
+    fetchImpl,
+    timeoutMs: 120000,
+  });
+}
+
+/**
+ * On-page audit for one URL (DataForSEO instant pages).
+ * Same account as every other DataForSEO call in this app.
+ */
+async function onPageInstantPages({ url, enableJavascript = false, integrationEnv, fetchImpl }) {
+  const target = String(url || '').trim();
+  if (!/^https?:\/\//i.test(target)) {
+    const err = new Error('Absolute http(s) URL required for on-page audit');
+    err.code = 'NO_URL';
+    throw err;
+  }
+  return dfsRequest('/v3/on_page/instant_pages', {
+    method: 'POST',
+    body: [
+      {
+        url: target.slice(0, 2000),
+        enable_javascript: !!enableJavascript,
+      },
+    ],
+    integrationEnv,
+    fetchImpl,
+    timeoutMs: 120000,
+  });
+}
+
 module.exports = {
   API_BASE,
   resolveCredentials,
@@ -829,6 +889,7 @@ module.exports = {
   hostFromWebsite,
   searchMentionsLive,
   topMentionedDomainsLive,
+  llmResponseLive,
   googleMapsLive,
   googleOrganicLive,
   myBusinessInfoLive,
@@ -847,4 +908,5 @@ module.exports = {
   referringDomainsLive,
   backlinksAnchorsLive,
   backlinksTimeseriesNewLostLive,
+  onPageInstantPages,
 };

@@ -219,6 +219,7 @@ if (isGoogleAuthConfigured) {
   console.log('[Google OAuth] Register these Authorized redirect URIs in Google Cloud Console:');
   console.log(`  - ${uris.signIn}`);
   console.log(`  - ${uris.drive}`);
+  console.log(`  - ${uris.gsc}`);
 }
 
 passport.serializeUser((user, done) => {
