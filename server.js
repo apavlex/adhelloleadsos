@@ -149,11 +149,12 @@ const PORT = process.env.PORT || 3000;
 // Cloud Run / reverse proxy: required for secure cookies and req.protocol
 app.set('trust proxy', 1);
 
-// View engine
-app.set('view engine', 'ejs');
+// View engine. registerEjsEngine passes include root itself so a page-level
+// `settings` local cannot send include('/partials/...') to the filesystem root.
+const { registerEjsEngine } = require('./lib/registerEjsEngine');
 app.set('views', path.join(__dirname, 'views'));
-// Root-relative EJS includes: `include('/partials/foo')` resolves under views/ from any nested partial (Replit-safe).
 app.set('view options', { root: path.join(__dirname, 'views') });
+registerEjsEngine(app);
 app.locals.labelReviewFreshness = require('./services/reviewFreshness').labelReviewFreshness;
 app.locals.resolveCarrierSellingPoints =
   require('./services/carrierSellingPoints').resolveCarrierSellingPoints;
