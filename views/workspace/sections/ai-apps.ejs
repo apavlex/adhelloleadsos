@@ -26,7 +26,7 @@
     <div>
       <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Your connector URL</h3>
       <p class="text-sm text-brand-muted mt-1 leading-relaxed max-w-2xl">
-        Paste this into ChatGPT, Claude, Gemini, Meta AI (Muse), Grok or any AI agent that supports MCP. Apps with a sign-in screen use your own AdHello login, so there is no password to share.
+        Paste this into ChatGPT, Claude, Gemini, Meta AI (Muse), Grok, GoHighLevel AI Studio, or any AI agent that supports MCP. Apps with a sign-in screen use your own AdHello login, so there is no password to share.
         Agents you chat with that ask for a token (like Muse) get an <a href="#agent-tokens" class="underline font-semibold">agent token</a> instead. Never paste the workspace ID; it is not a token.
       </p>
     </div>
@@ -41,7 +41,7 @@
 
   <section class="<%= _aiCard %> space-y-5">
     <div class="flex flex-wrap gap-2" role="tablist" aria-label="Choose your AI app">
-      <% [['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['muse', 'Muse (Meta AI)'], ['grok', 'Grok'], ['agents', 'Other agents']].forEach(function (t, i) { %>
+      <% [['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['muse', 'Muse (Meta AI)'], ['grok', 'Grok'], ['ghl', 'GoHighLevel'], ['agents', 'Other agents']].forEach(function (t, i) { %>
       <button type="button" role="tab" id="aiTab-<%= t[0] %>" aria-controls="aiPanel-<%= t[0] %>" aria-selected="<%= i === 0 ? 'true' : 'false' %>" data-ai-tab="<%= t[0] %>" class="ai-tab rounded-xl border px-4 py-2 text-[11px] font-black uppercase tracking-widest transition-colors <%= i === 0 ? 'bg-brand-yellow border-brand-yellow text-brand-dark' : 'border-brand-border/50 dark:border-white/10 text-brand-muted hover:text-brand-dark dark:hover:text-white' %>"><%= t[1] %></button>
       <% }); %>
     </div>
@@ -136,6 +136,19 @@
       </div>
     </div>
 
+    <div id="aiPanel-ghl" role="tabpanel" aria-labelledby="aiTab-ghl" data-ai-panel="ghl" class="space-y-4 hidden">
+      <p class="text-xs text-brand-muted">HighLevel AI Studio connects to AdHello the same way Grok does. In a sub-account, AI Studio can then use this workspace while it builds.</p>
+      <ol class="space-y-3 text-sm text-brand-dark dark:text-slate-100">
+        <li class="<%= _aiStep %>"><span class="<%= _aiNum %>">1</span><span>In the sub-account, open <strong>AI Studio → Connectors</strong>.</span></li>
+        <li class="<%= _aiStep %>"><span class="<%= _aiNum %>">2</span><span>Click <strong>Add MCP server</strong>.</span></li>
+        <li class="<%= _aiStep %>"><span class="<%= _aiNum %>">3</span><span>Name it <strong>AdHello</strong>. Paste the connector URL above into <strong>Server URL</strong> (it must start with <code class="<%= _aiCode %>">https://</code>). Set authentication to <strong>OAuth</strong> and leave <strong>Use your own OAuth app</strong> closed.</span></li>
+        <li class="<%= _aiStep %>"><span class="<%= _aiNum %>">4</span><span>Click <strong>Add &amp; sign in</strong>. An AdHello window opens. Sign in, pick this workspace, and click <strong>Allow</strong>.</span></li>
+        <li class="<%= _aiStep %>"><span class="<%= _aiNum %>">5</span><span>If the sign-in window never opens, edit the server and choose <strong>Bearer token or API key</strong>. Create an <a class="underline" href="#agent-tokens">agent token</a> named <strong>HighLevel</strong> and paste it. <strong>No authentication</strong> is rejected.</span></li>
+        <li class="<%= _aiStep %>"><span class="<%= _aiNum %>">6</span><span>HighLevel lists it with a <strong>Custom</strong> label. Choose the projects that can use it. Open <strong>Choose tools</strong>, keep read-only tools on <strong>Always allow</strong> and write tools on <strong>Ask each time</strong>, then click <strong>Save</strong>.</span></li>
+      </ol>
+      <p class="text-xs text-brand-muted">HighLevel's own write-up: <a class="underline" href="https://help.gohighlevel.com/support/solutions/articles/155000009903-ai-studio-connectors-setup-permissions-and-usage" target="_blank" rel="noopener noreferrer">AI Studio Connectors</a>.</p>
+    </div>
+
     <div id="aiPanel-agents" role="tabpanel" aria-labelledby="aiTab-agents" data-ai-panel="agents" class="space-y-4 hidden">
       <p class="text-xs text-brand-muted">For n8n, Make, Zapier, the OpenAI or xAI APIs, custom GPT actions and your own scripts.</p>
       <ol class="space-y-3 text-sm text-brand-dark dark:text-slate-100">
@@ -152,7 +165,7 @@
     <div>
       <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Agent tokens</h3>
       <p class="text-sm text-brand-muted mt-1 leading-relaxed max-w-2xl">
-        For AI agents without a sign-in screen, like Muse or Grok in chat, automations and scripts. Make one per agent so each shows under its own name in Team history and can be revoked on its own. A token acts as you.
+        For AI agents without a sign-in screen, like Muse, Grok in chat, or GoHighLevel when OAuth does not open a window. Make one per agent so each shows under its own name in Team history and can be revoked on its own. A token acts as you.
       </p>
     </div>
     <% if (_aiViewer) { %>
@@ -196,7 +209,7 @@
     <div>
       <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Client IDs</h3>
       <p class="text-sm text-brand-muted mt-1 leading-relaxed max-w-2xl">
-        For apps whose connector screen asks for an <strong class="text-brand-dark dark:text-white">OAuth Client ID</strong> (Meta AI / Muse, Grok, agent builders). People still sign in with their own AdHello login.
+        For apps whose connector screen asks for an <strong class="text-brand-dark dark:text-white">OAuth Client ID</strong> (Meta AI / Muse, Grok, GoHighLevel if you open “Use your own OAuth app”, agent builders). People still sign in with their own AdHello login.
       </p>
     </div>
     <% if (!_aiCan) { %>
@@ -259,7 +272,7 @@
   <section class="<%= _aiCard %> space-y-3">
     <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Connected apps</h3>
     <% if (!_aiApps.length) { %>
-    <p class="text-sm text-brand-muted">None yet. Apps show up here after someone signs in from ChatGPT, Claude, Gemini, Muse or another app. Agents using a token are listed under Agent tokens.</p>
+    <p class="text-sm text-brand-muted">None yet. Apps show up here after someone signs in from ChatGPT, Claude, Gemini, Muse, GoHighLevel, or another app. Agents using a token are listed under Agent tokens.</p>
     <% } %>
     <% _aiApps.forEach(function (app) { const _mine = _aiMe && String(app.userEmail || '').toLowerCase() === _aiMe; %>
     <form method="post" action="/workspace/integrations/mcp/apps/<%= encodeURIComponent(app.id) %>/revoke?return=ai-apps" onsubmit="return confirm('Disconnect this app from the workspace?');" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border/40 dark:border-white/10 bg-brand-cream/20 dark:bg-slate-950/40 px-4 py-3">

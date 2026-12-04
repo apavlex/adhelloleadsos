@@ -37,4 +37,27 @@ describe('ejs view root', () => {
     assert.match(prospecting, /navbar-shell\.js/);
     assert.doesNotMatch(prospecting, /\/partials\/app_shell_close/);
   });
+
+  it('shows GoHighLevel AI Studio steps on the AI Connector page', async () => {
+    const app = express();
+    app.set('views', views);
+    registerEjsEngine(app);
+    const html = await render(app, 'workspace/sections/ai-apps', {
+      mcpEndpoint: 'https://leads.adhello.io/ceo/mcp',
+      publicAppBaseUrl: 'https://leads.adhello.io',
+      mcpConnectedApps: [],
+      mcpAgentTokens: [],
+      mcpOAuthClients: [],
+      canManageWorkspace: true,
+    });
+    assert.match(html, /data-ai-tab="ghl"/);
+    assert.match(html, /id="aiPanel-ghl"/);
+    assert.match(html, /AI Studio → Connectors/);
+    assert.match(html, /Add MCP server/);
+    assert.match(html, /Add &amp; sign in|Add & sign in/);
+    assert.match(html, /Bearer token or API key/);
+    assert.match(html, /agent token/);
+    assert.match(html, /Ask each time/);
+    assert.match(html, /https:\/\/leads\.adhello\.io\/ceo\/mcp/);
+  });
 });
