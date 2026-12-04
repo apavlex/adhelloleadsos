@@ -2971,7 +2971,8 @@
       }
     };
 
-    setInterval(pollStatus, 5000);
+    // Paused: /api/status every 5s ran on every open tab. One read on load
+    // still shows a search that is already running. GHL sync stays on the server.
     pollStatus();
     loadRecentBellNotifications(true);
 

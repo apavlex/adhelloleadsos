@@ -84,7 +84,8 @@ describe('bulk bar Share/Delete + select-all', () => {
     assert.match(bulk, /FOCUS_URL_KEY_CAP/);
     assert.match(app, /isHeavyFolderWideSelection/);
     assert.match(app, /updateBulkActionBar = \(opts\)/);
-    assert.match(nav, /__bulkFolderWideIsHeavy/);
+    assert.doesNotMatch(nav, /softphoneModal/);
+    assert.doesNotMatch(nav, /__adhelloOpenSoftphoneWithDial/);
   });
 
   it('exposes pipeline lead-keys JSON matching table-rows filters', () => {

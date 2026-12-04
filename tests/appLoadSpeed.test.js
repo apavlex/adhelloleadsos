@@ -135,8 +135,8 @@ test('light pages skip softphone helper scripts in head (lazy on dialer open)', 
   assert.match(head, /_np === 'engagement'/);
   assert.match(head, /_np === 'opportunities'/);
   assert.match(head, /_rp\.startsWith\('\/engagement'\)/);
-  assert.match(js, /function ensureSoftphoneHelperScripts/);
-  assert.match(js, /ensureSoftphoneHelperScripts\(\)/);
+  assert.doesNotMatch(js, /function ensureSoftphoneHelperScripts/);
+  assert.doesNotMatch(js, /softphoneModal/);
   /* Reviews / Q&A / SEO defer bell until inbox hydrate (or long fallback). */
   assert.match(navScripts, /_deferNavExtras/);
   assert.match(navScripts, /business-reviews/);
@@ -301,7 +301,7 @@ test('Today / unscoped lead scans do not frost Reviews/Q&A hydrate', () => {
   assert.doesNotMatch(qaRoute, /countLeadsListInflight/);
   assert.match(reviewsRoute, /Shell-first always/);
   assert.match(qaRoute, /Shell-first always/);
-  assert.match(sw, /adhello-pwa-v1\.0\.846/);
+  assert.match(sw, /adhello-pwa-v1\.0\.871/);
   const mw = fs.readFileSync(path.join(root, 'middleware/withWorkspace.js'), 'utf8');
   assert.match(mw, /primeWorkspaceDocCache/);
   assert.match(mw, /inboxHydrateFailFast \|\| lightHtmlPreferCache/);
