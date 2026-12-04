@@ -832,6 +832,24 @@ app.use((err, req, res, next) => {
     if (res.headersSent) return;
     res.status(code).type('text/plain').send(message);
   };
+  // A callback to res.render does not send. Dropping the HTML left the socket
+  // open with no body — Cloudflare showed that as 520 / host error, including
+  // on /auth/login when the session read failed.
+  const sendRendered = (view, locals) => {
+    res.status(code).render(view, locals, (renderErr, html) => {
+      if (res.headersSent) return;
+      if (renderErr || html == null) {
+        console.error('[error-handler] error page failed:', renderErr && renderErr.message);
+        return sendPlain();
+      }
+      try {
+        res.status(code).type('html').send(html);
+      } catch (sendErr) {
+        console.error('[error-handler] send failed:', sendErr && sendErr.message);
+        sendPlain();
+      }
+    });
+  };
   // Reviews / member app (/m/:token/…) — stay in-app; never the Agency OS dashboard.
   const memberMatch = String((req.originalUrl || req.url || req.path || '')).match(/^(\/m\/[^/?#]+)/);
   if (memberMatch) {
@@ -848,36 +866,18 @@ app.use((err, req, res, next) => {
       brand = brand || { appName: 'Reviews' };
       icons = icons || {};
     }
-    return res.status(code).render(
-      'member_app/error',
-      {
-        message,
-        base: memberMatch[1],
-        brand,
-        icons,
-        active: 'home',
-      },
-      (renderErr) => {
-        if (renderErr) {
-          console.error('[error-handler] member error page failed:', renderErr.message);
-          return sendPlain();
-        }
-      },
-    );
-  }
-  return res.status(code).render(
-    'error',
-    {
+    return sendRendered('member_app/error', {
       message,
-      activePage: '',
-    },
-    (renderErr) => {
-      if (renderErr) {
-        console.error('[error-handler] error page failed:', renderErr.message);
-        return sendPlain();
-      }
-    },
-  );
+      base: memberMatch[1],
+      brand,
+      icons,
+      active: 'home',
+    });
+  }
+  return sendRendered('error', {
+    message,
+    activePage: '',
+  });
 });
 
 function startServer() {
