@@ -49,6 +49,7 @@ const directMailRoutes = require('./routes/directMail');
 const seoGapRoutes = require('./routes/seoGap');
 const backlinksRoutes = require('./routes/backlinks');
 const localSeoRoutes = require('./routes/localSeo');
+const directorySeoRoutes = require('./routes/directorySeo');
 const foldersRoutes = require('./routes/folders');
 const tagsRoutes = require('./routes/tags');
 const ghlRoutes = require('./routes/ghl');
@@ -407,6 +408,8 @@ app.get(
     res.redirect('/prospecting?tab=pipeline&driveConnected=1');
   }
 );
+
+app.use('/auth/google/gsc', directorySeoRoutes.gscCallback);
 
 app.get('/logout', (req, res, next) => {
   req.logout((err) => {
@@ -810,6 +813,7 @@ app.use('/direct-mail', directMailRoutes);
 app.use('/seo-gap', seoGapRoutes);
 app.use('/backlinks', backlinksRoutes);
 app.use('/local-seo', localSeoRoutes);
+app.use('/directory-seo', directorySeoRoutes);
 app.use('/menu', require('./routes/menuLinks'));
 app.use('/opportunities', require('./routes/opportunities'));
 app.use('/admin', require('./routes/admin'));

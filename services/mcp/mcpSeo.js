@@ -8,6 +8,7 @@ const { zodToJsonSchema } = require('zod-to-json-schema');
 const localSeoStore = require('../localSeoStore');
 const seoGapStore = require('../seoGapStore');
 const backlinksStore = require('../backlinksStore');
+const directorySeoStore = require('../directorySeoStore');
 const businessReviews = require('../businessReviews');
 const dataForSeo = require('../dataForSeoClient');
 const workspaceIntegrations = require('../workspaceIntegrations');
@@ -70,6 +71,12 @@ async function buildSeoFocusSnapshot(workspaceId) {
   const actionPlan = local.actionPlan || null;
   const seoProjects = await seoGapStore.listProjects(wid);
   const blProjects = await backlinksStore.listProjects(wid);
+  let directorySeoProjects = [];
+  try {
+    directorySeoProjects = await directorySeoStore.listProjects(wid);
+  } catch (_) {
+    directorySeoProjects = [];
+  }
   const reviewStore = businessReviews.getStore(wid);
   const reviewSummary = businessReviews.inboxSummary(reviewStore);
   const reviewSettings = businessReviews.getSettings(wid);
@@ -154,6 +161,14 @@ async function buildSeoFocusSnapshot(workspaceId) {
       href: '/backlinks',
     });
   }
+  if (!directorySeoProjects.length) {
+    suggestions.push({
+      area: 'directory_seo',
+      priority: 'med',
+      suggestion: 'Create a Directory SEO project for the public directory domain.',
+      href: '/directory-seo',
+    });
+  }
 
   return {
     local_seo: {
@@ -203,7 +218,20 @@ async function buildSeoFocusSnapshot(workspaceId) {
       sync_state: reviewSummary.syncState || null,
       pages: { app: '/business-reviews' },
     },
-    focus_suggestions: suggestions.slice(0, 6),
+    directory_seo: {
+      project_count: directorySeoProjects.length,
+      projects: directorySeoProjects.slice(0, 6).map((p) => ({
+        id: p.id,
+        domain: p.domain || '',
+        last_synced_at: p.lastSyncedAt || null,
+        sync_status: p.syncStatus || null,
+        audit_score: p.audit && p.audit.score != null ? p.audit.score : null,
+        keyword_count: Array.isArray(p.keywords) ? p.keywords.length : 0,
+        gsc_connected: !!(p.gsc && p.gsc.connected),
+      })),
+      pages: { app: '/directory-seo' },
+    },
+    focus_suggestions: suggestions.slice(0, 8),
   };
 }
 
@@ -672,6 +700,69 @@ async function getBusinessReviewsSeo(ctx, input) {
   };
 }
 
+async function getDirectorySeo(ctx, input) {
+  const { buildSeoLinks, buildLeadHooks, buildReport } = require('../directorySeoParse');
+  const directoryStore = require('../directoryStore');
+  const wid = ctx.workspaceId;
+  const projects = await directorySeoStore.listProjects(wid);
+  let full = null;
+  if (input.project_id) full = await directorySeoStore.getProject(wid, input.project_id);
+  else if (input.domain) {
+    const host = String(input.domain || '').trim().toLowerCase().replace(/^www\./, '');
+    const hit = projects.find((p) => String(p.domain || '').toLowerCase() === host);
+    if (hit) full = await directorySeoStore.getProject(wid, hit.id);
+  } else if (projects[0]) full = await directorySeoStore.getProject(wid, projects[0].id);
+  const project = directorySeoStore.toPublic(full);
+  const bundle = await directoryStore.load(wid);
+  const listings = directoryStore.listListings(bundle, { light: true });
+  const seoLinks = buildSeoLinks({ settings: bundle.settings, listings }).slice(0, 20);
+  const leadHooks = buildLeadHooks({ listings, keywords: project && project.keywords }).slice(0, 12);
+  if (!project) {
+    return {
+      message: 'No Directory SEO project yet. Create one at /directory-seo for the public directory domain.',
+      project: null,
+      pages: { app: '/directory-seo' },
+    };
+  }
+  return {
+    message: `Directory SEO for ${project.domain}. Refresh sections from /directory-seo. DataForSEO usage stays on the workspace account.`,
+    project: {
+      id: project.id,
+      domain: project.domain,
+      sync_status: project.syncStatus || null,
+      last_synced_at: project.lastSyncedAt || null,
+      audit_score: project.audit && project.audit.score != null ? project.audit.score : null,
+      keyword_count: Array.isArray(project.keywords) ? project.keywords.length : 0,
+      tracked_keywords: project.trackedKeywords || [],
+      rank_latest: (project.rankLatest || []).slice(0, 12),
+      backlinks: project.backlinksSummary || null,
+      competitors: (project.competitors || []).slice(0, 8).map((c) => ({
+        domain: c.domain,
+        platform: !!c.platform,
+        intersections: c.intersections || 0,
+      })),
+      competitor_gap_count: Array.isArray(project.competitorGaps) ? project.competitorGaps.length : 0,
+      gsc_connected: !!(project.gsc && project.gsc.connected),
+      gsc_totals: project.gscReport && project.gscReport.totals ? project.gscReport.totals : null,
+      ai_visibility_score: project.aiVisibility && project.aiVisibility.score != null ? project.aiVisibility.score : null,
+      ai_engines: (project.aiVisibility && project.aiVisibility.engines) || [],
+      prompt_research: (project.promptResearch || []).slice(0, 8),
+      prompt_explorer: (project.promptExplorer || []).slice(0, 5).map((row) => ({
+        prompt: row.prompt,
+        mentioned: !!row.mentioned,
+        cited: !!row.cited,
+        citation_count: Array.isArray(row.citations) ? row.citations.length : 0,
+        checked_at: row.checkedAt || null,
+      })),
+      warnings: (project.warnings || []).slice(0, 8),
+    },
+    report: buildReport(project, { seoLinks, leadHooks }),
+    seo_links: seoLinks,
+    lead_hooks: leadHooks,
+    pages: { app: `/directory-seo/${encodeURIComponent(project.id)}`, list: '/directory-seo' },
+  };
+}
+
 const SEO_TOOLS = [
   {
     name: 'get_seo_overview',
@@ -768,6 +859,16 @@ const SEO_TOOLS = [
       max_reviews: z.number().int().min(1).max(30).optional(),
     }),
     run: getBusinessReviewsSeo,
+  },
+  {
+    name: 'get_directory_seo',
+    description:
+      'Directory SEO studio for the public directory: site audit score, keyword research, rank checks, backlink summary, competitor gaps, Search Console totals, AI visibility (engine mention rates and competitors), Prompt Explorer history (ChatGPT mentioned/cited), directory page links, and lead/outreach hooks. Read-only. Pass project_id or domain; defaults to the newest project. Page: /directory-seo.',
+    schema: z.object({
+      project_id: z.string().optional(),
+      domain: z.string().optional(),
+    }),
+    run: getDirectorySeo,
   },
 ];
 

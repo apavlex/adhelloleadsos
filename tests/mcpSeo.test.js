@@ -53,7 +53,7 @@ describe('SEO / Local Rank MCP tools', () => {
     assert.equal(getOpenAiToolManifest().version, '1.11.0');
     assert.equal(new Set(TOOL_NAMES).size, TOOL_NAMES.length);
     assert.ok(CRM_COMMAND_HINTS.includes('get_seo_overview'));
-    assert.ok(CRM_COMMAND_HINTS.includes('research_seo_keyword'));
+    assert.ok(CRM_COMMAND_HINTS.includes('get_directory_seo'));
     assert.ok(SEO_TOOL_NAMES.includes('research_seo_keyword'));
     assert.ok(SEO_TOOL_NAMES.includes('research_local_business'));
     assert.ok(SEO_TOOL_NAMES.includes('research_category_keywords'));
@@ -129,6 +129,8 @@ describe('SEO / Local Rank MCP tools', () => {
     assert.ok(Array.isArray(overview.seo.focus_suggestions));
     assert.ok(overview.seo.local_seo);
     assert.ok(overview.seo.pages && overview.seo.pages.local_seo === '/local-seo');
+    assert.equal(overview.seo.pages.directory_seo, '/directory-seo');
+    assert.ok(overview.seo.directory_seo);
   });
 
   it('get_seo_gap / get_backlinks / get_business_reviews_inbox handle empty state', async () => {
@@ -145,5 +147,10 @@ describe('SEO / Local Rank MCP tools', () => {
     assert.equal(reviews.success, true);
     assert.ok(reviews.summary);
     assert.ok(typeof reviews.focus === 'string');
+
+    const dseo = await executeCrmTool(owner, 'get_directory_seo', {});
+    assert.equal(dseo.success, true);
+    assert.equal(dseo.project, null);
+    assert.equal(dseo.pages.app, '/directory-seo');
   });
 });

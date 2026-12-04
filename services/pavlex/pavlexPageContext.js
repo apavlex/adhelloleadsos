@@ -32,6 +32,7 @@ function pageLabel(path, tab) {
     if (t === 'opportunities') return 'Opportunities';
     return `Prospecting (${t})`;
   }
+  if (p.startsWith('/directory-seo')) return 'Directory SEO';
   if (p.startsWith('/directory')) return 'Directory';
   if (p.startsWith('/business-reviews') || p.startsWith('/reviews')) return 'Reviews';
   if (p.startsWith('/seo-qa') || p.startsWith('/qa')) return 'Q&A';
