@@ -1,8 +1,12 @@
 /* AdHello Agency OS PWA — push + shell assets only.
  * Do NOT intercept HTML navigations (iOS blank / false offline).
+ * Do NOT claim open clients on activate — that made iOS reload
+ * the document the user had just tapped (pages never opened, screen refreshed).
  * Versioned ?v= assets are cache-first: the query string already busts on deploy,
- * so network-first was making every in-app hop wait on ~CSS+JS again. */
-const CACHE_VERSION = 'adhello-pwa-v1.0.846';
+ * so network-first was making every in-app hop wait on ~CSS+JS again.
+ * A few shell scripts are pinned (?v=sidebar17) so the cache name must change
+ * when those files change, or cache-first serves the old body forever. */
+const CACHE_VERSION = 'adhello-pwa-v1.0.869';
 const SHELL = [
   '/offline.html',
   '/manifest.webmanifest',
@@ -29,7 +33,6 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
   );
 });
 
@@ -102,8 +105,24 @@ function isStaticAsset(url) {
   );
 }
 
+function assetContentTypeOk(req, res) {
+  if (!res) return false;
+  const type = String(res.headers.get('content-type') || '').toLowerCase();
+  // A login page or Cloudflare challenge saved as CSS/JS blanks every hop.
+  if (type.includes('text/html')) return false;
+  let path = '';
+  try {
+    path = new URL(req.url).pathname;
+  } catch (e) {
+    return true;
+  }
+  if (/\.js$/i.test(path)) return !type || /javascript|ecmascript/.test(type);
+  if (/\.css$/i.test(path)) return !type || type.includes('css');
+  return true;
+}
+
 function cachePut(req, res) {
-  if (!res || !res.ok) return;
+  if (!res || !res.ok || !assetContentTypeOk(req, res)) return;
   const copy = res.clone();
   caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
 }
@@ -139,12 +158,15 @@ self.addEventListener('fetch', (event) => {
   // deploy, so a new URL misses cache and fetches once — no need to block every hop.
   event.respondWith(
     caches.match(req).then((cached) => {
+      const usable = cached && assetContentTypeOk(req, cached) ? cached : null;
       const fetching = fetch(req)
         .then((res) => {
           cachePut(req, res);
           return res;
         })
-        .catch(() => cached);
+        .catch(() => usable);
+      // Poisoned cache (HTML stored under a .js/.css URL) must not be returned.
+      if (cached && !usable) return fetching;
       return cached || fetching;
     })
   );

@@ -27,10 +27,35 @@
           }
         }
         if (reg.waiting) {
+          // Once per tab. Posting SKIP_WAITING on every page re-activated the
+          // worker and iOS reloaded the document that had just been tapped —
+          // the screen refreshed instead of opening the page. install() already
+          // skipWaiting()s a normal update; this only nudges a worker left
+          // waiting by an older script, and only the first time this tab sees it.
+          var skipKey = 'adhello-sw-skip';
+          var waitingUrl = '';
           try {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            waitingUrl = reg.waiting.scriptURL || '';
           } catch (_) {
-            /* ignore */
+            waitingUrl = '';
+          }
+          var already = '';
+          try {
+            already = sessionStorage.getItem(skipKey) || '';
+          } catch (_) {
+            already = '';
+          }
+          if (waitingUrl && already !== waitingUrl) {
+            try {
+              sessionStorage.setItem(skipKey, waitingUrl);
+            } catch (_) {
+              /* ignore */
+            }
+            try {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            } catch (_) {
+              /* ignore */
+            }
           }
         }
       })

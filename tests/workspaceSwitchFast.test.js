@@ -52,6 +52,8 @@ test('workspace switch warms leads and skips chrome extras', () => {
   assert.match(storeBusy, /_withBusyRetry/);
   assert.match(storeBusy, /_runFailFast/);
   assert.match(storeBusy, /busy_timeout = 0/);
+  assert.match(storeBusy, /_failFastDepth/);
+  assert.match(storeBusy, /_once/);
   const busyHelper = fs.readFileSync(path.join(__dirname, '../lib/isSqliteBusyError.js'), 'utf8');
   assert.match(busyHelper, /SQLITE_BUSY/);
   assert.match(busyHelper, /database is locked/);

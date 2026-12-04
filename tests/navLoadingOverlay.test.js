@@ -32,6 +32,8 @@ describe('adhelloNavLoading stuck-spinner guard', () => {
     assert.match(js, /_menuNavWatch/);
     assert.match(js, /Stale overflow lock/);
     assert.match(js, /adhelloNavLoadingRetry/);
+    // Cancelled clicks must drop the infinite progress bar (Retry was reloading).
+    assert.match(js, /if \(!menuHop\) hideNavProgress\(\)/);
     assert.match(js, /adhelloNavProgressRetry/);
     assert.match(js, /is-stalled/);
     assert.match(js, /showNavLoading\._leaving/);
@@ -66,6 +68,10 @@ describe('adhelloNavLoading stuck-spinner guard', () => {
     assert.doesNotMatch(sw, /versioned\s*\?\s*fetch\(req\)/);
     assert.match(sw, /caches\.match\(req\)/);
     assert.match(sw, /cached \|\| fetching/);
+    // Claiming open clients made iOS reload the page that was just tapped.
+    assert.doesNotMatch(sw, /clients\.claim\(/);
+    assert.match(sw, /assetContentTypeOk/);
+    assert.match(sw, /text\/html/);
   });
 
   it('pwa-register throttles SW update checks', () => {
@@ -73,5 +79,9 @@ describe('adhelloNavLoading stuck-spinner guard', () => {
     assert.match(js, /adhello-sw-checked/);
     assert.match(js, /5 \* 60 \* 1000/);
     assert.doesNotMatch(js, /CLEAR_CACHES/);
+    // Once per tab — posting SKIP_WAITING on every load reloaded iOS mid-hop.
+    assert.match(js, /adhello-sw-skip/);
+    assert.doesNotMatch(js, /controllerchange/);
+    assert.doesNotMatch(js, /location\.reload/);
   });
 });

@@ -11,6 +11,9 @@ describe('leads root shows sign-in', () => {
     assert.match(server, /reviews\.adhello\.io/);
     assert.match(server, /redirect\(302, '\/app'\)/);
     assert.match(server, /return renderLoginPage\(req, res\)/);
+    // Error pages must send HTML. A render callback that drops the body is Cloudflare 520.
+    assert.match(server, /res\.status\(code\)\.type\('html'\)\.send\(html\)/);
+    assert.match(server, /Cloudflare showed that as 520/);
   });
 
   it('authenticated index no longer renders the marketing home page', () => {

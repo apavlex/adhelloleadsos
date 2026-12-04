@@ -90,6 +90,69 @@ test('session store retries SQLITE_BUSY instead of failing the hop', async () =>
   db.close();
 });
 
+test('a thrown session callback is not invoked a second time', async () => {
+  const db = new Database(':memory:');
+  const store = new SqliteSessionStore({ db, pruneEveryMs: 0, touchAfterMs: 0 });
+  let calls = 0;
+  await new Promise((resolve) => {
+    store.set('once', { cookie: { expires: new Date(Date.now() + 60000).toISOString() } }, () => {
+      calls += 1;
+      throw new Error('session callback blew up');
+    });
+    setTimeout(resolve, 30);
+  });
+  assert.equal(calls, 1);
+  db.close();
+});
+
+test('nested fail-fast session reads keep busy_timeout at 0 until the outer call ends', () => {
+  const db = new Database(':memory:');
+  const store = new SqliteSessionStore({ db, pruneEveryMs: 0 });
+  let innerTimeout = null;
+  store._runFailFast(() => {
+    store._runFailFast(() => {
+      innerTimeout = db.pragma('busy_timeout', { simple: true });
+    });
+    assert.equal(db.pragma('busy_timeout', { simple: true }), 0);
+  });
+  assert.equal(innerTimeout, 0);
+  assert.equal(db.pragma('busy_timeout', { simple: true }), 5000);
+  db.close();
+});
+
+test('a failed or corrupt session read still returns null so login can render', async () => {
+  const db = new Database(':memory:');
+  const store = new SqliteSessionStore({ db, pruneEveryMs: 0, touchAfterMs: 0 });
+  store.stmt.get.get = () => {
+    const err = new Error('SQLITE_BUSY: database is locked');
+    err.code = 'SQLITE_BUSY';
+    throw err;
+  };
+  const busy = await new Promise((resolve) => {
+    store.get('missing', (err, sess) => resolve({ err, sess }));
+  });
+  assert.equal(busy.err, null);
+  assert.equal(busy.sess, null);
+
+  store.stmt.get.get = () => ({ sess: '{not-json' });
+  const corrupt = await new Promise((resolve) => {
+    store.get('bad', (err, sess) => resolve({ err, sess }));
+  });
+  assert.equal(corrupt.err, null);
+  assert.equal(corrupt.sess, null);
+
+  store.stmt.set.run = () => {
+    const err = new Error('SQLITE_FULL: database or disk is full');
+    err.code = 'SQLITE_FULL';
+    throw err;
+  };
+  const wrote = await new Promise((resolve) => {
+    store.set('x', { cookie: { expires: new Date(Date.now() + 60000).toISOString() } }, (err) => resolve(err));
+  });
+  assert.equal(wrote, null);
+  db.close();
+});
+
 test('touch is throttled so menu hops do not rewrite expires every request', async () => {
   const db = new Database(':memory:');
   const store = new SqliteSessionStore({ db, pruneEveryMs: 0, touchAfterMs: 60_000 });
