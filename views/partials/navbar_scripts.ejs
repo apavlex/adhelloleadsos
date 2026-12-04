@@ -33,6 +33,8 @@
     _npShell === 'social-posts' ||
     _npShell === 'chat' ||
     _npShell === 'ceo';
+  // In-app dialer is off. Calls stay in GoHighLevel, which keeps the full sync.
+  const _skipSoftphoneModalAlways = true;
 %>
 <%
   const _deferNavExtras =
@@ -52,12 +54,12 @@
     _npShell === 'network' ||
     _npShell === 'opportunities';
 %>
-<% if (!_skipSoftphoneModal) { %><%- include('/partials/softphone_modal') %><% } %>
+<% if (!_skipSoftphoneModalAlways && !_skipSoftphoneModal) { %><%- include('/partials/softphone_modal') %><% } %>
 <%# Softphone + nav chrome — externalized so HTML isn't ~236KB of inline JS every hop. %>
 <script src="/js/navbar-shell.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" defer></script>
 <script src="/js/theme-toggle.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" defer></script>
 <script src="/js/search-engine-toggle.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" defer></script>
-<% if (!_skipSoftphoneModal) { %>
+<% if (!_skipSoftphoneModalAlways && !_skipSoftphoneModal) { %>
 <script src="/js/lead-send-info.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" defer></script>
 <script src="/js/task-reminders.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" defer></script>
 <script src="/js/quick-add-task.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" defer></script>
