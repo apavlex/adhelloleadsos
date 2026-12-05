@@ -5,38 +5,10 @@
   const _seoStickyTop = typeof seoNavStickyTop === 'string' && seoNavStickyTop ? seoNavStickyTop : 'top-[4.75rem]';
 %>
 <nav class="<%= _seoSticky ? ('sticky ' + _seoStickyTop + ' z-30 -mx-6 px-6 py-3 mb-6 bg-brand-bg/90 dark:bg-slate-950/90 backdrop-blur border-b border-brand-border/40 dark:border-white/10') : 'mb-6' %> flex flex-wrap gap-2" aria-label="SEO / Local Rank">
-  <% if (_seoCan('backlinks')) { %>
-  <a href="/backlinks" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'backlinks' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Backlinks</a>
-  <% } %>
-  <% if (_seoCan('local-seo')) { %>
-  <a href="/local-seo" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'local-seo' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Local SEO</a>
-  <% } %>
-  <% if (_seoCan('business-reviews')) { %>
-  <a href="/business-reviews" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'business-reviews' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Reviews</a>
-  <% } %>
   <% if (_seoCan('seo-qa')) { %>
   <a href="/seo-qa" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'seo-qa' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Q&amp;A</a>
   <% } %>
   <% if (_seoCan('directory')) { %>
   <a href="/directory" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'directory' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Directory</a>
   <% } %>
-  <% if (_seoCan('directory-seo')) { %>
-  <a href="/directory-seo" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'directory-seo' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Directory SEO</a>
-  <% } %>
-  <% if (_seoCan('resources')) { %>
-  <a href="/sops/rea-seo-treg" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest border border-brand-border dark:border-white/20">Treg SEO playbook</a>
-  <% } %>
 </nav>
-<div class="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 dark:bg-emerald-400/5 px-4 py-3 text-sm leading-relaxed">
-  <p class="text-[10px] font-black uppercase tracking-widest text-emerald-800 dark:text-emerald-200 mb-1">SEO playbook</p>
-  <p class="text-brand-dark dark:text-slate-100">
-    Set up treg with
-    <a class="underline font-semibold" href="https://treg.to/llms.txt" target="_blank" rel="noopener noreferrer">treg.to/llms.txt</a>,
-    then follow
-    <a class="underline font-semibold" href="https://treg.to/skills/rea-seo/SKILL.md" target="_blank" rel="noopener noreferrer">REA SEO</a>
-    to reverse engineer a company’s SEO and AI answers.
-    <a class="underline font-semibold whitespace-nowrap" href="/sops/rea-seo-treg">Open the SOP</a>
-    ·
-    <a class="underline font-semibold whitespace-nowrap" href="/workspace/integrations#integration-treg">Treg API key</a>
-  </p>
-</div>
