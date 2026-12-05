@@ -9,6 +9,18 @@ function clean(v, max) {
     .slice(0, max || 400);
 }
 
+function targetFromPageUrl(pageUrl) {
+  const raw = clean(pageUrl, 400);
+  if (!raw) return { siteUrl: '', pagePath: '' };
+  try {
+    const u = new URL(raw.includes('://') ? raw : `https://${raw}`);
+    const path = u.pathname && u.pathname !== '/' ? u.pathname.replace(/\/$/, '') : '/questions';
+    return { siteUrl: `${u.protocol}//${u.host}`, pagePath: path };
+  } catch {
+    return { siteUrl: '', pagePath: '' };
+  }
+}
+
 function buildSeoQaPagePrompt({
   siteUrl,
   pagePath,
@@ -19,7 +31,7 @@ function buildSeoQaPagePrompt({
   submitUrl,
   accentHint,
 } = {}) {
-  const site = clean(siteUrl, 200) || 'https://adhello.io';
+  const site = clean(siteUrl, 200) || '[THIS WORKSPACE’S SITE]';
   const path = clean(pagePath, 120) || '/questions';
   const brand = clean(businessName, 120) || 'Your Business';
   const title = clean(pageTitle, 160) || 'Questions & Answers';
@@ -83,4 +95,4 @@ This page is a frontend only. Content is managed in Leads → SEO → Q&A Pages.
 Deliver a production-ready page (HTML/CSS/JS or the site’s stack) that works on ${site}.`;
 }
 
-module.exports = { buildSeoQaPagePrompt };
+module.exports = { buildSeoQaPagePrompt, targetFromPageUrl };
