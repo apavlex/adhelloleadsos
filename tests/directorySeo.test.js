@@ -127,6 +127,12 @@ describe('directory SEO parse', () => {
     });
     assert.equal(pub.gsc.connected, true);
     assert.equal(pub.gsc.refreshToken, undefined);
+    const cleaned = toPublic({
+      id: 'dseo_2',
+      domain: 'example.com',
+      warnings: ['explorer: the model returned an empty answer.', 'audit: homepage is slow'],
+    });
+    assert.deepEqual(cleaned.warnings, ['audit: homepage is slow']);
     assert.equal(JSON.stringify(pub).includes('secret-refresh'), false);
     assert.equal(publicGsc(null).connected, false);
   });

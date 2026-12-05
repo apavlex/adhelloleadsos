@@ -65,10 +65,17 @@ function publicGsc(gsc) {
   };
 }
 
+function visibleWarnings(warnings) {
+  return (Array.isArray(warnings) ? warnings : []).filter((w) => {
+    const text = String(w || '');
+    return text && text.indexOf('the model returned an empty answer') === -1;
+  });
+}
+
 function toPublic(project) {
   if (!project) return null;
   const { gsc, ...rest } = project;
-  return { ...rest, gsc: publicGsc(gsc) };
+  return { ...rest, warnings: visibleWarnings(rest.warnings), gsc: publicGsc(gsc) };
 }
 
 async function loadBundle(workspaceId) {
