@@ -45,11 +45,30 @@
     .dseo-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; padding: 8px 8px 8px 0; }
     .dseo-table td { padding: 8px 8px 8px 0; border-top: 1px solid #eef2f6; }
     .dseo-field { width: 100%; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 14px; background: #fff; }
+    .dseo-kw { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+    .dseo-kw-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 22px; font-weight: 700; }
+    .dseo-intent { color: #2563eb; font-size: 13px; font-weight: 650; }
+    .dseo-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0 8px; }
+    .dseo-metric strong { display: block; font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; }
+    .dseo-bars { display: flex; align-items: flex-end; gap: 8px; height: 128px; margin-top: 10px; }
+    .dseo-bars > div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+    .dseo-bars em { font-style: normal; font-size: 10px; color: #64748b; margin-bottom: 4px; }
+    .dseo-bars span { display: block; width: 70%; max-width: 28px; background: #93c5fd; border-radius: 3px 3px 0 0; }
+    .dseo-bars i { font-style: normal; font-size: 10px; color: #94a3b8; margin-top: 4px; }
+    .dseo-kw-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .dseo-kw-tools .dseo-field { width: 9rem; padding: 6px 8px; }
+    .dseo-idea { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+    .dseo-idea:hover { color: #2563eb; }
+    .dseo-organic { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #eef2f6; font-size: 13px; }
+    .dseo-organic img { width: 16px; height: 16px; margin-top: 2px; border-radius: 3px; }
+    .dseo-scroll { overflow-x: auto; }
+    #dseoIdeaTable { min-width: 760px; }
+    #dseoIdeaTable th, #dseoIdeaTable td { white-space: nowrap; vertical-align: middle; }
     @media (max-width: 960px) {
       .dseo-app { flex-direction: column; }
       .dseo-side { width: 100%; }
       .dseo-main { padding: 16px 0 0; }
-      .dseo-grid, .dseo-kpis { grid-template-columns: 1fr; }
+      .dseo-grid, .dseo-kpis, .dseo-kw, .dseo-metrics { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -269,13 +288,30 @@
         <% } %>
 
         <% if (tab === 'keywords') { %>
+        <% const lookup = project.keywordLookup && project.keywordLookup.query ? project.keywordLookup : null; %>
+        <% const seed = lookup && lookup.seed ? lookup.seed : {}; %>
+        <% const months = Array.isArray(seed.monthlySearches) ? seed.monthlySearches : []; %>
+        <% const monthMax = months.reduce(function (max, row) { return Math.max(max, Number(row.searchVolume) || 0); }, 0); %>
+        <% const monthNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; %>
+        <% function kwNum(n) { return n == null || n === '' ? '—' : Number(n).toLocaleString(); } %>
+        <% function kwMoney(n) { return n == null || n === '' ? '—' : '$' + Number(n).toFixed(2); } %>
+        <% function kwComp(n) { return n == null || n === '' ? '—' : Number(n).toFixed(2); } %>
         <h1 class="dseo-page-title">Keyword Research</h1>
         <p class="dseo-page-sub">Find keyword ideas, how often people search for them, and who ranks today.</p>
         <form id="dseoKeywordSearch" class="dseo-search">
-          <input name="q" placeholder="Enter a keyword, or a pattern like best * for dogs" />
+          <input name="q" value="<%= lookup ? lookup.query : '' %>" placeholder="Enter a keyword, or a pattern like best * for dogs" />
           <span class="dseo-muted">United States</span>
+          <% if ((project.keywordSearchHistory || []).length) { %>
+          <select id="dseoRecent" aria-label="Recent searches" class="dseo-field" style="width: 11rem;">
+            <option value="">Recent searches</option>
+            <% project.keywordSearchHistory.forEach(function (row) { %>
+            <option value="<%= row.query %>"><%= row.query %></option>
+            <% }) %>
+          </select>
+          <% } %>
           <button type="submit">Search</button>
         </form>
+        <% if (!lookup) { %>
         <div class="dseo-grid">
           <div class="dseo-card">
             <h3>Try a search</h3>
@@ -286,20 +322,81 @@
           <div class="dseo-card">
             <h3>Suggested for your site</h3>
             <% if (!(project.keywords || []).length) { %>
-            <p class="dseo-muted mt-3">We need a search before this fills in. Search uses the workspace DataForSEO account.</p>
-            <button type="button" data-section="keywords" class="dseo-refresh dseo-btn mt-3">Refresh keywords</button>
+            <p class="dseo-muted mt-3">Search a keyword to see monthly volume, difficulty, related ideas, and the pages ranking today.</p>
             <% } else { %>
             <table class="dseo-table mt-2">
               <thead><tr><th>Keyword</th><th>Volume</th><th>Pos</th><th>KD</th></tr></thead>
               <tbody>
                 <% (project.keywords || []).slice(0, 12).forEach(function (k) { %>
-                <tr><td><%= k.keyword %></td><td><%= k.searchVolume || 0 %></td><td><%= k.position || '—' %></td><td><%= k.keywordDifficulty == null ? '—' : k.keywordDifficulty %></td></tr>
+                <tr><td><button type="button" class="dseo-example dseo-idea" data-q="<%= k.keyword %>"><%= k.keyword %></button></td><td><%= k.searchVolume || 0 %></td><td><%= k.position || '—' %></td><td><%= k.keywordDifficulty == null ? '—' : k.keywordDifficulty %></td></tr>
                 <% }) %>
               </tbody>
             </table>
             <% } %>
           </div>
         </div>
+        <% } else { %>
+        <div class="dseo-kw">
+          <div class="dseo-card">
+            <div class="dseo-kw-title">
+              <span><%= lookup.query %></span>
+              <% if (seed.intent) { %><span class="dseo-intent"><%= seed.intent %></span><% } %>
+            </div>
+            <div class="dseo-metrics">
+              <div class="dseo-metric"><strong><%= kwNum(seed.searchVolume) %></strong><div class="dseo-muted">Monthly searches</div></div>
+              <div class="dseo-metric"><strong><%= seed.keywordDifficulty == null ? '—' : seed.keywordDifficulty %></strong><div class="dseo-muted">Keyword difficulty</div></div>
+              <div class="dseo-metric"><strong><%= kwMoney(seed.cpc) %></strong><div class="dseo-muted">Cost per click</div></div>
+              <div class="dseo-metric"><strong><%= kwComp(seed.competition) %></strong><div class="dseo-muted">Competition<% if (seed.competitionLevel) { %> · <%= seed.competitionLevel %><% } %></div></div>
+            </div>
+            <% if (months.length) { %>
+            <p class="dseo-muted">Monthly searches <%= monthNames[months[0].month] || '' %> <%= months[0].year %> – <%= monthNames[months[months.length - 1].month] || '' %> <%= months[months.length - 1].year %></p>
+            <div class="dseo-bars" aria-hidden="true">
+              <% months.forEach(function (row) { %>
+              <% const h = monthMax ? Math.max(6, Math.round((Number(row.searchVolume) || 0) / monthMax * 100)) : 6; %>
+              <div><em><%= row.searchVolume || 0 %></em><span style="height: <%= h %>%"></span><i><%= monthNames[row.month] || '' %></i></div>
+              <% }) %>
+            </div>
+            <% } %>
+            <div class="dseo-kpi-title" style="margin-top: 18px;">
+              <h3>Keyword ideas <%= lookup.ideaCount || (lookup.ideas || []).length %></h3>
+              <div class="dseo-kw-tools">
+                <input id="dseoKeywordFilter" class="dseo-field" placeholder="Filter" aria-label="Filter keyword ideas" />
+                <button type="button" id="dseoKeywordExport" class="dseo-btn ghost">Export</button>
+                <button type="button" id="dseoSaveIdeas" class="dseo-btn ghost">Save selected</button>
+              </div>
+            </div>
+            <div class="dseo-scroll">
+              <table class="dseo-table" id="dseoIdeaTable">
+                <thead><tr><th></th><th>Keyword</th><th>Volume</th><th>Difficulty</th><th>CPC</th><th>Competition</th><th>Intent</th></tr></thead>
+                <tbody>
+                  <% (lookup.ideas || []).forEach(function (idea) { %>
+                  <tr data-keyword="<%= idea.keyword %>">
+                    <td><input class="dseo-idea-check" type="checkbox" value="<%= idea.keyword %>" aria-label="Save <%= idea.keyword %>" /></td>
+                    <td><button type="button" class="dseo-example dseo-idea" data-q="<%= idea.keyword %>"><%= idea.keyword %></button></td>
+                    <td><%= kwNum(idea.searchVolume) %></td>
+                    <td><%= idea.keywordDifficulty == null ? '—' : idea.keywordDifficulty %></td>
+                    <td><%= kwMoney(idea.cpc) %></td>
+                    <td><%= kwComp(idea.competition) %></td>
+                    <td><%= idea.intent || '—' %></td>
+                  </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+            <% if (!(lookup.ideas || []).length) { %><p class="dseo-muted">No related keyword ideas came back for this search.</p><% } %>
+          </div>
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><h3>Top results</h3><span class="dseo-muted"><%= (lookup.organic || []).length %> organic</span></div>
+            <% (lookup.organic || []).forEach(function (hit) { %>
+            <a class="dseo-organic" href="<%= hit.url %>" target="_blank" rel="noopener noreferrer">
+              <img src="https://www.google.com/s2/favicons?domain=<%= encodeURIComponent(hit.domain || '') %>&sz=32" alt="" />
+              <span><strong><%= hit.position %>. <%= hit.title %></strong><br><span class="dseo-muted"><%= hit.domain %></span></span>
+            </a>
+            <% }) %>
+            <% if (!(lookup.organic || []).length) { %><p class="dseo-muted">No organic results came back for this search.</p><% } %>
+          </div>
+        </div>
+        <% } %>
         <% } %>
 
         <% if (tab === 'competitors') { %>
@@ -585,7 +682,9 @@
       document.querySelectorAll('.dseo-example').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var input = document.querySelector('#dseoKeywordSearch input');
+          var form = document.getElementById('dseoKeywordSearch');
           if (input) input.value = btn.getAttribute('data-q') || '';
+          if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
         });
       });
       var create = document.getElementById('dseoCreate');
@@ -636,12 +735,61 @@
           ev.preventDefault();
           var q = String(new FormData(kwSearch).get('q') || '').trim();
           if (!q) return;
-          var next = tracked.concat([q]).filter(function (k, i, arr) { return k && arr.indexOf(k) === i; }).slice(0, 20);
+          var button = kwSearch.querySelector('button[type="submit"]');
+          if (button) button.disabled = true;
           status('Searching “' + q + '”…');
+          post('/directory-seo/' + encodeURIComponent(projectId) + '/keyword-search', { q: q })
+            .then(function () { window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=keywords'; })
+            .catch(function (err) { if (button) button.disabled = false; status(err.message); });
+        });
+        var recent = document.getElementById('dseoRecent');
+        if (recent) {
+          recent.addEventListener('change', function () {
+            var input = kwSearch.querySelector('input[name="q"]');
+            if (!recent.value || !input) return;
+            input.value = recent.value;
+            if (typeof kwSearch.requestSubmit === 'function') kwSearch.requestSubmit();
+          });
+        }
+      }
+      var ideaFilter = document.getElementById('dseoKeywordFilter');
+      if (ideaFilter) {
+        ideaFilter.addEventListener('input', function () {
+          var q = ideaFilter.value.trim().toLowerCase();
+          document.querySelectorAll('#dseoIdeaTable tbody tr').forEach(function (row) {
+            var text = String(row.getAttribute('data-keyword') || '').toLowerCase();
+            row.hidden = !!(q && text.indexOf(q) === -1);
+          });
+        });
+      }
+      var ideaExport = document.getElementById('dseoKeywordExport');
+      if (ideaExport) {
+        ideaExport.addEventListener('click', function () {
+          var lines = [['Keyword', 'Volume', 'Difficulty', 'CPC', 'Competition', 'Intent']];
+          document.querySelectorAll('#dseoIdeaTable tbody tr').forEach(function (row) {
+            if (row.hidden) return;
+            var cells = row.querySelectorAll('td');
+            lines.push([1, 2, 3, 4, 5, 6].map(function (i) { return cells[i] ? cells[i].textContent.trim() : ''; }));
+          });
+          var csv = lines.map(function (line) {
+            return line.map(function (cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(',');
+          }).join('\n');
+          var link = document.createElement('a');
+          link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+          link.download = 'keyword-ideas.csv';
+          link.click();
+        });
+      }
+      var saveIdeas = document.getElementById('dseoSaveIdeas');
+      if (saveIdeas) {
+        saveIdeas.addEventListener('click', function () {
+          var picked = Array.prototype.map.call(document.querySelectorAll('.dseo-idea-check:checked'), function (box) { return box.value; });
+          if (!picked.length) { status('Select keyword ideas first.'); return; }
+          var next = tracked.concat(picked).filter(function (k, i, arr) { return k && arr.indexOf(k) === i; }).slice(0, 20);
+          saveIdeas.disabled = true;
           post('/directory-seo/' + encodeURIComponent(projectId) + '/keywords', { trackedKeywords: next.join('\n') })
-            .then(function () { return post('/directory-seo/' + encodeURIComponent(projectId) + '/refresh', { section: 'keywords' }); })
-            .then(function () { window.location.reload(); })
-            .catch(function (err) { status(err.message); });
+            .then(function () { saveIdeas.disabled = false; status('Saved ' + picked.length + ' keyword' + (picked.length === 1 ? '' : 's') + '.'); })
+            .catch(function (err) { saveIdeas.disabled = false; status(err.message); });
         });
       }
       ['dseoDomainSearch', 'dseoBacklinkSearch'].forEach(function (id) {

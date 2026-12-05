@@ -88,4 +88,52 @@ describe('directory SEO layout', () => {
     assert.match(empty, /id="dseoCreate"/);
     assert.match(empty, /Add a site/);
   });
+
+  test('keyword search renders volume, ideas, and organic results', async () => {
+    const server = app();
+    const researched = {
+      ...project,
+      keywordLookup: {
+        query: 'remodel planning',
+        ideaCount: 109,
+        seed: {
+          keyword: 'remodel planning',
+          searchVolume: 140,
+          keywordDifficulty: 18,
+          cpc: 4.58,
+          competition: 0.05,
+          competitionLevel: 'Low',
+          intent: 'Informational',
+          monthlySearches: [
+            { year: 2025, month: 11, searchVolume: 90 },
+            { year: 2026, month: 10, searchVolume: 110 },
+          ],
+        },
+        ideas: [{
+          keyword: 'apartment basic plan',
+          searchVolume: 5400,
+          keywordDifficulty: 25,
+          cpc: 4.25,
+          competition: 0.2,
+          intent: 'Informational',
+        }],
+        organic: [{ position: 1, title: 'Plan a renovation', url: 'https://example.com/plan', domain: 'example.com' }],
+      },
+      keywordSearchHistory: [{ query: 'remodel planning' }],
+    };
+    const html = await render(server, 'directory_seo', { ...base, project: researched, projects: [researched], tab: 'keywords' });
+    assert.match(html, /remodel planning/);
+    assert.match(html, /Informational/);
+    assert.match(html, /Monthly searches/);
+    assert.match(html, /Keyword difficulty/);
+    assert.match(html, /\$4\.58/);
+    assert.match(html, /Keyword ideas 109/);
+    assert.match(html, /apartment basic plan/);
+    assert.match(html, /Top results/);
+    assert.match(html, /Plan a renovation/);
+    assert.match(html, /id="dseoKeywordFilter"/);
+    assert.match(html, /id="dseoKeywordExport"/);
+    assert.match(html, /Recent searches/);
+    assert.match(html, /keyword-search/);
+  });
 });
