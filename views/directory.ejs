@@ -14,6 +14,7 @@
     <% const _feedUrl = typeof feedUrl !== 'undefined' ? feedUrl : ''; %>
     <% const _detailUrl = typeof detailUrlTemplate !== 'undefined' ? detailUrlTemplate : ''; %>
     <% const _leadFormUrl = typeof leadFormUrlTemplate !== 'undefined' ? leadFormUrlTemplate : ''; %>
+    <% const _eventsUrl = typeof eventsUrl !== 'undefined' ? eventsUrl : ''; %>
     <% const _flash = typeof flash !== 'undefined' ? flash : null; %>
     <% const _promptUrl = typeof pageBuilderPromptUrl !== 'undefined' ? String(pageBuilderPromptUrl || '') : '/directory/page-prompt.txt'; %>
 
@@ -97,7 +98,30 @@
           <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Profile lead form (POST)</p>
           <code id="dirLeadFormUrl" class="block text-[11px] break-all"><%= _leadFormUrl %></code>
         </div>
-        <p class="text-xs text-brand-muted leading-relaxed">SEO tip: AI Studio should SSR the feed into HTML and inject <code class="text-[10px]">item_list_schema</code> / <code class="text-[10px]">local_business_schema</code> as JSON-LD. Detail JSON includes <code class="text-[10px]">review_page_url</code> (Leave a review → Reviews app links) and a lead form POST URL for quote requests.</p>
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Page visits and listing claims (POST)</p>
+          <code id="dirEventsUrl" class="block text-[11px] break-all"><%= _eventsUrl %></code>
+        </div>
+        <p class="text-xs text-brand-muted leading-relaxed">SEO tip: AI Studio should SSR the feed into HTML and inject <code class="text-[10px]">item_list_schema</code> / <code class="text-[10px]">local_business_schema</code> as JSON-LD. Detail JSON includes <code class="text-[10px]">review_page_url</code> (Leave a review → Reviews app links) and a lead form POST URL for quote requests. Post page visits and listing claims to the events URL.</p>
+      </div>
+
+      <div id="dirActivity" class="mt-5 rounded-2xl border border-brand-border/50 dark:border-white/10 bg-white/70 dark:bg-slate-950/30 p-4">
+        <p class="font-display font-bold text-sm">Site activity</p>
+        <p class="text-xs text-brand-muted mt-1 mb-3">Page visits and listing claims posted from your directory site. Form submits from the profile lead form are included.</p>
+        <div class="grid gap-4 sm:grid-cols-3 text-sm">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-2">Top pages</p>
+            <ul id="dirTopPages" class="space-y-1 text-brand-dark dark:text-slate-200"><li class="text-brand-muted">No page visits yet.</li></ul>
+          </div>
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-2">Claimed listings</p>
+            <ul id="dirClaims" class="space-y-1 text-brand-dark dark:text-slate-200"><li class="text-brand-muted">No claims yet.</li></ul>
+          </div>
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-2">Form submits</p>
+            <ul id="dirForms" class="space-y-1 text-brand-dark dark:text-slate-200"><li class="text-brand-muted">No form submits yet.</li></ul>
+          </div>
+        </div>
       </div>
 
       <details class="mt-5 rounded-2xl border border-brand-border/50 dark:border-white/10 bg-brand-cream/10 dark:bg-slate-950/30 p-4" data-prompt-url="<%= _promptUrl %>">
@@ -933,6 +957,41 @@
           });
         });
     }
+    function fillActivityList(id, rows, emptyText, line) {
+      var list = document.getElementById(id);
+      if (!list) return;
+      list.innerHTML = '';
+      if (!rows || !rows.length) {
+        var empty = document.createElement('li');
+        empty.className = 'text-brand-muted';
+        empty.textContent = emptyText;
+        list.appendChild(empty);
+        return;
+      }
+      rows.forEach(function (row) {
+        var item = document.createElement('li');
+        item.className = 'break-all';
+        item.textContent = line(row);
+        list.appendChild(item);
+      });
+    }
+    function loadDirectoryActivity() {
+      fetch('/directory/activity.json', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (!data || !data.success) return;
+          fillActivityList('dirTopPages', data.pages, 'No page visits yet.', function (row) {
+            return (row.path || '/') + ' · ' + (row.views || 0);
+          });
+          fillActivityList('dirClaims', data.claims, 'No claims yet.', function (row) {
+            return row.title || row.slug;
+          });
+          fillActivityList('dirForms', data.forms, 'No form submits yet.', function (row) {
+            return (row.title || row.slug) + ' · ' + (row.count || 0);
+          });
+        })
+        .catch(function () {});
+    }
     function applyInbox(data) {
       var summary = (data && data.summary) || {};
       var totalEl = document.getElementById('dirKpiTotal');
@@ -946,12 +1005,15 @@
       var feedUrlEl = document.getElementById('dirFeedUrl');
       var detailUrlEl = document.getElementById('dirDetailUrl');
       var leadFormUrlEl = document.getElementById('dirLeadFormUrl');
+      var eventsUrlEl = document.getElementById('dirEventsUrl');
       var feedUrl = (data && data.feedUrl) || '';
       var detailUrl = (data && data.detailUrlTemplate) || '';
       var leadFormUrl = (data && data.leadFormUrlTemplate) || '';
+      var eventsUrl = (data && data.eventsUrl) || '';
       if (feedUrlEl) feedUrlEl.textContent = feedUrl;
       if (detailUrlEl) detailUrlEl.textContent = detailUrl;
       if (leadFormUrlEl) leadFormUrlEl.textContent = leadFormUrl;
+      if (eventsUrlEl && eventsUrl) eventsUrlEl.textContent = eventsUrl;
       if (feedWrap) feedWrap.classList.toggle('hidden', !feedUrl);
 
       var settings = (data && data.settings) || {};
@@ -1020,7 +1082,9 @@
         }
       }
       paintChunk();
+      loadDirectoryActivity();
     }
+    loadDirectoryActivity();
 
     // Do not SSR-embed listing JSON into this script (EJS escaping breaks JS and
     // can blank the page). Hydrate from /inbox.json / :id.json instead.

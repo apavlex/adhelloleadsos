@@ -4,6 +4,7 @@
  * (inbox + push + SMS/email), and returns the app deep-link to open.
  */
 const directoryStore = require('./directoryStore');
+const directoryEvents = require('./directoryEvents');
 const directoryPublic = require('./directoryPublic');
 const directoryMemberLink = require('./directoryMemberLink');
 const memberWork = require('./memberWork');
@@ -104,6 +105,17 @@ async function submitDirectoryLead(token, slug, input, opts = {}) {
   const reviewBase = getReviewPublicBaseUrl();
   const origin = clean(opts.origin, 400) || '';
   const formUrl = leadFormUrl(origin, token, listing.slug);
+
+  try {
+    directoryEvents.recordEvent(workspaceId, {
+      type: 'form_submit',
+      slug: listing.slug,
+      path: pageUrl,
+      title: listing.name,
+    });
+  } catch (_) {
+    /* activity log must not block the lead */
+  }
 
   if (!linked) {
     try {
