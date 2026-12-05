@@ -3,52 +3,53 @@
 <head>
   <%- include('partials/head') %>
   <style>
-    .dseo-app { min-width: 0; color: #0f172a; }
-    html.dark .dseo-app, html.dark .dseo-app .dseo-card, html.dark .dseo-app .dseo-banner, html.dark .dseo-app .dseo-search, html.dark .dseo-app .dseo-field { color: #0f172a; }
-    html.dark .dseo-app .dseo-muted, html.dark .dseo-app .dseo-group, html.dark .dseo-app .dseo-page-sub { color: #64748b; }
+    .dseo-app { min-width: 0; color: var(--brand-dark); }
+    .dseo-app a:not(.dseo-btn) { color: inherit; }
     .dseo-main { min-width: 0; padding: 4px 0 28px; }
     .dseo-top { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; flex-wrap: wrap; }
     .dseo-top-domain { font-size: 14px; font-weight: 650; }
-    .dseo-subtabs { display: flex; gap: 16px; font-size: 14px; color: #64748b; }
-    .dseo-subtabs a.active { color: #0f172a; font-weight: 650; }
+    .dseo-subtabs { display: flex; gap: 16px; font-size: 14px; color: var(--brand-muted); }
+    .dseo-subtabs a.active { color: var(--brand-dark); font-weight: 650; box-shadow: inset 0 -2px 0 var(--brand-yellow); }
     .dseo-page-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
-    .dseo-page-sub { margin-top: 4px; font-size: 14px; color: #64748b; max-width: 40rem; }
+    .dseo-page-sub { margin-top: 4px; font-size: 14px; color: var(--brand-muted); max-width: 40rem; }
     .dseo-setup { margin-top: 18px; max-width: 36rem; }
     .dseo-setup-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
     .dseo-setup-row .dseo-field { flex: 1; min-width: 0; }
-    .dseo-search { display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 8px 8px 8px 14px; margin: 16px 0; }
-    .dseo-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; }
-    .dseo-search button, .dseo-btn { background: #2563eb; color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 650; }
-    .dseo-btn.ghost { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .dseo-search { display: flex; gap: 8px; align-items: center; background: var(--brand-card-bg); border: 1px solid var(--brand-border); border-radius: 14px; padding: 8px 8px 8px 14px; margin: 16px 0; color: var(--brand-dark); }
+    .dseo-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; color: var(--brand-dark); }
+    .dseo-search button, .dseo-btn { background: var(--brand-yellow); color: var(--brand-on-accent, #111827); border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 650; }
+    .dseo-search button:hover, .dseo-btn:hover { background: color-mix(in srgb, var(--brand-yellow) 88%, #000); }
+    .dseo-btn.ghost { background: transparent; color: var(--brand-dark); border: 1px solid var(--brand-border); }
+    .dseo-btn.ghost:hover { background: color-mix(in srgb, var(--brand-yellow) 18%, var(--brand-card-bg)); color: var(--brand-dark); }
     .dseo-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
-    .dseo-card { background: #fff; border: 1px solid #e6ebf2; border-radius: 16px; padding: 18px 18px 16px; }
+    .dseo-card { background: var(--brand-card-bg); border: 1px solid var(--brand-border); border-radius: 16px; padding: 18px 18px 16px; color: var(--brand-dark); }
     .dseo-card h2, .dseo-card h3 { font-size: 15px; font-weight: 700; }
-    .dseo-muted { color: #64748b; font-size: 13px; }
-    .dseo-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #eef2f6; font-size: 14px; }
-    .dseo-steps details { border-top: 1px solid #eef2f6; padding: 12px 0; }
+    .dseo-muted { color: var(--brand-muted); font-size: 13px; }
+    .dseo-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--brand-border); font-size: 14px; }
+    .dseo-steps details { border-top: 1px solid var(--brand-border); padding: 12px 0; }
     .dseo-steps summary { cursor: pointer; font-weight: 600; font-size: 14px; }
-    .dseo-banner { display: flex; justify-content: space-between; gap: 12px; align-items: center; background: #fff; border: 1px solid #e6ebf2; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+    .dseo-banner { display: flex; justify-content: space-between; gap: 12px; align-items: center; background: var(--brand-card-bg); border: 1px solid var(--brand-border); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; color: var(--brand-dark); }
     .dseo-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .dseo-kpi-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 10px; }
     .dseo-table { width: 100%; font-size: 14px; }
-    .dseo-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; padding: 8px 8px 8px 0; }
-    .dseo-table td { padding: 8px 8px 8px 0; border-top: 1px solid #eef2f6; }
-    .dseo-field { width: 100%; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 14px; background: #fff; }
+    .dseo-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--brand-muted); padding: 8px 8px 8px 0; }
+    .dseo-table td { padding: 8px 8px 8px 0; border-top: 1px solid var(--brand-border); }
+    .dseo-field { width: 100%; border: 1px solid var(--brand-border); border-radius: 12px; padding: 8px 10px; font-size: 14px; background: var(--brand-card-bg); color: var(--brand-dark); }
     .dseo-kw { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
     .dseo-kw-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 22px; font-weight: 700; }
-    .dseo-intent { color: #2563eb; font-size: 13px; font-weight: 650; }
+    .dseo-intent { color: var(--brand-dark); font-size: 13px; font-weight: 650; }
     .dseo-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0 8px; }
     .dseo-metric strong { display: block; font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; }
     .dseo-bars { display: flex; align-items: flex-end; gap: 8px; height: 128px; margin-top: 10px; }
     .dseo-bars > div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-    .dseo-bars em { font-style: normal; font-size: 10px; color: #64748b; margin-bottom: 4px; }
-    .dseo-bars span { display: block; width: 70%; max-width: 28px; background: #93c5fd; border-radius: 3px 3px 0 0; }
-    .dseo-bars i { font-style: normal; font-size: 10px; color: #94a3b8; margin-top: 4px; }
+    .dseo-bars em { font-style: normal; font-size: 10px; color: var(--brand-muted); margin-bottom: 4px; }
+    .dseo-bars span { display: block; width: 70%; max-width: 28px; background: var(--brand-yellow); border-radius: 3px 3px 0 0; }
+    .dseo-bars i { font-style: normal; font-size: 10px; color: var(--brand-muted); margin-top: 4px; }
     .dseo-kw-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .dseo-kw-tools .dseo-field { width: 9rem; padding: 6px 8px; }
     .dseo-idea { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-    .dseo-idea:hover { color: #2563eb; }
-    .dseo-organic { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #eef2f6; font-size: 13px; }
+    .dseo-idea:hover { color: var(--brand-dark); text-decoration: underline; }
+    .dseo-organic { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--brand-border); font-size: 13px; }
     .dseo-organic img { width: 16px; height: 16px; margin-top: 2px; border-radius: 3px; }
     .dseo-scroll { overflow-x: auto; }
     .dseo-local-hero { text-align: center; padding: 36px 12px 8px; }
@@ -60,7 +61,7 @@
     .dseo-dots i.e { background: transparent; }
     .dseo-local-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 36px; padding-top: 8px; }
     .dseo-local-steps h3 { font-size: 14px; font-weight: 700; margin-top: 4px; }
-    .dseo-step-num { width: 18px; height: 18px; border-radius: 999px; border: 1px solid #cbd5e1; color: #64748b; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+    .dseo-step-num { width: 18px; height: 18px; border-radius: 999px; border: 1px solid var(--brand-border); color: var(--brand-muted); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
     @media (max-width: 960px) {
       .dseo-local-steps { grid-template-columns: 1fr; }
     }
@@ -201,7 +202,7 @@
             <a href="<%= dseoHref('keywords') %>">Keywords</a>
             <a href="<%= dseoHref('backlinks') %>">Backlinks</a>
           </nav>
-          <a class="ml-auto text-sm text-slate-500" href="<%= dseoHref('settings') %>">Project settings</a>
+          <a class="ml-auto text-sm text-brand-muted" href="<%= dseoHref('settings') %>">Project settings</a>
         </div>
         <% if (!dfsReady) { %>
         <p class="dseo-muted mb-3">Connect DataForSEO under <a class="underline" href="/workspace/integrations#integration-dataforseo">Workspace → Integrations</a> before refreshing. Search Console connects with Google.</p>
@@ -554,7 +555,7 @@
             </tbody>
           </table>
           <% } %>
-          <button type="button" id="dseoDisconnect" class="text-xs underline text-slate-500">Disconnect Search Console</button>
+          <button type="button" id="dseoDisconnect" class="text-xs underline text-brand-muted">Disconnect Search Console</button>
           <% } %>
         </div>
         <% } %>
