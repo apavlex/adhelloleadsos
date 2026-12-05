@@ -227,7 +227,8 @@
       return new URLSearchParams(window.location.search);
     }
     var p = params();
-    if (p.get('ok') === 'imported') setStatus('Imported — added ' + (p.get('added') || '0') + ', updated ' + (p.get('updated') || '0') + '.');
+    if (p.get('ok') === 'imported' && p.get('note')) setStatus(p.get('note'));
+    else if (p.get('ok') === 'imported') setStatus('Imported — added ' + (p.get('added') || '0') + ', updated ' + (p.get('updated') || '0') + '.');
     else if (p.get('ok') === 'saved') setStatus('Settings saved.');
     else if (p.get('ok') === 'answered') setStatus('Answer published to the public feed.');
     else if (p.get('ok') === 'created') setStatus('Question saved.');
@@ -286,8 +287,9 @@
         try {
           var url = document.getElementById('sqaImportUrl').value;
           var data = await postJson('/seo-qa/import', { pageUrl: url });
-          setStatus('Imported ' + data.imported + ' rows (added ' + data.added + ', updated ' + data.updated + '). Reloading…');
-          window.location.href = '/seo-qa?ok=imported&added=' + data.added + '&updated=' + data.updated;
+          var note = data.warning ? ('&note=' + encodeURIComponent(data.warning)) : '';
+          setStatus(data.warning || ('Imported ' + data.imported + ' rows. Reloading…'));
+          window.location.href = '/seo-qa?ok=imported&added=' + (data.added || 0) + '&updated=' + (data.updated || 0) + note;
         } catch (err) {
           setStatus(err.message || 'Import failed', true);
         }
@@ -499,6 +501,9 @@
       );
     }
 
+    var importUrlEl = document.getElementById('sqaImportUrl');
+    var pageUrlTouched = false;
+    if (importUrlEl) importUrlEl.addEventListener('input', function () { pageUrlTouched = true; });
     function applySettingsForm(settings) {
       if (!settings) return;
       var pageUrl = document.querySelector('#sqaImportUrl, [name=pageUrl]');
@@ -506,7 +511,7 @@
       var bn = document.querySelector('[name=businessName]');
       var cats = document.querySelector('[name=categories]');
       var notify = document.querySelector('[name=notifyOnSubmit]');
-      if (pageUrl && settings.pageUrl != null && String(settings.pageUrl).trim()) pageUrl.value = String(settings.pageUrl);
+      if (!pageUrlTouched && pageUrl && settings.pageUrl != null && String(settings.pageUrl).trim()) pageUrl.value = String(settings.pageUrl);
       if (pageTitle && settings.pageTitle != null && String(settings.pageTitle).trim()) pageTitle.value = String(settings.pageTitle);
       if (bn && settings.businessName != null && String(settings.businessName).trim()) bn.value = String(settings.businessName);
       if (cats && Array.isArray(settings.categories) && settings.categories.length) {

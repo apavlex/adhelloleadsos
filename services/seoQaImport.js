@@ -135,17 +135,33 @@ function mergeImportRows(faqRows, articleRows) {
   return [...byQ.values()];
 }
 
-async function fetchPageHtml(pageUrl) {
+function assertPageUrl(pageUrl) {
   const url = String(pageUrl || '').trim();
   if (!/^https?:\/\//i.test(url)) {
     const err = new Error('Enter a full http(s) URL to import from.');
     err.code = 'INVALID_URL';
     throw err;
   }
+  return url.slice(0, 400);
+}
+
+async function rememberPageUrl(workspaceId, pageUrl) {
+  const url = assertPageUrl(pageUrl);
+  const bundle = await seoQaStore.load(workspaceId);
+  await seoQaStore.save(workspaceId, {
+    settings: { ...bundle.settings, pageUrl: url },
+    questions: bundle.questions,
+  });
+  return url;
+}
+
+async function fetchPageHtml(pageUrl, fetchImpl) {
+  const url = assertPageUrl(pageUrl);
+  const doFetch = typeof fetchImpl === 'function' ? fetchImpl : fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
-    const res = await fetch(url, {
+    const res = await doFetch(url, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'AdHelloSeoQaImport/1.0 (+https://adhello.io)',
@@ -171,29 +187,39 @@ async function fetchPageHtml(pageUrl) {
 }
 
 async function importFromUrl(workspaceId, pageUrl, opts = {}) {
-  const html = await fetchPageHtml(pageUrl);
+  const url = await rememberPageUrl(workspaceId, pageUrl);
+  let html;
+  try {
+    html = await fetchPageHtml(url, opts.fetchImpl);
+  } catch (err) {
+    if (err && typeof err === 'object') err.pageUrlSaved = true;
+    throw err;
+  }
   const faqRows = extractFaqSchema(html);
   const articleRows = extractArticles(html);
   const rows = mergeImportRows(faqRows, articleRows);
   if (!rows.length) {
-    const err = new Error('No questions found. The page needs FAQ schema or article Q&A markup.');
-    err.code = 'NONE_FOUND';
-    throw err;
+    return {
+      imported: 0,
+      added: 0,
+      updated: 0,
+      fromFaq: 0,
+      fromArticles: 0,
+      pageUrl: url,
+      saved: true,
+      warning: 'Page URL saved. No questions were on the page yet.',
+    };
   }
   const result = await seoQaStore.mergeImported(workspaceId, rows, {
     publishImported: opts.publishImported !== false,
-  });
-  // Remember the page URL on settings
-  const bundle = await seoQaStore.load(workspaceId);
-  await seoQaStore.save(workspaceId, {
-    settings: { ...bundle.settings, pageUrl: String(pageUrl).trim() },
-    questions: bundle.questions,
   });
   return {
     ...result,
     imported: rows.length,
     fromFaq: faqRows.length,
     fromArticles: articleRows.length,
+    pageUrl: url,
+    saved: true,
   };
 }
 
@@ -202,5 +228,6 @@ module.exports = {
   extractArticles,
   mergeImportRows,
   fetchPageHtml,
+  rememberPageUrl,
   importFromUrl,
 };

@@ -160,6 +160,27 @@ describe('SEO Q&A Pages', () => {
     assert.equal(dogs.category, 'Pets');
   });
 
+  it('saves the page URL even when the page has no questions yet', async () => {
+    const emptyPage = '<!DOCTYPE html><html><body><p>Community Q&A is coming soon for this workspace.</p></body></html>';
+    const saved = await seoQaImport.importFromUrl(WID, 'https://homeelk.com/qa-hub', {
+      fetchImpl: async () => ({ ok: true, status: 200, text: async () => emptyPage }),
+    });
+    assert.equal(saved.saved, true);
+    assert.equal(saved.imported, 0);
+    assert.equal(saved.pageUrl, 'https://homeelk.com/qa-hub');
+    const bundle = await seoQaStore.load(WID);
+    assert.equal(bundle.settings.pageUrl, 'https://homeelk.com/qa-hub');
+
+    await assert.rejects(
+      () => seoQaImport.importFromUrl(WID, 'https://homeelk.com/missing', {
+        fetchImpl: async () => ({ ok: false, status: 404, text: async () => '' }),
+      }),
+      (err) => err && err.pageUrlSaved === true
+    );
+    const afterFail = await seoQaStore.load(WID);
+    assert.equal(afterFail.settings.pageUrl, 'https://homeelk.com/missing');
+  });
+
   it('imports, publishes feed with FAQ schema, and notifies on submit', async () => {
     const merged = seoQaImport.mergeImportRows(
       seoQaImport.extractFaqSchema(SAMPLE_HTML),
