@@ -506,7 +506,11 @@
           <% (project.promptExplorer || []).forEach(function (row) { %>
           <article class="dseo-row" style="display:block">
             <div class="font-semibold"><%= row.prompt %></div>
-            <div class="dseo-muted"><%= row.mentioned ? 'Mentioned' : 'Not mentioned' %> · <%= row.cited ? 'Cited' : 'Not cited' %> · <%= (row.citations || []).length %> citations</div>
+            <% if (row.answer) { %><p class="mt-2" style="white-space:pre-wrap"><%= row.answer %></p><% } %>
+            <div class="dseo-muted mt-2"><%= row.mentioned ? 'Mentioned' : 'Not mentioned' %> · <%= row.cited ? 'Cited' : 'Not cited' %> · <%= (row.citations || []).length %> citations</div>
+            <% (row.citations || []).slice(0, 6).forEach(function (cite) { %>
+            <div class="dseo-muted mt-1"><a class="underline break-all" href="<%= cite.url %>" target="_blank" rel="noopener noreferrer"><%= cite.title || cite.url %></a></div>
+            <% }) %>
           </article>
           <% }) %>
           <% if (!(project.promptExplorer || []).length) { %><p class="dseo-muted">No prompts tracked yet. Explore one first.</p><% } %>

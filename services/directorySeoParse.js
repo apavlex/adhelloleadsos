@@ -249,31 +249,42 @@ function parseLlmAnswer(apiJson) {
   const citations = [];
   const seenUrl = new Set();
   let model = '';
-  function visit(node, depth) {
-    if (node == null || depth > 10) return;
+  let taskMessage = '';
+  function addCitation(url, title) {
+    const href = String(url || '').trim();
+    if (!/^https?:\/\//i.test(href) || seenUrl.has(href)) return;
+    seenUrl.add(href);
+    citations.push({ url: href.slice(0, 500), title: String(title || '').slice(0, 200) });
+  }
+  function visit(node, depth, inAnnotation) {
+    if (node == null || depth > 12) return;
     if (Array.isArray(node)) {
-      node.forEach((child) => visit(child, depth + 1));
+      node.forEach((child) => visit(child, depth + 1, inAnnotation));
       return;
     }
     if (typeof node !== 'object') return;
     if (!model && node.model_name) model = String(node.model_name).slice(0, 80);
-    if (typeof node.text === 'string' && node.text.trim()) texts.push(node.text.trim());
-    const url = typeof node.url === 'string' ? node.url : typeof node.link === 'string' ? node.link : '';
-    if (/^https?:\/\//i.test(url) && !seenUrl.has(url)) {
-      seenUrl.add(url);
-      citations.push({
-        url: url.slice(0, 500),
-        title: String(node.title || '').slice(0, 200),
-      });
+    if (!taskMessage && Number(node.status_code) >= 40000 && node.status_message) {
+      taskMessage = String(node.status_message).slice(0, 300);
     }
-    Object.values(node).forEach((child) => visit(child, depth + 1));
+    if (!inAnnotation && typeof node.text === 'string' && node.text.trim()) texts.push(node.text.trim());
+    addCitation(node.url || node.link, node.title);
+    if (Array.isArray(node.annotations)) node.annotations.forEach((child) => visit(child, depth + 1, true));
+    if (Array.isArray(node.search_results)) {
+      node.search_results.forEach((row) => addCitation(row && row.url, row && row.title));
+    }
+    Object.entries(node).forEach(([key, child]) => {
+      if (key === 'annotations' || key === 'search_results' || key === 'text') return;
+      visit(child, depth + 1, inAnnotation);
+    });
   }
-  for (const task of tasks) visit(task.result, 0);
+  for (const task of tasks) visit(task, 0, false);
   const answer = texts.sort((a, b) => b.length - a.length)[0] || '';
   return {
     model,
     answer: answer.slice(0, 4000),
     citations: citations.slice(0, 12),
+    taskMessage,
   };
 }
 

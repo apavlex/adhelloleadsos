@@ -294,7 +294,7 @@ router.post('/:id/explore', express.json(), async (req, res) => {
       project: directorySeoStore.toPublic(saved),
     });
   } catch (err) {
-    const status = err && (err.code === 'DATAFORSEO_NOT_CONFIGURED' || err.code === 'NO_PROMPT') ? 400 : 500;
+    const status = err && (err.code === 'DATAFORSEO_NOT_CONFIGURED' || err.code === 'NO_PROMPT' || err.code === 'LLM_EMPTY') ? 400 : 500;
     return res.status(status).json({
       success: false,
       error: err && err.message ? err.message : 'Prompt Explorer failed',

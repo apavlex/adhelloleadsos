@@ -907,11 +907,11 @@ async function llmResponseLive({
     throw err;
   }
   const task = {
-    user_prompt: userPrompt.slice(0, 2000),
+    user_prompt: userPrompt.slice(0, 500),
+    model_name: String(modelName || 'gpt-4.1-mini').slice(0, 80),
     web_search: webSearch !== false,
-    max_output_tokens: 700,
+    max_output_tokens: 2048,
   };
-  if (modelName) task.model_name = String(modelName).slice(0, 80);
   const country = String(countryCode || '').trim().toUpperCase();
   if (country) task.web_search_country_iso_code = country.slice(0, 2);
   return dfsRequest('/v3/ai_optimization/chat_gpt/llm_responses/live', {

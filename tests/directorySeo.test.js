@@ -267,6 +267,45 @@ describe('directory SEO research and sync', () => {
     assert.equal(patch.promptExplorer[0].cited, true);
   });
 
+  test('prompt explorer reports the ChatGPT task error instead of saving a blank answer', async () => {
+    const { explorePrompt } = require('../services/directorySeoSync');
+    const dfs = {
+      isConfigured: () => true,
+      llmResponseLive: async () => ({
+        tasks: [{ status_code: 40501, status_message: 'Invalid Field: model_name', result: null }],
+      }),
+    };
+    await assert.rejects(
+      () => explorePrompt(
+        { domain: 'example.com', promptExplorer: [{ prompt: 'old', answer: 'kept' }] },
+        'What is a realistic budget for a bathroom remodel?',
+        { dfs, integrationEnv: {}, persist: false }
+      ),
+      (err) => err.code === 'LLM_EMPTY' && /model_name/.test(err.message)
+    );
+  });
+
+  test('explorer answer ignores annotation snippets and keeps search citations', () => {
+    const parsed = parseLlmAnswer({
+      tasks: [{
+        result: [{
+          model_name: 'gpt-4.1-mini',
+          items: [{
+            type: 'message',
+            sections: [{
+              type: 'text',
+              text: 'A bathroom remodel often lands between $8,000 and $25,000.',
+              annotations: [{ title: 'Cost guide', url: 'https://example.com/cost', text: 'https://example.com/cost' }],
+            }],
+          }],
+          search_results: [{ title: 'Remodel costs', url: 'https://example.com/remodel' }],
+        }],
+      }],
+    });
+    assert.equal(parsed.answer, 'A bathroom remodel often lands between $8,000 and $25,000.');
+    assert.equal(parsed.citations.length, 2);
+  });
+
   test('unknown section is rejected', async () => {
     await assert.rejects(
       () => refreshSection({ domain: 'example.com' }, 'billing', { dfs: { isConfigured: () => true }, persist: false }),
