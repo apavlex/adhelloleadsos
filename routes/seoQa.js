@@ -6,7 +6,7 @@ const router = express.Router();
 const dbService = require('../services/database');
 const seoQaStore = require('../services/seoQaStore');
 const seoQaImport = require('../services/seoQaImport');
-const { buildSeoQaPagePrompt } = require('../services/seoQaPagePrompt');
+const { buildSeoQaPagePrompt, targetFromPageUrl } = require('../services/seoQaPagePrompt');
 const { wantsJsonResponse } = require('../lib/httpRequest');
 const { isSqliteBusyError } = require('../lib/isSqliteBusyError');
 
@@ -145,7 +145,7 @@ router.get('/', async (req, res, next) => {
     const locals = await pageLocals(req, { shell: true });
     locals.inboxHydrate = true;
     locals.inboxHydrateLimit = INBOX_HYDRATE_LIMIT;
-    locals.pageBuilderPrompt = '';
+    locals.pageBuilderPrompt = promptForSettings(locals);
     locals.pageBuilderPromptUrl = '/seo-qa/page-prompt.txt';
     res.render('seo_qa', locals);
   } catch (e) {
@@ -153,19 +153,24 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+function promptForSettings(locals) {
+  const settings = (locals && locals.settings) || {};
+  const target = targetFromPageUrl(settings.pageUrl);
+  return buildSeoQaPagePrompt({
+    siteUrl: target.siteUrl,
+    pagePath: target.pagePath,
+    businessName: settings.businessName || (locals && locals.workspaceName) || 'Your Business',
+    pageTitle: settings.pageTitle || 'Questions & Answers',
+    categories: settings.categories,
+    feedUrl: locals && locals.feedUrl,
+    submitUrl: locals && locals.submitUrl,
+  });
+}
+
 router.get('/page-prompt.txt', async (req, res, next) => {
   try {
-    const locals = await pageLocals(req, { inboxLimit: 1 });
-    const prompt = buildSeoQaPagePrompt({
-      siteUrl: 'https://adhello.io',
-      pagePath: '/questions',
-      businessName: locals.settings.businessName || locals.workspaceName || 'Your Business',
-      pageTitle: locals.settings.pageTitle || 'Questions & Answers',
-      categories: locals.settings.categories,
-      feedUrl: locals.feedUrl,
-      submitUrl: locals.submitUrl,
-    });
-    res.type('text/plain').send(prompt);
+    const locals = await pageLocals(req, { shell: true });
+    res.type('text/plain').send(promptForSettings(locals));
   } catch (e) {
     next(e);
   }
