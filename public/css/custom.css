@@ -465,6 +465,15 @@ html.dark [class~="dark:bg-white"][class~="dark:text-brand-dark"] svg,
         text-transform: uppercase;
         color: #9ca3af;
     }
+    .app-context-group {
+        margin: 0.85rem 0.65rem 0.2rem;
+        font-size: 0.625rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #9ca3af;
+    }
+    nav.app-context-nav > .app-context-group:first-child { margin-top: 0.15rem; }
     .app-context-input {
         width: 100%;
         border-radius: 0.75rem;

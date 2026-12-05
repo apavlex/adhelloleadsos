@@ -58,12 +58,14 @@ const base = {
 };
 
 describe('directory SEO layout', () => {
-  test('uses the OpenSEO sidebar on every studio page', async () => {
+  test('uses the native app sidebar on every studio page', async () => {
     const server = app();
     const tabs = ['overview', 'keywords', 'competitors', 'backlinks', 'prompts', 'explorer', 'tracking', 'console', 'ranks', 'saved', 'audit', 'report', 'links', 'agent', 'settings', 'visibility', 'local'];
     for (const tab of tabs) {
       const html = await render(server, 'directory_seo', { ...base, tab });
-      assert.match(html, /aria-label="SEO"/, tab);
+      assert.match(html, /id="appContextSidebar"/, tab);
+      assert.match(html, /data-has-page-context="1"/, tab);
+      assert.match(html, /aria-label="Directory SEO"/, tab);
       assert.match(html, /Keyword Research/, tab);
       assert.match(html, /Domain Overview/, tab);
       assert.match(html, /Prompt Explorer/, tab);
@@ -72,9 +74,13 @@ describe('directory SEO layout', () => {
       assert.match(html, /Agent setup/, tab);
       assert.match(html, /tab=local/, tab);
       assert.match(html, /Local SEO/, tab);
-      if (tab === 'settings') assert.match(html, /dseo-gear active/, tab);
-      else if (tab === 'visibility') assert.match(html, /<h1 class="dseo-page-title">Prompt Research<\/h1>/, tab);
-      else assert.match(html, new RegExp(`dseo-link active" href="[^"]*tab=${tab}"`), tab);
+      assert.doesNotMatch(html, /class="dseo-side"/, tab);
+      if (tab === 'visibility') assert.match(html, /<h1 class="dseo-page-title">Prompt Research<\/h1>/, tab);
+      else assert.match(html, new RegExp(`href="[^"]*tab=${tab}" class="app-context-link is-active"`), tab);
+      const bare = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab, directory: {} });
+      assert.match(bare, /id="appContextSidebar"/, tab);
+      if (tab === 'local') assert.match(bare, /Track where you rank on Google Maps/, tab);
+      else assert.match(bare, /id="dseoCreate"/, tab);
     }
     const home = await render(server, 'directory_seo', { ...base, tab: 'overview' });
     assert.match(home, /Organic demand/);
@@ -103,7 +109,7 @@ describe('directory SEO layout', () => {
     assert.match(local, /Choose keywords and an area/);
     assert.match(local, /Check rankings/);
     assert.match(local, /elk fencing/);
-    assert.match(local, /dseo-link active" href="[^"]*tab=local"/);
+    assert.match(local, /href="[^"]*tab=local" class="app-context-link is-active"/);
     const empty = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab: 'overview' });
     assert.match(empty, /id="dseoCreate"/);
     assert.match(empty, /Add a site/);

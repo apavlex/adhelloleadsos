@@ -1,0 +1,14 @@
+<% const _projects = Array.isArray(projects) ? projects : []; %>
+<% const _tab = typeof tab !== 'undefined' && tab ? tab : 'overview'; %>
+<div class="mb-1">
+  <label class="app-context-label" for="dseoProjectSwitch">Site</label>
+  <% if (_projects.length) { %>
+  <select id="dseoProjectSwitch" class="app-context-input" aria-label="Project" onchange="if (this.value) window.location.href = this.value">
+    <% _projects.forEach(function (p) { %>
+    <option value="/directory-seo/<%= encodeURIComponent(p.id) %>?tab=<%= encodeURIComponent(_tab) %>" <%= project && project.id === p.id ? 'selected' : '' %>><%= p.domain %></option>
+    <% }) %>
+  </select>
+  <% } else { %>
+  <p class="app-context-label" style="letter-spacing:0; text-transform:none; font-size:12px; font-weight:650;">Add a site</p>
+  <% } %>
+</div>

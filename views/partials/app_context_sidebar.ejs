@@ -34,10 +34,19 @@
 
     <div id="contextSidebarPagePanel" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 py-3 space-y-4<%= _hasPageCtx ? '' : ' hidden' %>" data-context-page-panel>
       <% if (_ctx) { %>
+        <% if (_ctx.navPartial) { %>
+          <%- include(_ctx.navPartial) %>
+        <% } %>
         <% if (Array.isArray(_ctx.links) && _ctx.links.length) { %>
         <nav class="app-context-nav space-y-0.5" aria-label="<%= _ctx.title || 'Page' %> links">
+          <% var _prevGroup = ''; %>
           <% _ctx.links.forEach(function (link) {
             if (!link || !link.href) return;
+            if (link.group && link.group !== _prevGroup) {
+              _prevGroup = link.group;
+          %>
+          <p class="app-context-group"><%= link.group %></p>
+          <% }
             var on = !!link.active;
           %>
           <a href="<%= link.href %>" class="app-context-link<%= on ? ' is-active' : '' %>"<%= on ? ' aria-current="page"' : '' %><%= link.external ? ' target="_blank" rel="noopener noreferrer"' : '' %>>
