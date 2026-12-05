@@ -2,7 +2,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildSeoQaPagePrompt, targetFromPageUrl } = require('../services/seoQaPagePrompt');
+const { buildSeoQaPagePrompt, targetFromPageUrl, defaultQaPageUrl } = require('../services/seoQaPagePrompt');
 
 describe('SEO Q&A page-builder prompt', () => {
   it('includes the Home Elk Q&A hub, feed/submit URLs, and SEO rules', () => {
@@ -48,6 +48,10 @@ describe('SEO Q&A page-builder prompt', () => {
       businessName: 'Home Elk',
     });
     assert.match(targeted, /https:\/\/homeelk\.com\/qa-hub/);
+    assert.equal(defaultQaPageUrl({ name: 'Homeelk' }), 'https://homeelk.com/qa-hub');
+    assert.equal(defaultQaPageUrl({ directory: { settings: { pageUrl: 'https://homeelk.com/directory' } } }), 'https://homeelk.com/qa-hub');
+    assert.equal(defaultQaPageUrl({ name: 'TPR Flooring' }), '');
+    assert.equal(defaultQaPageUrl({ name: 'Homeelk', seoQa: { settings: { pageUrl: 'https://homeelk.com/other' } } }), 'https://homeelk.com/other');
   });
 
   it('is exposed on the Q&A dashboard with a copy control', () => {
@@ -77,6 +81,10 @@ describe('SEO Q&A page-builder prompt', () => {
     assert.match(view, /fillPrompt/);
     assert.match(view, /shouldHydrate/);
     assert.match(view, /\/seo-qa\/inbox\.json/);
+    assert.match(view, /\/seo-qa\/connection\.json/);
+    assert.match(view, /homeelk\.com\/qa-hub/);
+    assert.match(route, /connection\.json/);
+    assert.match(route, /defaultQaPageUrl/);
     assert.match(view, /AbortController/);
     assert.match(view, /runHydrate/);
     assert.match(view, /hydrateMax = 8/);

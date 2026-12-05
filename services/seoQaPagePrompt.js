@@ -10,6 +10,37 @@ function clean(v, max) {
     .slice(0, max || 400);
 }
 
+function hostOf(raw) {
+  const text = clean(raw, 400);
+  if (!text) return '';
+  try {
+    return new URL(text.includes('://') ? text : `https://${text}`).hostname.replace(/^www\./i, '').toLowerCase();
+  } catch (err) {
+    return '';
+  }
+}
+
+/**
+ * Home Elk's public Q&A page when this workspace has not saved one yet.
+ * Other workspaces stay blank until someone enters their own page.
+ */
+function defaultQaPageUrl(workspace) {
+  const ws = workspace && typeof workspace === 'object' ? workspace : {};
+  const saved = ws.seoQa && ws.seoQa.settings ? clean(ws.seoQa.settings.pageUrl, 400) : '';
+  if (saved) return saved;
+  const directory = ws.directory && ws.directory.settings ? ws.directory.settings.pageUrl : '';
+  const intake = ws.salesIntake && typeof ws.salesIntake === 'object' ? ws.salesIntake : {};
+  const hints = [
+    ws.name,
+    intake.businessName,
+    intake.website,
+    intake.pageUrl,
+    directory,
+  ].map((value) => String(value || '').toLowerCase());
+  const homeelk = hints.some((value) => value.includes('homeelk') || value.includes('home elk') || hostOf(value) === 'homeelk.com');
+  return homeelk ? 'https://homeelk.com/qa-hub' : '';
+}
+
 function targetFromPageUrl(pageUrl) {
   const raw = clean(pageUrl, 400);
   if (!raw) return { siteUrl: '', pagePath: '' };
@@ -101,4 +132,4 @@ QA_SUBMIT_URL=${submit || '[QA_SUBMIT_URL]'}
 Deliver a production-ready page (HTML/CSS/JS or the site’s stack) that works on ${site}.`;
 }
 
-module.exports = { buildSeoQaPagePrompt, targetFromPageUrl };
+module.exports = { buildSeoQaPagePrompt, targetFromPageUrl, defaultQaPageUrl };

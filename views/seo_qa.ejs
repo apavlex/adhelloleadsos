@@ -54,7 +54,7 @@
       <form id="sqaImportForm" class="grid gap-3 sm:grid-cols-[1fr_auto] mb-5">
         <label class="block">
           <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Page URL to import</span>
-          <input type="url" name="pageUrl" id="sqaImportUrl" required placeholder="https://tprflooring.com/flooring-questions" value="<%= _settings.pageUrl || '' %>" class="mt-1 w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" />
+          <input type="url" name="pageUrl" id="sqaImportUrl" required placeholder="https://homeelk.com/qa-hub" value="<%= _settings.pageUrl || '' %>" class="mt-1 w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" />
         </label>
         <div class="flex items-end">
           <button type="submit" class="btn-pill btn-primary px-5 py-2.5 text-[10px] font-black uppercase tracking-widest w-full sm:w-auto">Import from page</button>
@@ -610,6 +610,24 @@
       }
     }
 
+    function loadConnectionUrls(attempt) {
+      var tries = attempt || 1;
+      fetch('/seo-qa/connection.json', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+        .then(function (parsed) {
+          if (parsed.data && parsed.data.pending && tries < 6) {
+            setTimeout(function () { loadConnectionUrls(tries + 1); }, 400);
+            return;
+          }
+          if (!parsed.ok || !parsed.data || !parsed.data.success) return;
+          applyConnectionUrls(parsed.data);
+          applySettingsForm({ pageUrl: parsed.data.pageUrl });
+        })
+        .catch(function () {
+          if (tries < 6) setTimeout(function () { loadConnectionUrls(tries + 1); }, 400);
+        });
+    }
+    loadConnectionUrls(1);
     if (shouldHydrate) {
       var hydrateUrl = '/seo-qa/inbox.json?limit=' + encodeURIComponent(hydrateLimit) + (focus ? ('&q=' + encodeURIComponent(focus)) : '');
       var hydrateAttempts = 0;

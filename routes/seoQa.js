@@ -6,7 +6,7 @@ const router = express.Router();
 const dbService = require('../services/database');
 const seoQaStore = require('../services/seoQaStore');
 const seoQaImport = require('../services/seoQaImport');
-const { buildSeoQaPagePrompt, targetFromPageUrl } = require('../services/seoQaPagePrompt');
+const { buildSeoQaPagePrompt, targetFromPageUrl, defaultQaPageUrl } = require('../services/seoQaPagePrompt');
 const { wantsJsonResponse } = require('../lib/httpRequest');
 const { isSqliteBusyError } = require('../lib/isSqliteBusyError');
 
@@ -51,7 +51,17 @@ function shellSettingsFromWorkspace(ws) {
     settings.categories = ['General'];
   }
   settings.businessName = String(settings.businessName || '').trim() || seedName;
+  if (!String(settings.pageUrl || '').trim()) {
+    settings.pageUrl = defaultQaPageUrl(ws);
+  }
   return settings;
+}
+
+function connectionUrls(origin, token) {
+  const key = String(token || '').trim();
+  if (!key) return { feedUrl: '', submitUrl: '' };
+  const base = `${origin}/api/public/seo-qa/${encodeURIComponent(key)}`;
+  return { feedUrl: `${base}/feed.json`, submitUrl: `${base}/questions` };
 }
 
 async function pageLocals(req, { inboxLimit = null, shell = false, failFast = false } = {}) {
@@ -74,8 +84,7 @@ async function pageLocals(req, { inboxLimit = null, shell = false, failFast = fa
       questionsTotal: 0,
       inboxTruncated: false,
       summary: { total: 0, open: 0, answered: 0, published: 0, hidden: 0 },
-      feedUrl: token ? `${origin}/api/public/seo-qa/${encodeURIComponent(token)}/feed.json` : '',
-      submitUrl: token ? `${origin}/api/public/seo-qa/${encodeURIComponent(token)}/questions` : '',
+      ...connectionUrls(origin, token),
       focusQuestionId,
       workspaceName: (ws && ws.name) || 'Your workspace',
       inboxPending: true,
@@ -96,6 +105,7 @@ async function pageLocals(req, { inboxLimit = null, shell = false, failFast = fa
     ...bundle.settings,
     businessName: String(bundle.settings.businessName || '').trim() || seedName,
   };
+  if (!String(settings.pageUrl || '').trim()) settings.pageUrl = defaultQaPageUrl(ws);
   const summary = seoQaStore.inboxSummary(bundle);
   let token = settings.publicToken;
   // Mint once on inbox hydrate when the workspace has no token yet.
@@ -108,8 +118,9 @@ async function pageLocals(req, { inboxLimit = null, shell = false, failFast = fa
     token = minted.settings && minted.settings.publicToken;
     if (token) settings.publicToken = token;
   }
-  const feedUrl = token ? `${origin}/api/public/seo-qa/${encodeURIComponent(token)}/feed.json` : '';
-  const submitUrl = token ? `${origin}/api/public/seo-qa/${encodeURIComponent(token)}/questions` : '';
+  const urls = connectionUrls(origin, token);
+  const feedUrl = urls.feedUrl;
+  const submitUrl = urls.submitUrl;
   let questions = [];
   let questionsTotal = summary.total;
   let inboxTruncated = false;
@@ -182,6 +193,22 @@ router.get('/page-prompt.txt', async (req, res, next) => {
     const locals = await pageLocals(req, { shell: true });
     res.type('text/plain').send(promptForSettings(locals));
   } catch (e) {
+    next(e);
+  }
+});
+
+router.get('/connection.json', async (req, res, next) => {
+  try {
+    const ws = req.workspace || (await dbService.getWorkspace(req.workspaceId, { failFast: true })) || { id: req.workspaceId };
+    const minted = await seoQaStore.ensurePublicToken(req.workspaceId, { workspace: ws, failFast: true });
+    const token = minted.settings && minted.settings.publicToken;
+    const urls = connectionUrls(baseUrlFromReq(req), token);
+    const pageUrl = defaultQaPageUrl({ ...ws, seoQa: minted });
+    return res.json({ success: true, ...urls, pageUrl });
+  } catch (e) {
+    if (isSqliteBusyError(e)) {
+      return res.status(503).json({ success: false, pending: true, error: 'Connection URLs are busy — retrying…' });
+    }
     next(e);
   }
 });
