@@ -26,7 +26,9 @@ const {
 const { mergeKeywords, auditUrls, refreshSection, searchKeyword } = require('../services/directorySeoSync');
 const { toPublic, publicGsc } = require('../services/directorySeoStore');
 const { pickSite, siteMatchesDomain, buildAuthUrl } = require('../services/directorySeoGsc');
-const { safeTab } = require('../routes/directorySeo');
+const { safeTab, projectForWorkspace } = require('../routes/directorySeo');
+const directoryStore = require('../services/directoryStore');
+const directorySeoStore = require('../services/directorySeoStore');
 
 describe('directory SEO parse', () => {
   test('builds index and listing links from directory settings', () => {
@@ -408,5 +410,18 @@ describe('directory SEO tabs', () => {
     assert.equal(safeTab('saved'), 'saved');
     assert.equal(safeTab('nope'), 'overview');
     assert.equal(safeTab(''), 'overview');
+  });
+});
+
+describe('directory SEO site', () => {
+  test('opens the directory domain instead of leaving a blank project', async () => {
+    const wid = 'ws_dseo_auto';
+    assert.equal(await projectForWorkspace(wid), null);
+    await directoryStore.save(wid, { settings: { pageUrl: 'https://homeelk.com/directory' } });
+    const created = await projectForWorkspace(wid);
+    assert.equal(created.domain, 'homeelk.com');
+    const again = await projectForWorkspace(wid);
+    assert.equal(again.id, created.id);
+    assert.equal((await directorySeoStore.listProjects(wid)).length, 1);
   });
 });

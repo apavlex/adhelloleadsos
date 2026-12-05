@@ -125,10 +125,24 @@ async function renderPage(req, res, project, flashError) {
   });
 }
 
+async function projectForWorkspace(workspaceId) {
+  const projects = await directorySeoStore.listProjects(workspaceId);
+  if (projects[0]) return directorySeoStore.getProject(workspaceId, projects[0].id);
+  const directory = await directoryContext(workspaceId);
+  const domain = hostFrom(directory.settings.pageUrl || '');
+  if (!domain) return null;
+  return directorySeoStore.upsertProject(workspaceId, {
+    domain,
+    pageUrl: String(directory.settings.pageUrl || `https://${domain}`).trim(),
+    locationCode: 2840,
+    languageCode: 'en',
+    syncStatus: 'new',
+  });
+}
+
 router.get('/', async (req, res, next) => {
   try {
-    const projects = await directorySeoStore.listProjects(req.workspaceId);
-    await renderPage(req, res, projects[0] ? await directorySeoStore.getProject(req.workspaceId, projects[0].id) : null, null);
+    await renderPage(req, res, await projectForWorkspace(req.workspaceId), null);
   } catch (err) {
     next(err);
   }
@@ -462,3 +476,4 @@ gscCallback.get('/callback', async (req, res) => {
 module.exports = router;
 module.exports.gscCallback = gscCallback;
 module.exports.safeTab = safeTab;
+module.exports.projectForWorkspace = projectForWorkspace;

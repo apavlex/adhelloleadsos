@@ -80,7 +80,14 @@ describe('directory SEO layout', () => {
       const bare = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab, directory: {} });
       assert.match(bare, /id="appContextSidebar"/, tab);
       if (tab === 'local') assert.match(bare, /Track where you rank on Google Maps/, tab);
-      else assert.match(bare, /id="dseoCreate"/, tab);
+      else {
+        assert.match(bare, /id="dseoCreate"/, tab);
+        assert.match(bare, /<h1 class="dseo-page-title">/, tab);
+        assert.match(bare, /class="dseo-card dseo-setup"/, tab);
+        assert.match(bare, /Save site/, tab);
+        assert.doesNotMatch(bare, /<h2 class="dseo-page-title"/, tab);
+      }
+      if (tab === 'console') assert.match(bare, /<h1 class="dseo-page-title">GSC Insights<\/h1>/, tab);
     }
     const home = await render(server, 'directory_seo', { ...base, tab: 'overview' });
     assert.match(home, /Organic demand/);
