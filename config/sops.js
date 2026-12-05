@@ -27,6 +27,32 @@ const BUILTIN_SOPS = [
       'Book a meeting with an Account Executive or mark the lead as not qualified.',
     ],
   },
+  {
+    id: 'rea-seo-treg',
+    title: 'Reverse Engineer Company SEO & AI Answers (Treg)',
+    purpose:
+      'Use Treg to reverse engineer how a company wins Google traffic and AI answers, then turn it into a copy-ready playbook.',
+    owner: 'SEO / Growth',
+    trigger:
+      'Someone asks to reverse engineer a company’s SEO, tear down competitor search, or learn why AI recommends a brand.',
+    successMeasure:
+      'A dated seo-playbook.html covering Google traffic layers and AI answer visibility, with honest labels and copy-ready moves.',
+    relatedPaths: [
+      { href: '/local-seo', label: 'Local SEO' },
+      { href: '/directory-seo', label: 'Directory SEO' },
+      { href: '/seo-gap', label: 'SEO Gap' },
+      { href: '/backlinks', label: 'Backlinks' },
+      { href: '/workspace/integrations#integration-treg', label: 'Treg API key' },
+      { href: 'https://treg.to/llms.txt', label: 'treg.to/llms.txt' },
+      { href: 'https://treg.to/skills/rea-seo/SKILL.md', label: 'REA SEO skill' },
+    ],
+    steps: [
+      'Set up treg with https://treg.to/llms.txt (install and sign in for your environment — hosted MCP connector, local CLI, or sandboxed agent). Confirm the workspace Treg key under Workspace → Integrations if AdHello search/chat should use it.',
+      'Confirm treg works (CLI `treg` / MCP catalog_search). Agree a budget cap before paid calls (REA SEO skill default is $8).',
+      'Follow https://treg.to/skills/rea-seo/SKILL.md to reverse engineer [company]’s SEO and AI answers: ask for mode (full / seo / aeo / gap), target domain, optional own domain for gap mode, country + language, then run Part 0 Stage → Part A Google SEO → Part B AI answers → Part C Playbook.',
+      'Prefer free pulls first (sitemap, robots, curl page reads). Use treg catalog tools for keywords, backlinks, and AI answers; label every finding as we saw this, our guess, or not checked. Deliver one seo-playbook.html report — never invent volumes, ranks, or visit counts.',
+    ],
+  },
 ];
 
 function slugifySopId(title) {
