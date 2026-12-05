@@ -125,19 +125,37 @@ router.post('/push', express.json(), async (req, res, next) => {
         body.focusListFast === true ||
         body.focusListFast === '1',
     });
+    const { locationId } = ghlClient.resolveConfig(integrationEnv);
+    const { ghlContactAppUrl, leadConnectorAppBaseUrl } = require('../services/ghlDeepLinks');
+    const results = (Array.isArray(result.results) ? result.results : []).map((row) => {
+      if (!row || !row.ok || !row.ghlContactId) return row;
+      const openHref = ghlContactAppUrl({ locationId, contactId: row.ghlContactId }) || '';
+      return openHref ? { ...row, openHref } : row;
+    });
+    const firstDial = results.find((row) => row && row.ok && row.openHref);
+    const openHref =
+      (firstDial && firstDial.openHref) ||
+      (locationId ? `${leadConnectorAppBaseUrl()}/v2/location/${encodeURIComponent(locationId)}` : '') ||
+      '';
     const requested = Array.isArray(body.leadKeys) ? body.leadKeys.filter(Boolean).length : 0;
     if (requested > 0 && result.pushed === 0) {
-      const firstErr = (result.results || []).find((r) => r && r.ok === false);
+      const firstErr = results.find((r) => r && r.ok === false);
       return res.status(422).json({
         success: false,
         error: (firstErr && firstErr.error) || 'GHL sync failed for the requested lead.',
+        locationId: locationId || '',
+        openHref,
         ...result,
+        results,
       });
     }
     return res.json({
       success: true,
       focusTagsApplied: extraTagNames,
+      locationId: locationId || '',
+      openHref,
       ...result,
+      results,
     });
   } catch (e) {
     next(e);

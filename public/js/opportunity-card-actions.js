@@ -52,7 +52,7 @@
     return (
       '<div class="opp-card-tools">' +
       '<button type="button" class="opp-card-call" data-opp-action="call"' + common + (phone ? '' : ' disabled') +
-      ' title="' + (phone ? 'Call ' + escapeHtml(phone) + ' in the softphone' : 'No phone number on this lead') + '" aria-label="Call">' + ICONS.call + '</button>' +
+      ' title="' + (phone ? 'Sync to GHL, then dial ' + escapeHtml(phone) + ' in GoHighLevel' : 'No phone number on this lead') + '" aria-label="Dial in GHL">' + ICONS.call + '</button>' +
       btn('sms', 'SMS', ' data-phone="' + escapeHtml(phone) + '"', ICONS.sms) +
       btn('email', 'Email', ' data-email="' + escapeHtml(o.email || '') + '"', ICONS.email) +
       btn('contacts', 'Find contacts via MoltSets → Outscraper', '', ICONS.contacts) +
@@ -75,10 +75,10 @@
     );
   }
 
-  /** Stage-header buttons: call queue in the softphone, then group SMS, for every lead in the column. */
+  /** Stage-header buttons: sync phones to GHL for dialing, then group SMS. */
   function stageSmsButtonHtml() {
     return (
-      '<button type="button" class="opp-stage-call" data-opp-action="stage-call" title="Call everyone in this stage" aria-label="Call everyone in this stage" disabled>' +
+      '<button type="button" class="opp-stage-call" data-opp-action="stage-call" title="Sync this stage to GHL, then dial in GoHighLevel" aria-label="Sync to GHL and dial" disabled>' +
       ICONS.call + '</button>' +
       '<button type="button" class="opp-stage-sms" data-opp-action="stage-sms" title="Text everyone in this stage" aria-label="Text everyone in this stage" disabled>' +
       ICONS.sms + '</button>'
@@ -123,10 +123,21 @@
           return el ? String(el.textContent || '').trim() : '';
         },
         pipelineId: function () { return board.getAttribute('data-pipeline-id') || ''; },
-        status: function (text, ok) {
+        status: function (text, ok, cta) {
           var msg = document.getElementById('oppBoardMsg');
           if (!msg) return;
-          msg.textContent = text;
+          msg.textContent = '';
+          if (text) msg.appendChild(document.createTextNode(text));
+          if (cta && cta.href) {
+            if (text) msg.appendChild(document.createTextNode(' '));
+            var link = document.createElement('a');
+            link.href = cta.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'underline font-bold';
+            link.textContent = cta.label || 'Dial in GHL';
+            msg.appendChild(link);
+          }
           msg.classList.toggle('is-ok', !!ok);
           msg.classList.remove('hidden');
         },
@@ -157,8 +168,8 @@
       options || {}
     );
 
-    function status(text, ok) {
-      cfg.status(text, ok);
+    function status(text, ok, cta) {
+      cfg.status(text, ok, cta);
     }
 
     function refreshStage(column) {
@@ -607,7 +618,8 @@
           );
           return;
         }
-        status('Synced to Go High Level.', true);
+        var href = dialHrefFromPush(result.data, key);
+        showDialCta('Synced to Go High Level.', href);
       }).catch(function () {
         action.classList.remove('is-syncing');
         action.setAttribute('aria-label', 'Sync GHL');
@@ -623,7 +635,7 @@
         var callBtn = card.querySelector('.opp-card-call');
         if (callBtn) {
           callBtn.disabled = false;
-          callBtn.title = 'Call ' + phone + ' in the softphone';
+          callBtn.title = 'Sync to GHL, then dial ' + phone + ' in GoHighLevel';
         }
         var smsBtn = card.querySelector('[data-opp-action="sms"]');
         if (smsBtn) smsBtn.setAttribute('data-phone', phone);
@@ -812,22 +824,102 @@
       });
     }
 
-    /** Load the stage into the softphone; `startKey` picks which card is on the keypad first. */
-    function callStageInSoftphone(column, startKey) {
+    function dialHrefFromPush(data, preferKey) {
+      var results = data && Array.isArray(data.results) ? data.results : [];
+      var prefer = preferKey
+        ? results.find(function (row) {
+            return row && row.ok && row.openHref && String(row.key || '') === String(preferKey);
+          })
+        : null;
+      if (prefer && prefer.openHref) return prefer.openHref;
+      var first = results.find(function (row) {
+        return row && row.ok && row.openHref;
+      });
+      if (first && first.openHref) return first.openHref;
+      if (data && data.openHref) return data.openHref;
+      return String(window.GHL_DASHBOARD_URL || 'https://app.gohighlevel.com').trim();
+    }
+
+    function showDialCta(message, href) {
+      status(message, true, href ? { href: href, label: 'Dial in GHL' } : null);
+    }
+
+    /** Sync stage (or one lead) to GHL, then offer Dial in GHL. */
+    function syncStageForDial(column, startKey) {
       closePop();
-      if (typeof window.__adhelloCallQueueInSoftphone !== 'function') {
-        status('The dialer is still loading. Try again in a moment.', false);
-        return;
-      }
-      var n = window.__adhelloCallQueueInSoftphone(stageCallItems(column), startKey || '');
-      if (!n) {
+      var items = stageCallItems(column).filter(function (row) {
+        return row.key && usablePhone(row.phone);
+      });
+      if (!items.length) {
         status('No one in this stage has a phone number.', false);
         return;
       }
-      status(
-        'Softphone loaded with ' + n + ' lead' + (n === 1 ? '' : 's') + ' from this stage — press the green button to dial, then › for the next one.',
-        true
-      );
+      var keys = items.map(function (row) { return row.key; });
+      if (startKey) {
+        if (keys.indexOf(startKey) === -1) {
+          status('No phone number on this lead.', false);
+          return;
+        }
+        keys = [startKey].concat(keys.filter(function (k) { return k !== startKey; }));
+      }
+      var n = keys.length;
+      var label = startKey
+        ? 'Syncing lead to Go High Level…'
+        : ('Syncing ' + n + ' lead' + (n === 1 ? '' : 's') + ' to Go High Level…');
+      status(label, true);
+
+      function finishOk(data) {
+        var href = dialHrefFromPush(data, startKey || keys[0]);
+        var pushed = data && data.pushed != null ? data.pushed : n;
+        showDialCta(
+          'Synced ' + pushed + ' to GHL. Open GoHighLevel to dial.',
+          href
+        );
+      }
+
+      function finishErr(message) {
+        status(message || 'Could not sync to Go High Level. Check Workspace → Integrations.', false);
+      }
+
+      if (n > 3 && window.agencyOsGhlSync && typeof window.agencyOsGhlSync.run === 'function') {
+        window.agencyOsGhlSync
+          .run({
+            leadKeys: keys,
+            label: 'Sync to dial',
+            listSyncFast: true,
+            tagNoWebsite: false,
+            href: String(window.location.pathname || '/prospecting') + String(window.location.search || ''),
+          })
+          .then(function (summary) {
+            if (!summary || summary.paused) {
+              finishErr((summary && summary.pauseReason) || 'GHL sync paused. Check the bell, then try again.');
+              return;
+            }
+            if (summary.cancelled) {
+              finishErr('GHL sync stopped before dialing.');
+              return;
+            }
+            if (!(summary.pushed > 0)) {
+              finishErr('GHL sync did not push any contacts.');
+              return;
+            }
+            finishOk(summary);
+          })
+          .catch(function (err) {
+            finishErr(err && err.message ? err.message : '');
+          });
+        return;
+      }
+
+      post('/ghl/push', { leadKeys: keys, listSyncFast: n > 1 }).then(function (result) {
+        if (!result.ok || !result.data || !result.data.success) {
+          finishErr(result.data && result.data.error);
+          return;
+        }
+        finishOk(result.data);
+      }).catch(function () {
+        finishErr('');
+      });
     }
 
     function stageSmsKeys(column) {
@@ -856,7 +948,9 @@
       var call = column.querySelector('.opp-stage-call');
       if (call) {
         call.disabled = !n;
-        call.title = n ? 'Call everyone in this stage (' + leads + ') in the softphone' : 'No one in this stage has a phone number';
+        call.title = n
+          ? 'Sync ' + leads + ' to GHL, then dial in GoHighLevel'
+          : 'No one in this stage has a phone number';
       }
     }
 
@@ -937,7 +1031,7 @@
         return;
       }
       if (kind === 'stage-call') {
-        if (!action.disabled) callStageInSoftphone(action.closest(cfg.column), '');
+        if (!action.disabled) syncStageForDial(action.closest(cfg.column), '');
         return;
       }
       if (kind === 'call') {
@@ -946,7 +1040,7 @@
           status('No phone number on this lead.', false);
           return;
         }
-        callStageInSoftphone(callCard.closest(cfg.column), leadKey(action));
+        syncStageForDial(callCard.closest(cfg.column), leadKey(action));
         return;
       }
       if (kind === 'profile') {
