@@ -59,7 +59,11 @@
     }
     function statusPill(k) {
       if (k.mapsRank != null) return { text: 'Ranked', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
-      return { text: k.error ? 'Error' : 'Not found', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
+      const err = String(k.error || '');
+      if (!err || /not found in top maps/i.test(err)) {
+        return { text: 'Not found', cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-200' };
+      }
+      return { text: 'Error', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
     }
   %>
 
@@ -214,7 +218,7 @@
               <td class="px-3 py-2.5"><%= k.localPackRank != null ? '#' + k.localPackRank : '—' %></td>
               <td class="px-3 py-2.5 text-xs text-brand-muted"><%= ym && ym.rating != null ? ym.rating + '★' : '—' %><%= ym && ym.votes != null ? ' · ' + ym.votes : '' %></td>
               <td class="px-3 py-2.5 text-brand-muted text-xs"><%= top ? top.title : '—' %><%= top && top.rank != null ? ' (#' + top.rank + ')' : '' %></td>
-              <td class="px-3 py-2.5"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-widest <%= pill.cls %>"><%= pill.text %></span></td>
+              <td class="px-3 py-2.5"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-widest <%= pill.cls %>" title="<%= k.error || '' %>"><%= pill.text %></span><% if (k.error && pill.text === 'Error') { %><div class="mt-1 text-[11px] text-rose-700 dark:text-rose-300 max-w-[16rem]"><%= k.error %></div><% } %></td>
             </tr>
             <% }) %>
           </tbody>

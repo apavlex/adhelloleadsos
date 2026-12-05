@@ -32,6 +32,16 @@ function namesMatch(a, b) {
   return x === y || x.includes(y) || y.includes(x);
 }
 
+function serpTaskMessage(apiJson) {
+  const tasks = Array.isArray(apiJson && apiJson.tasks) ? apiJson.tasks : [];
+  for (const task of tasks) {
+    if (Number(task && task.status_code) >= 40000) {
+      return String((task && task.status_message) || 'DataForSEO task failed').slice(0, 300);
+    }
+  }
+  return '';
+}
+
 function flattenSerpItems(apiJson) {
   const tasks = Array.isArray(apiJson && apiJson.tasks) ? apiJson.tasks : [];
   const items = [];
@@ -268,14 +278,35 @@ function enrichKeywords(profile) {
   );
 }
 
+const US_STATE_NAMES = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California',
+  CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', FL: 'Florida', GA: 'Georgia',
+  HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland',
+  MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri',
+  MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey',
+  NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio',
+  OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina',
+  SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont',
+  VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+  DC: 'District of Columbia',
+};
+
+function expandStateToken(part) {
+  const raw = String(part || '').trim();
+  const full = US_STATE_NAMES[raw.toUpperCase()];
+  return full || raw;
+}
+
 /**
- * DataForSEO location_name: City,State,Country (no spaces after commas preferred).
+ * DataForSEO location_name: City,State,Country with the full state name.
+ * "Vancouver,WA,United States" is rejected; "Vancouver,Washington,United States" is valid.
  * Never return bare country when a city is available.
  */
 function buildLocationName({ city, state, locationName, country = 'United States' }) {
   const explicit = String(locationName || '').trim();
   const cityPart = String(city || '').trim();
-  const statePart = String(state || '').trim();
+  const statePart = expandStateToken(state);
   const countryPart = String(country || 'United States').trim() || 'United States';
 
   const looksCountryOnly =
@@ -284,10 +315,9 @@ function buildLocationName({ city, state, locationName, country = 'United States
     (!explicit.includes(',') && explicit.toLowerCase() === countryPart.toLowerCase());
 
   if (explicit && !looksCountryOnly) {
-    // Normalize "Camas, WA, United States" → DFS-ish commas
     return explicit
       .split(',')
-      .map((p) => p.trim())
+      .map((p) => expandStateToken(p))
       .filter(Boolean)
       .join(',');
   }
@@ -362,6 +392,7 @@ function summarizeCompetitors(keywordRanks) {
 module.exports = {
   hostKey,
   namesMatch,
+  serpTaskMessage,
   flattenSerpItems,
   findBusinessInMapsItems,
   extractLocalPackFromOrganic,
