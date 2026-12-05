@@ -10,6 +10,7 @@ const { syncLocalSeo, startLocalSeoSyncAsync } = require('../services/localSeoSy
 const { generateLocalActionPlan } = require('../services/localSeoPlanner');
 const { askLocalSeoChat } = require('../services/localSeoChat');
 const { defaultKeywords, enrichKeywords } = require('../services/localSeoParse');
+const { isSqliteBusyError } = require('../lib/isSqliteBusyError');
 
 const router = express.Router();
 
@@ -136,8 +137,9 @@ router.post('/sync', express.json(), async (req, res) => {
 });
 
 router.get('/sync/progress', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    const bundle = await localSeoStore.load(req.workspaceId);
+    const bundle = await localSeoStore.load(req.workspaceId, { failFast: true });
     return res.json({
       success: true,
       syncStatus: bundle.syncStatus,
@@ -145,6 +147,19 @@ router.get('/sync/progress', async (req, res) => {
       syncProgress: bundle.syncProgress || localSeoStore.emptySyncProgress(),
     });
   } catch (err) {
+    if (isSqliteBusyError(err)) {
+      return res.json({
+        success: true,
+        syncStatus: 'syncing',
+        syncProgress: {
+          active: true,
+          percent: null,
+          phase: 'maps',
+          label: 'Checking Google Maps rankings…',
+          error: null,
+        },
+      });
+    }
     return res.status(500).json({
       success: false,
       error: err && err.message ? err.message : 'Progress failed',

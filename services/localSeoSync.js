@@ -331,7 +331,9 @@ async function startLocalSeoSyncAsync(workspaceId, { integrationEnv, profilePatc
   }
 
   const current = await localSeoStore.load(wid);
-  if (runningJobs.has(wid) || (current.syncProgress && current.syncProgress.active)) {
+  // Only a job in this process counts. A restart leaves active:true in the
+  // saved progress, and honoring that flag skips the next Check rankings click.
+  if (runningJobs.has(wid)) {
     return {
       started: false,
       alreadyRunning: true,

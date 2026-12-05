@@ -21,10 +21,10 @@ function emptyLocalSeo(workspaceId) {
   };
 }
 
-async function load(workspaceId) {
+async function load(workspaceId, opts = {}) {
   const wid = String(workspaceId || '').trim();
   if (!wid) return emptyLocalSeo('');
-  const ws = (await dbService.getWorkspace(wid)) || { id: wid };
+  const ws = (await dbService.getWorkspace(wid, { failFast: !!(opts && opts.failFast) })) || { id: wid };
   const raw = ws.localSeo && typeof ws.localSeo === 'object' ? ws.localSeo : null;
   const base = emptyLocalSeo(wid);
   if (!raw) return { ...base, workspace: ws };

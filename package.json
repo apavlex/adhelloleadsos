@@ -1,6 +1,6 @@
 {
   "name": "google-maps-lead-agent",
-  "version": "1.0.886",
+  "version": "1.0.887",
   "description": "Google Maps lead generation tool using Apify",
   "main": "server.js",
   "scripts": {
