@@ -141,11 +141,10 @@ describe('businessReviews', () => {
     const sched = fs.readFileSync(path.join(__dirname, '../services/scheduler.js'), 'utf8');
 
     assert.match(server, /\/business-reviews/);
-    assert.match(nav, /\/business-reviews/);
-    assert.match(nav, /Business Reviews|Reviews/);
-    const seoLabelIdx = nav.indexOf('SEO / Local Rank');
-    const reviewsHrefIdx = nav.indexOf('href="/business-reviews"');
-    assert.ok(seoLabelIdx >= 0 && reviewsHrefIdx > seoLabelIdx, 'Reviews link should sit under SEO / Local Rank');
+    assert.doesNotMatch(nav, /href="\/business-reviews"/);
+    assert.doesNotMatch(nav, /href="\/backlinks"/);
+    assert.doesNotMatch(nav, /href="\/local-seo"/);
+    assert.match(nav, /href="\/directory-seo"/);
     assert.match(perms, /id: 'business-reviews', label: 'Business Reviews', group: 'SEO \/ Local Rank'/);
     assert.match(route, /draft-reply/);
     assert.match(route, /PAID_ONLY|paidOnly|isPaidWorkspace/);
