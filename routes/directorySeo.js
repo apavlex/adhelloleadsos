@@ -12,7 +12,15 @@ const directorySeoStore = require('../services/directorySeoStore');
 const directorySeoSync = require('../services/directorySeoSync');
 const directorySeoGsc = require('../services/directorySeoGsc');
 const localSeoStore = require('../services/localSeoStore');
-const { buildSeoLinks, buildLeadHooks, buildReport } = require('../services/directorySeoParse');
+const {
+  buildSeoLinks,
+  buildLeadHooks,
+  buildReport,
+  cleanPromptTerms,
+  applyPromptTrack,
+  promptKeywordBoard,
+  questionsForPromptKeyword,
+} = require('../services/directorySeoParse');
 const { getPublicBaseUrl } = require('../lib/publicBaseUrl');
 
 const router = express.Router();
@@ -120,6 +128,9 @@ async function renderPage(req, res, project, flashError) {
     report: buildReport(publicProject, { seoLinks, leadHooks }),
     localSeo: await localSeoSummary(req.workspaceId),
     tab: safeTab(req.query.tab),
+    promptQuery: String(req.query.q || '').replace(/\s+/g, ' ').trim().slice(0, 100),
+    promptKeywordBoard,
+    questionsForPromptKeyword,
     flashError: flashError || gscErrorMessage(req.query.error),
     flashOk: req.query.ok ? String(req.query.ok) : '',
   });
@@ -215,6 +226,83 @@ router.post('/:id/keyword-search', express.json(), async (req, res) => {
     return res.status(status).json({
       success: false,
       error: err && err.message ? err.message : 'Keyword search failed',
+      code: err && err.code,
+    });
+  }
+});
+
+router.post('/:id/prompt-research', express.json(), async (req, res) => {
+  try {
+    const project = await directorySeoStore.getProject(req.workspaceId, req.params.id);
+    if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
+    const patch = await directorySeoSync.researchPromptKeyword(project, body.q || body.keyword, {
+      integrationEnv,
+      persist: false,
+    });
+    const saved = await directorySeoStore.upsertProject(req.workspaceId, {
+      ...project,
+      ...patch,
+      gsc: project.gsc,
+      syncStatus: 'ready',
+      lastSyncedAt: new Date().toISOString(),
+    });
+    const keyword = saved.promptResearchKeyword || '';
+    return res.json({
+      success: true,
+      keyword,
+      warnings: saved.warnings || [],
+      url: `/directory-seo/${encodeURIComponent(saved.id)}?tab=prompts&q=${encodeURIComponent(keyword)}`,
+      project: directorySeoStore.toPublic(saved),
+    });
+  } catch (err) {
+    const status = err && (err.code === 'DATAFORSEO_NOT_CONFIGURED' || err.code === 'NO_KEYWORD') ? 400 : 500;
+    return res.status(status).json({
+      success: false,
+      error: err && err.message ? err.message : 'Prompt research failed',
+      code: err && err.code,
+    });
+  }
+});
+
+router.post('/:id/prompt-keywords', express.json(), async (req, res) => {
+  try {
+    const project = await directorySeoStore.getProject(req.workspaceId, req.params.id);
+    if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const saved = await directorySeoStore.upsertProject(req.workspaceId, {
+      ...project,
+      promptKeywords: cleanPromptTerms(body.keywords != null ? body.keywords : body.promptKeywords, 20),
+      gsc: project.gsc,
+    });
+    return res.json({ success: true, project: directorySeoStore.toPublic(saved) });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err && err.message ? err.message : 'Save failed' });
+  }
+});
+
+router.post('/:id/prompt-track', express.json(), async (req, res) => {
+  try {
+    const project = await directorySeoStore.getProject(req.workspaceId, req.params.id);
+    if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const patch = applyPromptTrack(project, {
+      topic: body.topic,
+      keyword: body.keyword,
+      prompts: body.prompts,
+    });
+    const saved = await directorySeoStore.upsertProject(req.workspaceId, {
+      ...project,
+      ...patch,
+      gsc: project.gsc,
+    });
+    return res.json({ success: true, project: directorySeoStore.toPublic(saved) });
+  } catch (err) {
+    const status = err && err.code === 'NO_PROMPT' ? 400 : 500;
+    return res.status(status).json({
+      success: false,
+      error: err && err.message ? err.message : 'Could not track those questions',
       code: err && err.code,
     });
   }

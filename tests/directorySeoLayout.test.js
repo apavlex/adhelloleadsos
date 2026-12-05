@@ -85,7 +85,16 @@ describe('directory SEO layout', () => {
       assert.match(html, /Local SEO/, tab);
       assert.doesNotMatch(html, /class="dseo-side"/, tab);
       if (tab === 'visibility') assert.match(html, /<h1 class="dseo-page-title">Prompt Research<\/h1>/, tab);
-      else assert.match(html, new RegExp(`href="[^"]*tab=${tab}" class="app-context-link is-active"`), tab);
+      else if (tab !== 'prompts') assert.match(html, new RegExp(`href="[^"]*tab=${tab}" class="app-context-link is-active"`), tab);
+      if (tab === 'prompts') {
+        assert.match(html, /id="dseoPromptSearch"/, tab);
+        assert.match(html, /Your keywords/, tab);
+        assert.match(html, /Tracked topic/, tab);
+        assert.match(html, /id="dseoEditKeywords"/, tab);
+        assert.match(html, /local electrician/, tab);
+        assert.match(html, /Enter a keyword, like payroll software/, tab);
+        assert.match(html, /href="[^"]*tab=prompts" class="app-context-link is-active"/, tab);
+      }
       const bare = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab, directory: {} });
       assert.match(bare, /id="appContextSidebar"/, tab);
       if (tab === 'local') assert.match(bare, /Track where you rank on Google Maps/, tab);
