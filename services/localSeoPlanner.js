@@ -46,6 +46,18 @@ function fallbackPlan(research) {
     .sort((a, b) => (a.mapsRank == null ? 99 : a.mapsRank) - (b.mapsRank == null ? 99 : b.mapsRank));
   const strongMaps = ranks.filter((x) => x.mapsRank != null && x.mapsRank <= 3);
   const missingMaps = weakMaps.filter((x) => x.mapsRank == null);
+  const checkErrors = ranks
+    .map((x) => String(x.error || ''))
+    .filter((err) => err && !/not found in top maps/i.test(err));
+  if (checkErrors.length) {
+    pushStep(steps, {
+      impact: 'High',
+      effort: 'Low',
+      title: 'Rerun the Maps check',
+      why: checkErrors[0],
+      how: 'The keywords did not get a Maps result. Update ranks again after the city and state are saved. A miss in the top results is not the same as this error.',
+    });
+  }
   const rankedWeak = weakMaps.filter((x) => x.mapsRank != null);
 
   // 1) GBP identity first when missing — unlocks reviews + completeness.

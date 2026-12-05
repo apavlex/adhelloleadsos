@@ -8,6 +8,7 @@ const {
   defaultKeywords,
   extractLocalPackFromOrganic,
   buildLocationName,
+  serpTaskMessage,
   enrichKeywords,
   extractMapsCompetitors,
   summarizeCompetitors,
@@ -99,6 +100,18 @@ describe('localSeoParse', () => {
     assert.equal(pack.you.rank, 2);
   });
 
+  test('fallbackPlan leads with a rerun when Maps returned an API error', () => {
+    const plan = fallbackPlan({
+      scores: { overall: 22, mapsScore: 15, gbpScore: 25, reviewScore: 30 },
+      keywordRanks: [
+        { keyword: 'Flooring Vancouver', mapsRank: null, error: "Invalid Field: 'location_name'." },
+      ],
+      profileSnapshot: { city: 'Vancouver', vertical: 'Flooring' },
+    });
+    assert.equal(plan.steps[0].title, 'Rerun the Maps check');
+    assert.match(plan.steps[0].why, /location_name/);
+  });
+
   test('fallbackPlan produces steps', () => {
     const plan = fallbackPlan({
       scores: { overall: 55, mapsScore: 40, gbpScore: 60, reviewScore: 50 },
@@ -118,6 +131,18 @@ describe('localSeoParse', () => {
       buildLocationName({ city: 'Camas', locationName: 'United States' }),
       'Camas,United States'
     );
+    assert.equal(
+      buildLocationName({ city: 'Vancouver', state: 'WA', locationName: 'Vancouver,WA,United States' }),
+      'Vancouver,Washington,United States'
+    );
+  });
+
+  test('serpTaskMessage reads a failed Maps task', () => {
+    assert.equal(
+      serpTaskMessage({ tasks: [{ status_code: 40501, status_message: "Invalid Field: 'location_name'." }] }),
+      "Invalid Field: 'location_name'."
+    );
+    assert.equal(serpTaskMessage({ tasks: [{ status_code: 20000, status_message: 'Ok.' }] }), '');
   });
 
   test('enrichKeywords expands thin flooring list', () => {

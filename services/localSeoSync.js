@@ -6,6 +6,7 @@ const dataForSeo = require('./dataForSeoClient');
 const localSeoStore = require('./localSeoStore');
 const { phasePercent } = require('./localSeoProgress');
 const {
+  serpTaskMessage,
   flattenSerpItems,
   findBusinessInMapsItems,
   extractLocalPackFromOrganic,
@@ -110,8 +111,13 @@ async function syncLocalSeo(workspaceId, { integrationEnv, profilePatch, persist
         depth: 20,
         integrationEnv,
       });
+      const mapsTaskError = serpTaskMessage(mapsJson);
       const mapsItems = flattenSerpItems(mapsJson);
-      const match = findBusinessInMapsItems(mapsItems, {
+      if (mapsTaskError) {
+        row.error = mapsTaskError;
+        warnings.push(`maps:${keyword}: ${mapsTaskError}`);
+      }
+      const match = mapsTaskError ? null : findBusinessInMapsItems(mapsItems, {
         businessName: profile.businessName,
         website: profile.website,
       });
@@ -120,7 +126,7 @@ async function syncLocalSeo(workspaceId, { integrationEnv, profilePatch, persist
         row.mapsMatch = match;
         if (!discoveredPlaceId && match.placeId) discoveredPlaceId = String(match.placeId);
         if (!discoveredCid && match.cid) discoveredCid = String(match.cid);
-      } else {
+      } else if (!mapsTaskError) {
         row.error = 'Not found in top Maps results for this keyword + market.';
       }
       row.competitors = extractMapsCompetitors(mapsItems, {
@@ -141,7 +147,9 @@ async function syncLocalSeo(workspaceId, { integrationEnv, profilePatch, persist
         depth: 20,
         integrationEnv,
       });
-      const pack = extractLocalPackFromOrganic(flattenSerpItems(orgJson), {
+      const orgTaskError = serpTaskMessage(orgJson);
+      if (orgTaskError) warnings.push(`organic:${keyword}: ${orgTaskError}`);
+      const pack = orgTaskError ? { pack: [], you: null } : extractLocalPackFromOrganic(flattenSerpItems(orgJson), {
         businessName: profile.businessName,
         website: profile.website,
       });
