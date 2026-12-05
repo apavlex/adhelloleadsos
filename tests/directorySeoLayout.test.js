@@ -58,6 +58,15 @@ const base = {
 };
 
 describe('directory SEO layout', () => {
+  test('dashboard controls use the workspace brand color', async () => {
+    const server = app();
+    const html = await render(server, 'directory_seo', { ...base, tab: 'overview' });
+    assert.match(html, /\.dseo-btn \{ background: var\(--brand-yellow\)/);
+    assert.match(html, /\.dseo-card \{ background: var\(--brand-card-bg\)/);
+    assert.doesNotMatch(html, /#2563eb/);
+    assert.match(html, /Research keywords/);
+  });
+
   test('uses the native app sidebar on every studio page', async () => {
     const server = app();
     const tabs = ['overview', 'keywords', 'competitors', 'backlinks', 'prompts', 'explorer', 'tracking', 'console', 'ranks', 'saved', 'audit', 'report', 'links', 'agent', 'settings', 'visibility', 'local'];
