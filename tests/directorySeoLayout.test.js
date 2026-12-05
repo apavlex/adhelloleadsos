@@ -136,6 +136,8 @@ describe('directory SEO layout', () => {
     assert.match(local, /Find the listing/);
     assert.match(local, /Choose keywords and an area/);
     assert.match(local, /Check rankings/);
+    assert.match(local, /id="dseoLocalSaveProgress"/);
+    assert.match(local, /id="dseoLocalSave"/);
     assert.match(local, /elk fencing/);
     assert.match(local, /href="[^"]*tab=local" class="app-context-link is-active"/);
     assert.match(local, /function readJson/);

@@ -391,8 +391,20 @@
       if (!words.length) { status('Add at least one keyword.'); return; }
       if (!listing || !picked || !center) { status('Find the listing first.'); return; }
       var button = document.getElementById('dseoLocalSave');
+      var cancelBtn = document.getElementById('dseoLocalCancel');
+      var progressEl = document.getElementById('dseoLocalSaveProgress');
+      var businessLabel = listing.businessName || 'business';
+      function showSave(text) {
+        status(text);
+        if (progressEl) {
+          progressEl.textContent = text || '';
+          progressEl.classList.toggle('hidden', !text);
+        }
+      }
       button.disabled = true;
-      status('Checking the map grid…');
+      if (cancelBtn) cancelBtn.disabled = true;
+      button.textContent = 'Saving…';
+      showSave('Saving ' + businessLabel + '…');
       post('/local-seo/grid', {
         businessName: listing.businessName,
         locationName: picked.locationName,
@@ -416,7 +428,10 @@
               .then(function (data) {
                 var progress = data.syncProgress || {};
                 if (progress.error) throw new Error(progress.error);
-                if (progress.label) status(progress.label);
+                if (progress.label) showSave(progress.label);
+                if (progress.percent != null && progress.active) {
+                  button.textContent = 'Saving… ' + progress.percent + '%';
+                }
                 if (!progress.active) return resolve();
                 tries += 1;
                 if (tries > 240) return resolve();
@@ -434,6 +449,9 @@
         window.location.reload();
       }).catch(function (err) {
         button.disabled = false;
+        button.textContent = 'Save business';
+        if (cancelBtn) cancelBtn.disabled = false;
+        showSave('');
         status(err.message);
       });
     });
