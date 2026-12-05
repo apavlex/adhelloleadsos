@@ -279,17 +279,29 @@ router.post('/settings', async (req, res, next) => {
 });
 
 router.post('/import', async (req, res, next) => {
+  const body = req.body || {};
+  const pageUrl = String(body.pageUrl || body.url || '').trim();
   try {
-    const body = req.body || {};
-    const pageUrl = String(body.pageUrl || body.url || '').trim();
     const result = await seoQaImport.importFromUrl(req.workspaceId, pageUrl, {
       publishImported: body.publish !== '0' && body.publish !== false,
     });
     if (wantsJsonResponse(req)) return res.json({ success: true, ...result });
+    const note = result.warning ? `&note=${encodeURIComponent(result.warning)}` : '';
     return res.redirect(
-      `/seo-qa?ok=imported&added=${result.added}&updated=${result.updated}`
+      `/seo-qa?ok=imported&added=${result.added}&updated=${result.updated}${note}`
     );
   } catch (e) {
+    if (e && e.pageUrlSaved && wantsJsonResponse(req)) {
+      return res.json({
+        success: true,
+        saved: true,
+        imported: 0,
+        added: 0,
+        updated: 0,
+        pageUrl,
+        warning: `Page URL saved. ${e.message || 'The page could not be read.'}`,
+      });
+    }
     if (wantsJsonResponse(req)) {
       return res.status(400).json({ success: false, error: e.message || 'Import failed' });
     }
