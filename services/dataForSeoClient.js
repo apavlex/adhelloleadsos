@@ -679,6 +679,107 @@ async function keywordsForSiteLive({
   });
 }
 
+/** Ranking and traffic totals for a domain. */
+async function domainRankOverviewLive({
+  target,
+  locationCode = 2840,
+  languageCode = 'en',
+  includeSubdomains = true,
+  integrationEnv,
+  fetchImpl,
+}) {
+  const domain = hostFromWebsite(target);
+  if (!domain) {
+    const err = new Error('Domain required for domain rank overview');
+    err.code = 'NO_DOMAIN';
+    throw err;
+  }
+  return dfsRequest('/v3/dataforseo_labs/google/domain_rank_overview/live', {
+    method: 'POST',
+    body: [
+      {
+        target: domain,
+        location_code: locationCode,
+        language_code: languageCode,
+        include_subdomains: !!includeSubdomains,
+      },
+    ],
+    integrationEnv,
+    fetchImpl,
+    timeoutMs: 120000,
+  });
+}
+
+/** Keywords a domain or page ranks for, with position, volume, and traffic. */
+async function rankedKeywordsLive({
+  target,
+  locationCode = 2840,
+  languageCode = 'en',
+  limit = 20,
+  filters,
+  integrationEnv,
+  fetchImpl,
+}) {
+  const value = String(target || '').trim();
+  if (!value) {
+    const err = new Error('Target required for ranked keywords');
+    err.code = 'NO_DOMAIN';
+    throw err;
+  }
+  const task = {
+    target: value.slice(0, 500),
+    location_code: locationCode,
+    language_code: languageCode,
+    limit: Math.min(100, Math.max(1, Number(limit) || 20)),
+    item_types: ['organic'],
+    order_by: ['ranked_serp_element.serp_item.etv,desc'],
+    historical_serp_mode: 'live',
+  };
+  if (Array.isArray(filters) && filters.length) task.filters = filters;
+  return dfsRequest('/v3/dataforseo_labs/google/ranked_keywords/live', {
+    method: 'POST',
+    body: [task],
+    integrationEnv,
+    fetchImpl,
+    timeoutMs: 120000,
+  });
+}
+
+/** Pages on a domain, ordered by organic traffic. */
+async function relevantPagesLive({
+  target,
+  locationCode = 2840,
+  languageCode = 'en',
+  limit = 8,
+  filters,
+  integrationEnv,
+  fetchImpl,
+}) {
+  const domain = hostFromWebsite(target);
+  if (!domain) {
+    const err = new Error('Domain required for relevant pages');
+    err.code = 'NO_DOMAIN';
+    throw err;
+  }
+  const task = {
+    target: domain,
+    location_code: locationCode,
+    language_code: languageCode,
+    limit: Math.min(50, Math.max(1, Number(limit) || 8)),
+    item_types: ['organic'],
+    order_by: ['metrics.organic.etv,desc'],
+    historical_serp_mode: 'live',
+  };
+  if (Array.isArray(filters) && filters.length) task.filters = filters;
+  return dfsRequest('/v3/dataforseo_labs/google/relevant_pages/live', {
+    method: 'POST',
+    body: [task],
+    integrationEnv,
+    fetchImpl,
+    timeoutMs: 120000,
+  });
+}
+
 /** Domains that compete organically with the seed. */
 async function competitorsDomainLive({
   target,
@@ -973,6 +1074,9 @@ module.exports = {
   keywordOverviewLive,
   keywordIdeasLive,
   keywordsForSiteLive,
+  domainRankOverviewLive,
+  rankedKeywordsLive,
+  relevantPagesLive,
   competitorsDomainLive,
   domainIntersectionLive,
   extractLabsItems,

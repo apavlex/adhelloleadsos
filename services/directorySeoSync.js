@@ -28,6 +28,12 @@ const {
   parseOrganicResults,
 } = require('./directorySeoParse');
 const backlinksStore = require('./backlinksStore');
+const {
+  parseDomainTarget,
+  readOrganicMetrics,
+  parseRankedKeywordRows,
+  parseRelevantPageRows,
+} = require('./domainOverview');
 const aiVisibility = require('./aiVisibilityScan');
 
 const SECTIONS = ['keywords', 'ranks', 'backlinks', 'competitors', 'audit', 'visibility', 'prompts', 'gsc'];
@@ -423,6 +429,115 @@ async function refreshCompetitors(project, ctx) {
   return { competitors, competitorGaps, warnings };
 }
 
+async function lookupDomain(project, rawTarget, ctx) {
+  const spec = parseDomainTarget(rawTarget || (project && project.domain), ctx && ctx.scope);
+  const dfs = requireDfs(ctx.dfs, ctx.integrationEnv);
+  const locationCode = 2840;
+  const languageCode = (project && project.languageCode) || 'en';
+  const call = {
+    locationCode,
+    languageCode,
+    integrationEnv: ctx.integrationEnv,
+    fetchImpl: ctx.fetchImpl,
+  };
+  const warnings = [];
+  let metrics = { organicTraffic: null, keywordCount: null, totalCount: null };
+  if ((spec.scope === 'domain' || spec.scope === 'subdomains') && dfs.domainRankOverviewLive) {
+    try {
+      const json = await dfs.domainRankOverviewLive({
+        ...call,
+        target: spec.domain,
+        includeSubdomains: spec.includeSubdomains,
+      });
+      metrics = readOrganicMetrics(json);
+    } catch (err) {
+      warnings.push(`overview: ${err && err.message ? err.message : 'domain overview failed'}`);
+    }
+  }
+
+  let keywords = [];
+  let rankedMetrics = { organicTraffic: null, keywordCount: null, totalCount: null };
+  try {
+    const json = await dfs.rankedKeywordsLive({
+      ...call,
+      target: spec.rankedTarget,
+      limit: 20,
+      filters: spec.keywordFilter,
+    });
+    keywords = parseRankedKeywordRows(json, 20);
+    rankedMetrics = readOrganicMetrics(json);
+  } catch (err) {
+    warnings.push(`keywords: ${err && err.message ? err.message : 'ranked keywords failed'}`);
+  }
+  if (metrics.organicTraffic == null && rankedMetrics.organicTraffic != null && spec.scope !== 'domain' && spec.scope !== 'subdomains') {
+    metrics.organicTraffic = rankedMetrics.organicTraffic;
+  }
+  if (metrics.keywordCount == null) {
+    metrics.keywordCount = rankedMetrics.totalCount || rankedMetrics.keywordCount || keywords.length || null;
+  }
+  if (metrics.organicTraffic == null && keywords.length) {
+    metrics.organicTraffic = keywords.reduce((sum, row) => sum + (Number(row.traffic) || 0), 0);
+  }
+
+  let pages = [];
+  if (dfs.relevantPagesLive) {
+    try {
+      const json = await dfs.relevantPagesLive({
+        ...call,
+        target: spec.domain,
+        limit: 8,
+        filters: spec.pageFilter,
+      });
+      pages = parseRelevantPageRows(json, 8);
+    } catch (err) {
+      warnings.push(`pages: ${err && err.message ? err.message : 'top pages failed'}`);
+    }
+  }
+
+  let competitors = [];
+  try {
+    const json = await dfs.competitorsDomainLive({
+      ...call,
+      target: spec.domain,
+      limit: 8,
+    });
+    competitors = tagCompetitors(parseCompetitorDomainItems(json))
+      .filter((row) => row.domain && row.domain !== spec.domain)
+      .slice(0, 8);
+  } catch (err) {
+    warnings.push(`competitors: ${err && err.message ? err.message : 'competitors failed'}`);
+  }
+
+  if (metrics.organicTraffic == null && !keywords.length && !pages.length && !competitors.length) {
+    const err = new Error(warnings[0] || 'Domain lookup returned no results.');
+    err.code = 'NO_RESULTS';
+    throw err;
+  }
+
+  const searchedAt = new Date().toISOString();
+  const domainOverview = {
+    target: spec.target,
+    domain: spec.domain,
+    scope: spec.scope,
+    scopeLabel: spec.scopeLabel,
+    locationName: 'United States',
+    locationCode,
+    searchedAt,
+    organicTraffic: metrics.organicTraffic,
+    keywordCount: metrics.keywordCount,
+    keywords,
+    pages,
+    competitors,
+  };
+  const history = [
+    { target: spec.target, scope: spec.scope, locationName: 'United States', searchedAt },
+    ...(Array.isArray(project && project.domainSearchHistory) ? project.domainSearchHistory : []).filter(
+      (row) => String(row && row.target || '').toLowerCase() !== spec.target.toLowerCase() || row.scope !== spec.scope
+    ),
+  ].slice(0, 8);
+  return { domainOverview, domainSearchHistory: history, warnings };
+}
+
 async function refreshAudit(project, ctx) {
   const dfs = requireDfs(ctx.dfs, ctx.integrationEnv);
   const warnings = [];
@@ -693,6 +808,7 @@ module.exports = {
   refreshRanks,
   refreshBacklinks,
   refreshCompetitors,
+  lookupDomain,
   refreshAudit,
   refreshVisibility,
   refreshPromptResearch,

@@ -203,5 +203,36 @@ describe('directory SEO layout', () => {
     assert.match(html, /id="dseoKeywordExport"/);
     assert.match(html, /Recent searches/);
     assert.match(html, /keyword-search/);
+    assert.match(html, /Searching/);
+    const domain = await render(server, 'directory_seo', {
+      ...base,
+      project: {
+        ...researched,
+        domainOverview: {
+          target: 'sweetelks.com',
+          domain: 'sweetelks.com',
+          scope: 'subdomains',
+          organicTraffic: 5400,
+          keywordCount: 120,
+          keywords: [{ keyword: 'elk fence', position: 2, traffic: 300, volume: 2400, url: 'https://sweetelks.com/fence' }],
+          pages: [{ url: 'https://sweetelks.com/fence', traffic: 300, keywords: 4 }],
+          competitors: [{ domain: 'angi.com', intersections: 15 }],
+        },
+      },
+      projects: [researched],
+      tab: 'competitors',
+    });
+    assert.match(domain, /Organic traffic/);
+    assert.match(domain, /5,400/);
+    assert.match(domain, /Ranking keywords/);
+    assert.match(domain, /Top keywords/);
+    assert.match(domain, /elk fence/);
+    assert.match(domain, /Top pages/);
+    assert.match(domain, /Exact URL/);
+    assert.match(domain, /Subfolder/);
+    assert.match(domain, /Subdomains/);
+    assert.match(domain, /angi.com/);
+    assert.match(domain, /domain-overview/);
+    assert.doesNotMatch(domain, /#2563eb/);
   });
 });

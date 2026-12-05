@@ -19,6 +19,14 @@
     .dseo-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; color: var(--brand-dark); }
     .dseo-search button, .dseo-btn { background: var(--brand-yellow); color: var(--brand-on-accent, #111827); border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 650; }
     .dseo-search button:hover, .dseo-btn:hover { background: color-mix(in srgb, var(--brand-yellow) 88%, #000); }
+    .dseo-search button.dseo-tool { background: transparent; color: var(--brand-dark); border-radius: 10px; font-weight: 600; }
+    .dseo-search button.dseo-tool:hover { background: color-mix(in srgb, var(--brand-yellow) 28%, var(--brand-card-bg)); }
+    .dseo-pop { position: relative; }
+    .dseo-pop-panel { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: 22rem; max-width: 80vw; background: var(--brand-card-bg); border: 1px solid var(--brand-border); border-radius: 14px; padding: 6px; box-shadow: 0 12px 32px rgba(17, 24, 39, 0.12); }
+    .dseo-pop-panel button { display: block; width: 100%; text-align: left; background: transparent; color: var(--brand-dark); border: 0; border-radius: 10px; padding: 8px 10px; }
+    .dseo-pop-panel button.is-on { background: color-mix(in srgb, var(--brand-yellow) 35%, var(--brand-card-bg)); }
+    .dseo-pop-panel button span { display: block; color: var(--brand-muted); font-size: 12px; font-weight: 500; }
+    #dseoIdeaTable tr.is-current { background: color-mix(in srgb, var(--brand-yellow) 32%, var(--brand-card-bg)); }
     .dseo-btn.ghost { background: transparent; color: var(--brand-dark); border: 1px solid var(--brand-border); }
     .dseo-btn.ghost:hover { background: color-mix(in srgb, var(--brand-yellow) 18%, var(--brand-card-bg)); color: var(--brand-dark); }
     .dseo-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
@@ -391,7 +399,7 @@
                 <thead><tr><th></th><th>Keyword</th><th>Volume</th><th>Difficulty</th><th>CPC</th><th>Competition</th><th>Intent</th></tr></thead>
                 <tbody>
                   <% (lookup.ideas || []).forEach(function (idea) { %>
-                  <tr data-keyword="<%= idea.keyword %>">
+                  <tr data-keyword="<%= idea.keyword %>" class="<%= String(idea.keyword || '').toLowerCase() === String(lookup.query || '').toLowerCase() ? 'is-current' : '' %>">
                     <td><input class="dseo-idea-check" type="checkbox" value="<%= idea.keyword %>" aria-label="Save <%= idea.keyword %>" /></td>
                     <td><button type="button" class="dseo-example dseo-idea" data-q="<%= idea.keyword %>"><%= idea.keyword %></button></td>
                     <td><%= kwNum(idea.searchVolume) %></td>
@@ -421,29 +429,99 @@
         <% } %>
 
         <% if (tab === 'competitors') { %>
+        <% const _overview = project.domainOverview && project.domainOverview.target ? project.domainOverview : null; %>
+        <% const _scopes = [
+          { id: 'exact', label: 'Exact URL', detail: 'One page only. example.com/path' },
+          { id: 'subfolder', label: 'Subfolder', detail: 'The path and everything under it. example.com/path/*' },
+          { id: 'domain', label: 'Domain', detail: 'The hostname without subdomains. example.com/*' },
+          { id: 'subdomains', label: 'Subdomains', detail: 'The domain plus all its subdomains. *.example.com/*' },
+        ]; %>
+        <% const _scopeId = _overview && _overview.scope ? _overview.scope : 'subdomains'; %>
+        <% const _scope = _scopes.filter(function (row) { return row.id === _scopeId; })[0] || _scopes[3]; %>
+        <% const _rivals = _overview && Array.isArray(_overview.competitors) ? _overview.competitors : (project.competitors || []); %>
+        <% const _yours = _overview && _overview.domain ? _overview.domain : project.domain; %>
+        <% function dseoCount(n) { return n == null || n === '' ? '—' : Math.round(Number(n)).toLocaleString(); } %>
+        <% function dseoPath(url) { return String(url || '').replace(/^https?:\/\//, '').replace(/^www\./, ''); } %>
+        <% function dseoAgo(iso) {
+          const ms = Date.now() - new Date(iso).getTime();
+          if (!Number.isFinite(ms) || ms < 0) return '';
+          const hours = Math.round(ms / 3600000);
+          if (hours < 1) return 'Just now';
+          if (hours < 24) return hours + ' hr ago';
+          const days = Math.round(hours / 24);
+          return days + (days === 1 ? ' day ago' : ' days ago');
+        } %>
         <h1 class="dseo-page-title">Domain Overview</h1>
         <p class="dseo-page-sub">See what brings a site its search traffic.</p>
         <form id="dseoDomainSearch" class="dseo-search">
-          <input name="domain" value="<%= project.domain %>" />
+          <input name="domain" value="<%= _overview ? _overview.target : project.domain %>" placeholder="Enter a domain or URL" />
+          <div class="dseo-pop">
+            <button type="button" id="dseoDomainScopeBtn" class="dseo-tool" aria-expanded="false"><%= _scope.label %></button>
+            <div id="dseoDomainScope" class="dseo-pop-panel hidden" role="menu">
+              <% _scopes.forEach(function (row) { %>
+              <button type="button" class="<%= row.id === _scope.id ? 'is-on' : '' %>" data-scope="<%= row.id %>"><b><%= row.label %></b><span><%= row.detail %></span></button>
+              <% }) %>
+            </div>
+            <input type="hidden" name="scope" value="<%= _scope.id %>" />
+          </div>
           <span class="dseo-muted">United States</span>
           <button type="submit">Search</button>
         </form>
         <div class="dseo-grid">
           <div class="dseo-card">
-            <h3>What a lookup shows</h3>
-            <div class="dseo-row"><span><strong>Organic traffic</strong><br><span class="dseo-muted">Estimated visits a month from Google, and how many keywords rank</span></span></div>
-            <div class="dseo-row"><span><strong>Top keywords</strong><br><span class="dseo-muted">Each keyword’s rank, traffic, volume and ranking page</span></span></div>
-            <div class="dseo-row"><span><strong>Top pages</strong><br><span class="dseo-muted">The pages that bring the most traffic, and their keywords</span></span></div>
-            <% (project.competitorGaps || []).slice(0, 8).forEach(function (g) { %>
-            <div class="dseo-row"><span><%= g.keyword %></span><span class="dseo-muted">pos <%= g.position || '—' %> · <%= g.volume || 0 %></span></div>
+            <% if (!_overview) { %>
+            <h3>Recent searches</h3>
+            <% if (!(project.domainSearchHistory || []).length) { %>
+            <p class="dseo-muted" style="margin-top: 10px;">Search a domain to see organic traffic, the keywords it ranks for, and its top pages.</p>
+            <% } %>
+            <% (project.domainSearchHistory || []).forEach(function (row) { %>
+            <button type="button" class="dseo-row w-full text-left dseo-domain-pick" data-domain="<%= row.target %>" data-scope="<%= row.scope || 'subdomains' %>"><span><strong><%= row.target %></strong><br><span class="dseo-muted"><%= row.scope || 'subdomains' %> · United States</span></span><span class="dseo-muted"><%= dseoAgo(row.searchedAt) %></span></button>
             <% }) %>
+            <% } else { %>
+            <div class="dseo-kw-title"><span><%= _overview.target %></span><span class="dseo-intent"><%= _scope.label %> · United States</span></div>
+            <div class="dseo-metrics" style="grid-template-columns: 1fr 1fr;">
+              <div class="dseo-metric"><strong><%= dseoCount(_overview.organicTraffic) %></strong><div class="dseo-muted">Organic traffic</div></div>
+              <div class="dseo-metric"><strong><%= dseoCount(_overview.keywordCount) %></strong><div class="dseo-muted">Ranking keywords</div></div>
+            </div>
+            <h3 style="margin-top: 16px;">Top keywords</h3>
+            <% if ((_overview.keywords || []).length) { %>
+            <div class="dseo-scroll">
+              <table class="dseo-table">
+                <thead><tr><th>Keyword</th><th>Pos</th><th>Traffic</th><th>Volume</th><th>Page</th></tr></thead>
+                <tbody>
+                  <% _overview.keywords.forEach(function (row) { %>
+                  <tr>
+                    <td><button type="button" class="dseo-example dseo-idea" data-q="<%= row.keyword %>"><%= row.keyword %></button></td>
+                    <td><%= row.position == null ? '—' : row.position %></td>
+                    <td><%= dseoCount(row.traffic) %></td>
+                    <td><%= dseoCount(row.volume) %></td>
+                    <td class="dseo-muted"><%= dseoPath(row.url) %></td>
+                  </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+            <% } else { %><p class="dseo-muted">No ranking keywords came back for this target.</p><% } %>
+            <h3 style="margin-top: 16px;">Top pages</h3>
+            <% if ((_overview.pages || []).length) { %>
+            <table class="dseo-table">
+              <thead><tr><th>Page</th><th>Traffic</th><th>Keywords</th></tr></thead>
+              <tbody>
+                <% _overview.pages.forEach(function (row) { %>
+                <tr><td><a href="<%= row.url %>" target="_blank" rel="noopener noreferrer"><%= dseoPath(row.url) %></a></td><td><%= dseoCount(row.traffic) %></td><td><%= dseoCount(row.keywords) %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+            <% } else { %><p class="dseo-muted">No pages came back for this target.</p><% } %>
+            <% } %>
           </div>
           <div class="dseo-card">
-            <div class="dseo-kpi-title"><h3>Your site and competitors</h3><button type="button" data-section="competitors" class="dseo-refresh dseo-btn ghost">Refresh</button></div>
-            <div class="dseo-row"><span><%= project.domain %></span><span class="dseo-muted">Your website</span></div>
-            <% (project.competitors || []).forEach(function (c) { %>
-            <div class="dseo-row"><span><%= c.domain %><% if (c.platform) { %> <span class="dseo-muted">platform</span><% } %></span><span class="dseo-muted"><%= c.intersections || 0 %> shared</span></div>
+            <div class="dseo-kpi-title"><h3>Your site and competitors</h3></div>
+            <div class="dseo-row"><span><%= _yours %></span><span class="dseo-muted">Your website</span></div>
+            <% _rivals.forEach(function (c) { %>
+            <button type="button" class="dseo-row w-full text-left dseo-domain-pick" data-domain="<%= c.domain %>" data-scope="subdomains"><span><%= c.domain %><% if (c.platform) { %> <span class="dseo-muted">platform</span><% } %></span><span class="dseo-muted">Competitor<% if (c.intersections) { %> · <%= c.intersections %> shared<% } %></span></button>
             <% }) %>
+            <% if (!_rivals.length) { %><p class="dseo-muted" style="margin-top: 10px;">Competitors show up after a search.</p><% } %>
           </div>
         </div>
         <% } %>
@@ -803,13 +881,19 @@
         if (!res.ok || !data.success) throw new Error(data.error || 'Request failed');
         return data;
       }
+      function searchKeywordQuery(q) {
+        var query = String(q || '').trim();
+        if (!query) return;
+        var input = document.querySelector('#dseoKeywordSearch input[name="q"]');
+        if (input) input.value = query;
+        if (!projectId) { status('Add a site before searching keywords.'); return; }
+        status('Searching “' + query + '”…');
+        post('/directory-seo/' + encodeURIComponent(projectId) + '/keyword-search', { q: query })
+          .then(function () { window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=keywords'; })
+          .catch(function (err) { status(err.message); });
+      }
       document.querySelectorAll('.dseo-example').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var input = document.querySelector('#dseoKeywordSearch input');
-          var form = document.getElementById('dseoKeywordSearch');
-          if (input) input.value = btn.getAttribute('data-q') || '';
-          if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
-        });
+        btn.addEventListener('click', function () { searchKeywordQuery(btn.getAttribute('data-q')); });
       });
       var create = document.getElementById('dseoCreate');
       if (create) {
@@ -966,14 +1050,57 @@
             .catch(function (err) { saveIdeas.disabled = false; status(err.message); });
         });
       }
-      ['dseoDomainSearch', 'dseoBacklinkSearch'].forEach(function (id) {
-        var form = document.getElementById(id);
-        if (!form) return;
-        form.addEventListener('submit', function (ev) {
+      var domainSearch = document.getElementById('dseoDomainSearch');
+      if (domainSearch) {
+        var scopeBtn = document.getElementById('dseoDomainScopeBtn');
+        var scopeMenu = document.getElementById('dseoDomainScope');
+        var scopeInput = domainSearch.querySelector('input[name="scope"]');
+        if (scopeBtn && scopeMenu) {
+          scopeBtn.addEventListener('click', function () {
+            scopeMenu.classList.toggle('hidden');
+            scopeBtn.setAttribute('aria-expanded', scopeMenu.classList.contains('hidden') ? 'false' : 'true');
+          });
+          scopeMenu.querySelectorAll('[data-scope]').forEach(function (choice) {
+            choice.addEventListener('click', function () {
+              if (scopeInput) scopeInput.value = choice.getAttribute('data-scope') || 'subdomains';
+              var label = choice.querySelector('b');
+              if (label) scopeBtn.textContent = label.textContent;
+              scopeMenu.querySelectorAll('[data-scope]').forEach(function (row) { row.classList.toggle('is-on', row === choice); });
+              scopeMenu.classList.add('hidden');
+            });
+          });
+        }
+        function runDomainSearch(target, scope) {
+          var typed = String(target || '').trim();
+          if (!typed) { status('Enter a domain or URL.'); return; }
+          var input = domainSearch.querySelector('input[name="domain"]');
+          if (input) input.value = typed;
+          if (scope && scopeInput) scopeInput.value = scope;
+          var button = domainSearch.querySelector('button[type="submit"]');
+          if (button) button.disabled = true;
+          status('Looking up ' + typed + '…');
+          post('/directory-seo/' + encodeURIComponent(projectId) + '/domain-overview', {
+            target: typed,
+            scope: scopeInput ? scopeInput.value : 'subdomains'
+          }).then(function () {
+            window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=competitors';
+          }).catch(function (err) { if (button) button.disabled = false; status(err.message); });
+        }
+        domainSearch.addEventListener('submit', function (ev) {
           ev.preventDefault();
-          var section = id === 'dseoDomainSearch' ? 'competitors' : 'backlinks';
-          var tabName = section === 'competitors' ? 'competitors' : 'backlinks';
-          var typed = hostOf(new FormData(form).get('domain'));
+          runDomainSearch(new FormData(domainSearch).get('domain'), scopeInput && scopeInput.value);
+        });
+        document.querySelectorAll('.dseo-domain-pick').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            runDomainSearch(btn.getAttribute('data-domain'), btn.getAttribute('data-scope') || 'subdomains');
+          });
+        });
+      }
+      var backlinkSearch = document.getElementById('dseoBacklinkSearch');
+      if (backlinkSearch) {
+        backlinkSearch.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var typed = hostOf(new FormData(backlinkSearch).get('domain'));
           var target = projectId;
           var chain = Promise.resolve();
           if (typed && typed !== hostOf(projectDomain)) {
@@ -985,15 +1112,15 @@
               return target;
             });
           } else {
-            status('Refreshing ' + section + '…');
+            status('Refreshing backlinks…');
           }
           chain.then(function () {
-            return post('/directory-seo/' + encodeURIComponent(target) + '/refresh', { section: section });
+            return post('/directory-seo/' + encodeURIComponent(target) + '/refresh', { section: 'backlinks' });
           }).then(function () {
-            window.location.href = '/directory-seo/' + encodeURIComponent(target) + '?tab=' + tabName;
+            window.location.href = '/directory-seo/' + encodeURIComponent(target) + '?tab=backlinks';
           }).catch(function (err) { status(err.message); });
         });
-      });
+      }
       var kw = document.getElementById('dseoKeywords');
       if (kw) {
         kw.addEventListener('submit', function (ev) {
