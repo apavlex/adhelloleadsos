@@ -14,6 +14,12 @@ describe('pavlexCrmIntent', () => {
     assert.equal(isCrmIntent('Show first 10 landscaping leads'), true);
   });
 
+  it('matches Treg SEO reverse-engineer playbook asks', () => {
+    assert.equal(isCrmIntent("Reverse engineer Acme's SEO"), true);
+    assert.equal(isCrmIntent('Why does ChatGPT recommend them — AEO playbook'), true);
+    assert.equal(isCrmIntent('Open the Treg SEO playbook'), true);
+  });
+
   it('allows general chitchat without CRM tools', () => {
     assert.equal(isCrmIntent('What should I focus on today?'), false);
     assert.equal(isCrmIntent('Hello'), false);

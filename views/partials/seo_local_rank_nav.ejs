@@ -23,4 +23,20 @@
   <% if (_seoCan('directory-seo')) { %>
   <a href="/directory-seo" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= _seoActive === 'directory-seo' ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>">Directory SEO</a>
   <% } %>
+  <% if (_seoCan('resources')) { %>
+  <a href="/sops/rea-seo-treg" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest border border-brand-border dark:border-white/20">Treg SEO playbook</a>
+  <% } %>
 </nav>
+<div class="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 dark:bg-emerald-400/5 px-4 py-3 text-sm leading-relaxed">
+  <p class="text-[10px] font-black uppercase tracking-widest text-emerald-800 dark:text-emerald-200 mb-1">SEO playbook</p>
+  <p class="text-brand-dark dark:text-slate-100">
+    Set up treg with
+    <a class="underline font-semibold" href="https://treg.to/llms.txt" target="_blank" rel="noopener noreferrer">treg.to/llms.txt</a>,
+    then follow
+    <a class="underline font-semibold" href="https://treg.to/skills/rea-seo/SKILL.md" target="_blank" rel="noopener noreferrer">REA SEO</a>
+    to reverse engineer a company’s SEO and AI answers.
+    <a class="underline font-semibold whitespace-nowrap" href="/sops/rea-seo-treg">Open the SOP</a>
+    ·
+    <a class="underline font-semibold whitespace-nowrap" href="/workspace/integrations#integration-treg">Treg API key</a>
+  </p>
+</div>
