@@ -107,6 +107,11 @@ describe('directory SEO layout', () => {
     const empty = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab: 'overview' });
     assert.match(empty, /id="dseoCreate"/);
     assert.match(empty, /Add a site/);
+    const localEmpty = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab: 'local' });
+    assert.match(localEmpty, /Track where you rank on Google Maps/);
+    assert.match(localEmpty, /id="dseoAddBusiness"/);
+    assert.match(localEmpty, /Find the listing/);
+    assert.doesNotMatch(localEmpty, /id="dseoCreate"/);
   });
 
   test('keyword search renders volume, ideas, and organic results', async () => {
