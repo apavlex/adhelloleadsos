@@ -173,9 +173,10 @@
           </div>
         </form>
         <% } else if (project) { %>
-        <% if (project.warnings && project.warnings.length) { %>
+        <% const _warnings = (project.warnings || []).filter(function (w) { return String(w).indexOf('the model returned an empty answer') === -1; }); %>
+        <% if (_warnings.length) { %>
         <div class="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
-          <% project.warnings.forEach(function (w) { %><div><%= w %></div><% }) %>
+          <% _warnings.forEach(function (w) { %><div><%= w %></div><% }) %>
         </div>
         <% } %>
 
@@ -736,13 +737,27 @@
         el.textContent = msg;
         el.classList.remove('hidden');
       }
+      function readJson(res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (e) { data = null; }
+          if (!data || typeof data !== 'object') {
+            var err = new Error('That request returned a page instead of data. Try again.');
+            err.retry = true;
+            throw err;
+          }
+          return data;
+        });
+      }
       async function post(url, body) {
         var res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify(body || {})
         });
-        var data = await res.json().catch(function () { return { success: false, error: 'Bad response' }; });
+        var data = await readJson(res).catch(function () {
+          return { success: false, error: 'That request returned a page instead of data. Try again.' };
+        });
         if (!res.ok || !data.success) throw new Error(data.error || 'Request failed');
         return data;
       }
@@ -796,17 +811,32 @@
             .then(function () {
               return new Promise(function (resolve, reject) {
                 var tries = 0;
+                var misses = 0;
                 function tick() {
                   fetch('/local-seo/sync/progress', { headers: { Accept: 'application/json' } })
-                    .then(function (res) { return res.json(); })
+                    .then(readJson)
                     .then(function (data) {
-                      var progress = (data && data.syncProgress) || {};
+                      if (!data.success || (data.syncProgress && data.syncProgress.error)) {
+                        var fail = new Error((data.syncProgress && data.syncProgress.error) || data.error || 'Rank check failed');
+                        fail.retry = false;
+                        throw fail;
+                      }
+                      var progress = data.syncProgress || {};
                       if (progress.label) status(progress.label + (progress.percent != null ? ' · ' + progress.percent + '%' : ''));
                       if (!progress.active || tries > 45) return resolve();
                       tries += 1;
                       setTimeout(tick, 2000);
                     })
-                    .catch(reject);
+                    .catch(function (err) {
+                      if (err && err.retry === false) return reject(err);
+                      misses += 1;
+                      if (misses < 8) {
+                        status('Checking Google Maps rankings…');
+                        setTimeout(tick, 2000);
+                        return;
+                      }
+                      reject(new Error('The rank check got a page instead of a result. Try again.'));
+                    });
                 }
                 setTimeout(tick, 600);
               });

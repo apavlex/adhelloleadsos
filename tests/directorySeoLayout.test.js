@@ -117,6 +117,15 @@ describe('directory SEO layout', () => {
     assert.match(local, /Check rankings/);
     assert.match(local, /elk fencing/);
     assert.match(local, /href="[^"]*tab=local" class="app-context-link is-active"/);
+    assert.match(local, /function readJson/);
+    assert.doesNotMatch(local, /return res\.json\(\)/);
+    const warned = await render(server, 'directory_seo', {
+      ...base,
+      tab: 'local',
+      project: { ...project, warnings: ['explorer: the model returned an empty answer.', 'audit: homepage is slow'] },
+    });
+    assert.doesNotMatch(warned, /the model returned an empty answer/);
+    assert.match(warned, /audit: homepage is slow/);
     const empty = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab: 'overview' });
     assert.match(empty, /id="dseoCreate"/);
     assert.match(empty, /Add a site/);
