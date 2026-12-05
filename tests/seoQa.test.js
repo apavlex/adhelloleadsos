@@ -82,6 +82,12 @@ describe('SEO Q&A Pages', () => {
     assert.match(publicRoute, /\/api\/public\/seo-qa\/:token\/questions/);
     assert.match(nav, /href="\/seo-qa"/);
     assert.match(seoNav, /href="\/seo-qa"/);
+    assert.match(seoNav, /href="\/directory"/);
+    assert.doesNotMatch(seoNav, /href="\/backlinks"/);
+    assert.doesNotMatch(seoNav, /href="\/local-seo"/);
+    assert.doesNotMatch(seoNav, /href="\/business-reviews"/);
+    assert.doesNotMatch(seoNav, /href="\/directory-seo"/);
+    assert.doesNotMatch(seoNav, /rea-seo-treg/);
     assert.match(perms, /id: 'seo-qa'/);
     assert.match(iaNav, /navPrimary = 'seo-qa'/);
     const seoLabelIdx = nav.indexOf('SEO / Local Rank');

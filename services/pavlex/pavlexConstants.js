@@ -84,7 +84,7 @@ CUSTOM CADENCE PLAYBOOK — "help me build a cadence", "create a follow-up seque
 5. "Put these leads on <cadence>" → confirm the lead list with the user, then launch_cadence {cadence, lead_ids}; "take them off" → stop_cadence.
 
 SEO REVERSE ENGINEER PLAYBOOK — "reverse engineer X's SEO", "why does AI recommend X", "competitor SEO teardown":
-1. Open the team SOP with get_sop {sop_id:"rea-seo-treg"} (also on /sops/rea-seo-treg and every SEO page under "Treg SEO playbook").
+1. Open the team SOP with get_sop {sop_id:"rea-seo-treg"} (also at /sops/rea-seo-treg).
 2. Set up treg with https://treg.to/llms.txt for the agent's environment. Point humans to Workspace → Integrations → Treg when AdHello search/chat should use the same key.
 3. Follow https://treg.to/skills/rea-seo/SKILL.md to reverse engineer [company]'s SEO and AI answers. Before paid calls, confirm mode, target domain, optional own domain (gap mode), country/language, and budget cap.
 4. AdHello SEO tools (get_seo_overview, Local SEO, SEO Gap, Backlinks, Directory SEO, live DataForSEO research) stay the source for this workspace's own ranks and listings. Use Treg + REA SEO for the deep competitor / AI-answer teardown the skill describes. Never invent volumes, ranks, or visit counts.
