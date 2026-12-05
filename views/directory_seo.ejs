@@ -3,24 +3,10 @@
 <head>
   <%- include('partials/head') %>
   <style>
-    .dseo-app { display: flex; align-items: stretch; gap: 0; min-height: calc(100vh - 5.5rem); margin-top: -0.5rem; color: #0f172a; }
+    .dseo-app { min-width: 0; color: #0f172a; }
     html.dark .dseo-app, html.dark .dseo-app .dseo-card, html.dark .dseo-app .dseo-banner, html.dark .dseo-app .dseo-search, html.dark .dseo-app .dseo-field { color: #0f172a; }
     html.dark .dseo-app .dseo-muted, html.dark .dseo-app .dseo-group, html.dark .dseo-app .dseo-page-sub { color: #64748b; }
-    .dseo-side { width: 232px; flex: none; background: #e7edf5; border-radius: 18px; padding: 14px 10px 18px; color: #1e293b; }
-    .dseo-brand { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; padding: 4px 8px 10px; }
-    .dseo-switch { display: flex; gap: 6px; align-items: center; margin-bottom: 14px; }
-    .dseo-switch select, .dseo-switch .dseo-domain {
-      flex: 1; min-width: 0; background: #fff; border: 1px solid #d7dee8; border-radius: 10px;
-      padding: 8px 10px; font-size: 13px; font-weight: 600; color: #0f172a;
-    }
-    .dseo-gear { width: 34px; height: 34px; border-radius: 10px; border: 1px solid #d7dee8; background: #fff; display: flex; align-items: center; justify-content: center; color: #475569; }
-    .dseo-gear.active, .dseo-gear:hover { color: #0f172a; border-color: #94a3b8; }
-    .dseo-group { margin: 14px 8px 6px; font-size: 12px; color: #64748b; }
-    .dseo-link { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 7px 8px; font-size: 13.5px; font-weight: 500; color: #334155; }
-    .dseo-link svg { width: 16px; height: 16px; flex: none; }
-    .dseo-link:hover { background: rgba(255,255,255,0.55); }
-    .dseo-link.active { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,0.06); }
-    .dseo-main { flex: 1; min-width: 0; padding: 4px 4px 28px 22px; }
+    .dseo-main { min-width: 0; padding: 4px 0 28px; }
     .dseo-top { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; flex-wrap: wrap; }
     .dseo-top-domain { font-size: 14px; font-weight: 650; }
     .dseo-subtabs { display: flex; gap: 16px; font-size: 14px; color: #64748b; }
@@ -78,20 +64,17 @@
     #dseoIdeaTable { min-width: 760px; }
     #dseoIdeaTable th, #dseoIdeaTable td { white-space: nowrap; vertical-align: middle; }
     @media (max-width: 960px) {
-      .dseo-app { flex-direction: column; }
-      .dseo-side { width: 100%; }
-      .dseo-main { padding: 16px 0 0; }
+      .dseo-main { padding: 8px 0 0; }
       .dseo-grid, .dseo-kpis, .dseo-kw, .dseo-metrics { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body class="bg-brand-bg min-h-screen text-brand-dark dark:text-white overflow-x-hidden">
-  <%- include('partials/navbar') %>
-  <main class="max-wide px-4 md:px-6 py-4">
-    <% const _projects = Array.isArray(projects) ? projects : []; %>
-    <% const _base = project ? ('/directory-seo/' + encodeURIComponent(project.id)) : '/directory-seo'; %>
-    <% function dseoHref(id) { return _base + '?tab=' + id; } %>
-    <% const _nav = [
+  <%
+    const _seoProject = (typeof project !== 'undefined' && project && typeof project === 'object') ? project : null;
+    const _seoBase = _seoProject ? ('/directory-seo/' + encodeURIComponent(_seoProject.id)) : '/directory-seo';
+    const _seoTab = typeof tab !== 'undefined' && tab ? String(tab) : 'overview';
+    const _seoNav = [
       { group: 'Overview', items: [{ id: 'overview', label: 'Dashboard' }] },
       { group: 'Research', items: [
         { id: 'keywords', label: 'Keyword Research' },
@@ -115,55 +98,37 @@
         { id: 'links', label: 'Context' },
         { id: 'agent', label: 'Agent setup' },
       ]},
-    ]; %>
+      { group: 'Project', items: [{ id: 'settings', label: 'Project settings' }] },
+    ];
+    const _seoLinks = [];
+    _seoNav.forEach(function (group) {
+      group.items.forEach(function (item) {
+        _seoLinks.push({
+          href: _seoBase + '?tab=' + encodeURIComponent(item.id),
+          label: item.label,
+          group: group.group,
+          active: _seoTab === item.id,
+        });
+      });
+    });
+    locals.contextSidebar = {
+      eyebrow: 'SEO',
+      title: 'Directory SEO',
+      subtitle: _seoProject && _seoProject.domain ? _seoProject.domain : 'Add a site to start',
+      navPartial: 'directory_seo_site_switch',
+      links: _seoLinks,
+    };
+  %>
+  <%- include('partials/navbar') %>
+  <main class="max-wide px-4 md:px-6 py-4">
+    <% const _base = _seoBase; %>
+    <% function dseoHref(id) { return _base + '?tab=' + id; } %>
+    <% const _directory = (typeof directory !== 'undefined' && directory && typeof directory === 'object') ? directory : {}; %>
     <div class="dseo-app">
-      <aside class="dseo-side" aria-label="SEO">
-        <div class="dseo-brand">SEO</div>
-        <div class="dseo-switch">
-          <% if (_projects.length) { %>
-          <select aria-label="Project" onchange="if (this.value) window.location.href = this.value">
-            <% _projects.forEach(function (p) { %>
-            <option value="/directory-seo/<%= encodeURIComponent(p.id) %>?tab=<%= tab %>" <%= project && project.id === p.id ? 'selected' : '' %>><%= p.domain %></option>
-            <% }) %>
-          </select>
-          <% } else { %>
-          <div class="dseo-domain">Add a site</div>
-          <% } %>
-          <a class="dseo-gear <%= tab === 'settings' ? 'active' : '' %>" href="<%= dseoHref('settings') %>" title="Project settings" aria-label="Project settings">
-            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          </a>
-        </div>
-        <nav>
-          <% _nav.forEach(function (group) { %>
-          <div class="dseo-group"><%= group.group %></div>
-          <% group.items.forEach(function (item) { %>
-          <% const _icon = {
-            overview: 'M4 5h7v7H4V5zm9 0h7v4h-7V5zM4 14h7v5H4v-5zm9-3h7v8h-7v-8z',
-            keywords: 'M11 5a6 6 0 100 12 6 6 0 000-12zm7 16l-3.5-3.5',
-            competitors: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
-            backlinks: 'M10 13a5 5 0 007.1.1l1.4-1.4a5 5 0 00-7.1-7.1L10 6M14 11a5 5 0 00-7.1-.1L5.5 12.3a5 5 0 007.1 7.1L14 18',
-            prompts: 'M8 10h8M8 14h5M6 4h12a2 2 0 012 2v9a2 2 0 01-2 2H9l-4 3V6a2 2 0 012-2z',
-            explorer: 'M8 10h.01M12 10h.01M16 10h.01M6 18l2.2-2.2A8 8 0 116 6',
-            tracking: 'M4 16l5-5 3 3 7-7',
-            console: 'M7 8h10M7 12h6M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z',
-            ranks: 'M4 19V9m5 10V5m5 14v-6m5 6V8',
-            local: 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zM12 11.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
-            saved: 'M7 4h10a1 1 0 011 1v15l-6-3-6 3V5a1 1 0 011-1z',
-            audit: 'M9 4h6l1 2h3a1 1 0 011 1v12a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h3l1-2z',
-            report: 'M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5',
-            links: 'M12 6V4m0 16v-2M6 12H4m16 0h-2M7 7l1.4 1.4M15.6 15.6L17 17M17 7l-1.4 1.4M8.4 15.6L7 17',
-            agent: 'M8 9l-3 3 3 3M16 9l3 3-3 3M13 7l-2 10',
-          }[item.id] || 'M4 7h16M4 12h16M4 17h10'; %>
-          <a class="dseo-link <%= !item.href && tab === item.id ? 'active' : '' %>" href="<%= item.href || dseoHref(item.id) %>">
-            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="<%= _icon %>"/></svg>
-            <span><%= item.label %></span>
-          </a>
-          <% }) %>
-          <% }) %>
-        </nav>
-      </aside>
-
       <section class="dseo-main">
+        <div class="mb-3 md:hidden">
+          <button type="button" class="js-open-context-sidebar btn-pill border border-brand-border dark:border-white/15 bg-white dark:bg-slate-900 px-4 py-2 text-[10px] font-black uppercase tracking-widest">SEO menu</button>
+        </div>
         <% if (flashError) { %>
         <div class="mb-4 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm"><%= flashError %></div>
         <% } %>
@@ -177,7 +142,7 @@
           <h2 class="dseo-page-title" style="font-size: 22px;">Add a site</h2>
           <p class="dseo-page-sub mb-4">Create a project for the public directory domain. Refreshes use the DataForSEO login already in Integrations.</p>
           <form id="dseoCreate" class="space-y-3">
-            <input name="domain" value="<%= directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" />
+            <input name="domain" value="<%= _directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" />
             <div class="grid grid-cols-2 gap-2">
               <input name="locationCode" value="2840" class="dseo-field" aria-label="Location code" />
               <input name="languageCode" value="en" class="dseo-field" aria-label="Language" />
@@ -618,8 +583,8 @@
         <h1 class="dseo-page-title">Context</h1>
         <p class="dseo-page-sub">The directory URL, listing pages, and the lead hooks tied to them.</p>
         <form id="dseoLinks" class="dseo-card mt-4 space-y-3" style="max-width: 40rem;">
-          <input name="pageUrl" value="<%= directory.pageUrl %>" placeholder="https://example.com" class="dseo-field" />
-          <input name="pathPrefix" value="<%= directory.pathPrefix %>" placeholder="/directory" class="dseo-field" />
+          <input name="pageUrl" value="<%= _directory.pageUrl || '' %>" placeholder="https://example.com" class="dseo-field" />
+          <input name="pathPrefix" value="<%= _directory.pathPrefix || '' %>" placeholder="/directory" class="dseo-field" />
           <button type="submit" class="dseo-btn">Save directory URL</button>
         </form>
         <div class="dseo-card mt-4">
@@ -645,11 +610,11 @@
 
         <% if (tab === 'settings') { %>
         <h1 class="dseo-page-title">Project settings</h1>
-        <p class="dseo-page-sub"><%= project.domain %> · <%= directory.publishedCount %> published listings of <%= directory.listingCount %>.<% if (!dfsReady) { %> Connect DataForSEO under <a class="underline" href="/workspace/integrations#integration-dataforseo">Workspace → Integrations</a> before refreshing. Search Console connects with Google.<% } %></p>
+        <p class="dseo-page-sub"><%= project.domain %> · <%= _directory.publishedCount || 0 %> published listings of <%= _directory.listingCount || 0 %>.<% if (!dfsReady) { %> Connect DataForSEO under <a class="underline" href="/workspace/integrations#integration-dataforseo">Workspace → Integrations</a> before refreshing. Search Console connects with Google.<% } %></p>
         <div class="dseo-grid mt-4">
           <form id="dseoCreate" class="dseo-card space-y-3">
             <h3>Add another site</h3>
-            <input name="domain" value="<%= directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" />
+            <input name="domain" value="<%= _directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" />
             <div class="grid grid-cols-2 gap-2">
               <input name="locationCode" value="2840" class="dseo-field" aria-label="Location code" />
               <input name="languageCode" value="en" class="dseo-field" aria-label="Language" />
@@ -659,7 +624,7 @@
           <div class="dseo-card">
             <h3>This project</h3>
             <div class="dseo-row"><span>Domain</span><span><%= project.domain %></span></div>
-            <div class="dseo-row"><span>Directory URL</span><span class="break-all"><%= directory.pageUrl || 'Not set' %></span></div>
+            <div class="dseo-row"><span>Directory URL</span><span class="break-all"><%= _directory.pageUrl || 'Not set' %></span></div>
             <a class="underline text-sm" href="<%= dseoHref('links') %>">Edit context</a>
           </div>
         </div>
