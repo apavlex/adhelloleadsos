@@ -130,6 +130,9 @@ describe('directory SEO layout', () => {
     });
     assert.match(local, /Track where you rank on Google Maps/);
     assert.match(local, /id="dseoAddBusiness"/);
+    assert.match(local, /id="dseoLocalCitySearch"/);
+    assert.match(local, /Neighborhood/);
+    assert.match(local, /Metro area/);
     assert.match(local, /Find the listing/);
     assert.match(local, /Choose keywords and an area/);
     assert.match(local, /Check rankings/);

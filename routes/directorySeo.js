@@ -12,6 +12,7 @@ const directorySeoStore = require('../services/directorySeoStore');
 const directorySeoSync = require('../services/directorySeoSync');
 const directorySeoGsc = require('../services/directorySeoGsc');
 const localSeoStore = require('../services/localSeoStore');
+const { publicGrid, PRESET_LIST } = require('../services/localSeoGrid');
 const {
   buildSeoLinks,
   buildLeadHooks,
@@ -82,6 +83,7 @@ async function localSeoSummary(workspaceId) {
         mapsRank: row && row.mapsRank != null ? row.mapsRank : null,
         localPackRank: row && row.localPackRank != null ? row.localPackRank : null,
       })),
+      grid: publicGrid(bundle.grid),
     };
   } catch (err) {
     return empty;
@@ -127,6 +129,7 @@ async function renderPage(req, res, project, flashError) {
     leadHooks,
     report: buildReport(publicProject, { seoLinks, leadHooks }),
     localSeo: await localSeoSummary(req.workspaceId),
+    localGridPresets: PRESET_LIST,
     tab: safeTab(req.query.tab),
     promptQuery: String(req.query.q || '').replace(/\s+/g, ' ').trim().slice(0, 100),
     promptKeywordBoard,

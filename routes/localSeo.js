@@ -10,6 +10,9 @@ const { syncLocalSeo, startLocalSeoSyncAsync } = require('../services/localSeoSy
 const { generateLocalActionPlan } = require('../services/localSeoPlanner');
 const { askLocalSeoChat } = require('../services/localSeoChat');
 const { defaultKeywords, enrichKeywords } = require('../services/localSeoParse');
+const { searchLocalSeoCities } = require('../services/localSeoLocations');
+const { findLocalBusiness, startLocalGridAsync } = require('../services/localSeoGridSync');
+const { PRESET_LIST, publicGrid } = require('../services/localSeoGrid');
 const { isSqliteBusyError } = require('../lib/isSqliteBusyError');
 
 const router = express.Router();
@@ -57,6 +60,8 @@ router.get('/', async (req, res, next) => {
       syncStatus: bundle.syncStatus,
       lastSyncedAt: bundle.lastSyncedAt,
       syncProgress: bundle.syncProgress || localSeoStore.emptySyncProgress(),
+      localGrid: publicGrid(bundle.grid),
+      localGridPresets: PRESET_LIST,
       flashError: null,
     });
   } catch (err) {
@@ -131,6 +136,78 @@ router.post('/sync', express.json(), async (req, res) => {
     return res.status(status).json({
       success: false,
       error: err && err.message ? err.message : 'Sync failed',
+      code: err && err.code,
+    });
+  }
+});
+
+router.get('/locations', async (req, res) => {
+  try {
+    const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
+    const locations = await searchLocalSeoCities(req.query.q, { integrationEnv });
+    return res.json({ success: true, locations });
+  } catch (err) {
+    const status = err && err.code === 'DATAFORSEO_NOT_CONFIGURED' ? 400 : 500;
+    return res.status(status).json({
+      success: false,
+      error: err && err.message ? err.message : 'City search failed',
+      locations: [],
+    });
+  }
+});
+
+router.post('/find-business', express.json(), async (req, res) => {
+  try {
+    const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const business = await findLocalBusiness({
+      businessName: body.businessName,
+      locationName: body.locationName,
+      website: body.website,
+      integrationEnv,
+    });
+    return res.json({ success: true, business });
+  } catch (err) {
+    const status = err && err.code && err.code !== 'MAPS_TASK' ? 400 : 500;
+    return res.status(status).json({
+      success: false,
+      error: err && err.message ? err.message : 'Business lookup failed',
+      code: err && err.code,
+    });
+  }
+});
+
+router.post('/grid', express.json(), async (req, res) => {
+  try {
+    const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const keywords = Array.isArray(body.keywords)
+      ? body.keywords
+      : String(body.keywordsText || '').split(/\n|,/);
+    const job = await startLocalGridAsync(req.workspaceId, {
+      businessName: body.businessName,
+      locationName: body.locationName,
+      locationCode: body.locationCode,
+      address: body.address,
+      lat: body.centerLat != null ? body.centerLat : body.lat,
+      lng: body.centerLng != null ? body.centerLng : body.lng,
+      placeId: body.placeId,
+      cid: body.cid,
+      website: body.website,
+      keywords,
+      preset: body.preset,
+    }, { integrationEnv });
+    return res.json({
+      success: true,
+      started: job.started,
+      alreadyRunning: job.alreadyRunning,
+      syncProgress: job.syncProgress,
+    });
+  } catch (err) {
+    const status = err && err.code ? 400 : 500;
+    return res.status(status).json({
+      success: false,
+      error: err && err.message ? err.message : 'Grid check failed',
       code: err && err.code,
     });
   }
