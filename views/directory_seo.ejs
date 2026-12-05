@@ -185,7 +185,7 @@
             <button type="submit" class="dseo-btn">Create project</button>
           </form>
         </div>
-        <% } else { %>
+        <% } else if (project) { %>
         <% if (project.warnings && project.warnings.length) { %>
         <div class="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
           <% project.warnings.forEach(function (w) { %><div><%= w %></div><% }) %>
