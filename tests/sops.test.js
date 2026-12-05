@@ -1,6 +1,11 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeSop, normalizeSteps } = require('../config/sops');
+const {
+  normalizeSop,
+  normalizeSteps,
+  getBuiltinSopById,
+  listBuiltinSops,
+} = require('../config/sops');
 
 describe('sops normalize', () => {
   it('parses numbered steps from textarea', () => {
@@ -21,5 +26,19 @@ describe('sops normalize', () => {
     });
     assert.equal(sop.id, 'inbound-new-leads');
     assert.equal(sop.steps.length, 1);
+  });
+});
+
+describe('builtin SEO Treg playbook', () => {
+  it('ships rea-seo-treg with Treg setup and REA SEO skill steps', () => {
+    const ids = listBuiltinSops().map((s) => s.id);
+    assert.ok(ids.includes('rea-seo-treg'));
+    const sop = getBuiltinSopById('rea-seo-treg');
+    assert.ok(sop);
+    assert.match(sop.title, /SEO/i);
+    assert.ok(sop.steps.some((s) => /treg\.to\/llms\.txt/i.test(s)));
+    assert.ok(sop.steps.some((s) => /rea-seo\/SKILL\.md/i.test(s)));
+    assert.ok(sop.relatedPaths.some((p) => p.href === '/local-seo'));
+    assert.ok(sop.relatedPaths.some((p) => /treg\.to\/skills\/rea-seo/i.test(p.href)));
   });
 });

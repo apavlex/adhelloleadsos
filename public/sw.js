@@ -6,7 +6,7 @@
  * so network-first was making every in-app hop wait on ~CSS+JS again.
  * A few shell scripts are pinned (?v=sidebar17) so the cache name must change
  * when those files change, or cache-first serves the old body forever. */
-const CACHE_VERSION = 'adhello-pwa-v1.0.871';
+const CACHE_VERSION = 'adhello-pwa-v1.0.874';
 const SHELL = [
   '/offline.html',
   '/manifest.webmanifest',

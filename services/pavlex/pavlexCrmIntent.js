@@ -49,6 +49,7 @@ const CRM_PATTERNS = [
   /\bsocial\s+posts?\b|\binstagram\b|\btiktok\b|\blinkedin\s+post\b/i,
   /\bfacebook\s+groups?\b|\bfb\s+groups?\b|\bfb\s+scripts?\b/i,
   /\bsops?\b|\bstandard\s+operating\s+procedure/i,
+  /\breverse\s+engineer\b.+\bseo\b|\bseo\b.+\breverse\s+engineer\b|\bcompetitor\s+seo\b|\baeo\b|\bgeo\s+playbook\b|\btreg\s+seo\b|\brea\s+seo\b/i,
 ];
 
 function isCrmIntent(message) {
