@@ -86,6 +86,7 @@ function normalizeUiContext(raw) {
     activePage: clip(ui.activePage, 60),
     selectedCount,
     selectedLeadKeys: selected,
+    facts: clip(ui.facts, 700),
   };
 }
 
@@ -132,6 +133,9 @@ function describePageForSession(page, pageTitle, uiRaw) {
       ? `; keys: ${ui.selectedLeadKeys.join(', ')}`
       : '';
     lines.push(`- Selected leads on page: ${ui.selectedCount}${keysBit}`);
+  }
+  if (ui.facts) {
+    lines.push(`- Page facts (use these numbers; do not invent ranks or scores): ${ui.facts}`);
   }
   lines.push(
     '- When the user says "these", "here", "this folder", "this page", or "them", prefer the open folder / selected leads above before asking which folder.',

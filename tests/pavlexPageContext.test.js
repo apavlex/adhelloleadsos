@@ -26,6 +26,15 @@ describe('pavlexPageContext', () => {
     assert.equal(info.folderKey, 'folder:ws:abc');
   });
 
+  it('passes page facts into the session so Ask AI can use the screen the user is on', () => {
+    const info = describePageForSession('/local-seo', 'Local SEO', {
+      facts: 'TPR Flooring · local score 22 · Flooring Vancouver maps unknown',
+    });
+    assert.match(info.text, /Page facts/);
+    assert.match(info.text, /TPR Flooring/);
+    assert.match(info.text, /do not invent ranks/);
+  });
+
   it('formats folder catalog with nested paths', () => {
     const text = formatFolderCatalog([
       { key: 'folder:1', name: 'Businesses', parentFolderKey: '' },

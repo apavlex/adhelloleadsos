@@ -86,6 +86,7 @@
       activePage: clip(global.__ADHELLO_ACTIVE_PAGE__, 60),
       selectedCount: selected.length,
       selectedLeadKeys: selected,
+      facts: clip(global.ADHELLO_PAGE_FACTS, 700),
     };
   }
 

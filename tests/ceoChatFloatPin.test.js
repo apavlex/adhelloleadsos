@@ -16,6 +16,19 @@ test('chat float pins to the visual viewport like the Money-mode dock', () => {
   assert.match(js, /translate3d\(/);
   assert.match(js, /document\.body\.appendChild\(root\)/);
   assert.match(js, /pageshow/);
+  assert.match(js, /adhelloOpenAskAi/);
+  assert.match(js, /platform: 'chat'/);
+  assert.match(js, /\/api\/pavlex\/conversations/);
+});
+
+test('local SEO Ask AI opens the shared Alex chat', () => {
+  const view = fs.readFileSync(path.join(root, 'views/local_seo.ejs'), 'utf8');
+  assert.match(view, /id="localSeoChatToggle"/);
+  assert.match(view, /adhelloOpenAskAi/);
+  assert.match(view, /ceo_chat_float/);
+  assert.match(view, /ADHELLO_PAGE_FACTS/);
+  assert.doesNotMatch(view, /localSeoChatDrawer/);
+  assert.doesNotMatch(view, /\/local-seo\/chat/);
 });
 
 test('chat float CSS forces fixed lower-right and stable compositing', () => {
