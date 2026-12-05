@@ -76,6 +76,8 @@ function findBusinessInMapsItems(items, { businessName, website }) {
         rating: num(it.rating && it.rating.value != null ? it.rating.value : it.rating, null),
         votes: num(it.rating && it.rating.votes_count != null ? it.rating.votes_count : it.reviews_count, null),
         address: it.address || it.address_info && it.address_info.address || null,
+        lat: num(it.latitude != null ? it.latitude : it.lat, null),
+        lng: num(it.longitude != null ? it.longitude : it.lng, null),
         phone: it.phone || null,
         cid: it.cid || it.cid_info || null,
         placeId: it.place_id || null,

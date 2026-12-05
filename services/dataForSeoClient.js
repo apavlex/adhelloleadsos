@@ -231,6 +231,7 @@ async function googleMapsLive({
   keyword,
   locationName,
   locationCode = 2840,
+  locationCoordinate,
   languageCode = 'en',
   depth = 20,
   integrationEnv,
@@ -247,7 +248,9 @@ async function googleMapsLive({
     language_code: languageCode,
     depth: Math.min(100, Math.max(10, Number(depth) || 20)),
   };
-  if (locationName) task.location_name = String(locationName).slice(0, 200);
+  const coordinate = String(locationCoordinate || '').trim();
+  if (coordinate) task.location_coordinate = coordinate.slice(0, 80);
+  else if (locationName) task.location_name = String(locationName).slice(0, 200);
   else task.location_code = locationCode;
 
   return dfsRequest('/v3/serp/google/maps/live/advanced', {

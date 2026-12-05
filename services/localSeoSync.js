@@ -20,7 +20,7 @@ const {
   hostKey,
 } = require('./localSeoParse');
 
-const runningJobs = new Set();
+const localSeoJobs = require('./localSeoJobs');
 
 async function reportProgress(workspaceId, patch) {
   if (!workspaceId) return null;
@@ -341,7 +341,7 @@ async function startLocalSeoSyncAsync(workspaceId, { integrationEnv, profilePatc
   const current = await localSeoStore.load(wid);
   // Only a job in this process counts. A restart leaves active:true in the
   // saved progress, and honoring that flag skips the next Check rankings click.
-  if (runningJobs.has(wid)) {
+  if (!localSeoJobs.tryStart(wid)) {
     return {
       started: false,
       alreadyRunning: true,
@@ -350,20 +350,24 @@ async function startLocalSeoSyncAsync(workspaceId, { integrationEnv, profilePatc
   }
 
   const startedAt = new Date().toISOString();
-  runningJobs.add(wid);
-  await localSeoStore.save(wid, {
-    syncStatus: 'syncing',
-    profile: profilePatch || undefined,
-    syncProgress: {
-      active: true,
-      percent: 1,
-      phase: 'maps',
-      label: 'Starting update…',
-      error: null,
-      startedAt,
-      updatedAt: startedAt,
-    },
-  });
+  try {
+    await localSeoStore.save(wid, {
+      syncStatus: 'syncing',
+      profile: profilePatch || undefined,
+      syncProgress: {
+        active: true,
+        percent: 1,
+        phase: 'maps',
+        label: 'Starting update…',
+        error: null,
+        startedAt,
+        updatedAt: startedAt,
+      },
+    });
+  } catch (err) {
+    localSeoJobs.finish(wid);
+    throw err;
+  }
 
   setImmediate(() => {
     (async () => {
@@ -415,7 +419,7 @@ async function startLocalSeoSyncAsync(workspaceId, { integrationEnv, profilePatc
           /* ignore */
         }
       } finally {
-        runningJobs.delete(wid);
+        localSeoJobs.finish(wid);
       }
     })();
   });
