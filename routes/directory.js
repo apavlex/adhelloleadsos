@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const dbService = require('../services/database');
 const directoryStore = require('../services/directoryStore');
+const directoryEvents = require('../services/directoryEvents');
 const withWorkspace = require('../middleware/withWorkspace');
 const {
   buildDirectoryPagePrompt,
@@ -319,6 +320,7 @@ async function pageLocals(req, { shell = false } = {}) {
       leadFormUrlTemplate: token
         ? `${origin}/api/public/directory/${encodeURIComponent(token)}/businesses/{slug}/leads`
         : '',
+      eventsUrl: token ? `${origin}/api/public/directory/${encodeURIComponent(token)}/events` : '',
       workspaceName: (ws && ws.name) || 'Your workspace',
       inboxPending: true,
     };
@@ -342,6 +344,7 @@ async function pageLocals(req, { shell = false } = {}) {
   const leadFormUrlTemplate = token
     ? `${origin}/api/public/directory/${encodeURIComponent(token)}/businesses/{slug}/leads`
     : '';
+  const eventsUrl = token ? `${origin}/api/public/directory/${encodeURIComponent(token)}/events` : '';
   // Light list: skip re-normalize/toPublicReview* on every hydrate — that sync
   // work blocked the event loop and starved Reviews/Q&A inbox.json.
   const listings = directoryStore
@@ -357,6 +360,7 @@ async function pageLocals(req, { shell = false } = {}) {
     feedUrl,
     detailUrlTemplate,
     leadFormUrlTemplate,
+    eventsUrl,
     workspaceName: (ws && ws.name) || 'Your workspace',
     inboxPending: false,
   };
@@ -475,6 +479,7 @@ router.get('/page-prompt.txt', async (req, res, next) => {
       feedUrl: locals.feedUrl,
       detailUrlTemplate: locals.detailUrlTemplate,
       leadFormUrlTemplate: locals.leadFormUrlTemplate,
+      eventsUrl: locals.eventsUrl,
     });
     res.type('text/plain').send(prompt);
   } catch (e) {
@@ -494,6 +499,7 @@ router.get('/inbox.json', async (req, res, next) => {
       feedUrl: locals.feedUrl,
       detailUrlTemplate: locals.detailUrlTemplate,
       leadFormUrlTemplate: locals.leadFormUrlTemplate,
+      eventsUrl: locals.eventsUrl,
     });
   } catch (e) {
     if (isSqliteBusyError(e)) {
@@ -502,6 +508,22 @@ router.get('/inbox.json', async (req, res, next) => {
         pending: true,
         error: 'Directory temporarily busy — retrying…',
       });
+    }
+    next(e);
+  }
+});
+
+router.get('/activity.json', async (req, res, next) => {
+  try {
+    const bundle = await directoryStore.load(req.workspaceId, { normalize: false });
+    const nameBySlug = new Map();
+    directoryStore.listListings(bundle, { light: true }).forEach((row) => {
+      if (row && row.slug) nameBySlug.set(String(row.slug).toLowerCase(), row.name || row.slug);
+    });
+    return res.json({ success: true, ...directoryEvents.present(req.workspaceId, nameBySlug) });
+  } catch (e) {
+    if (isSqliteBusyError(e)) {
+      return res.status(503).json({ success: false, pending: true, error: 'Directory activity is busy — retrying…' });
     }
     next(e);
   }

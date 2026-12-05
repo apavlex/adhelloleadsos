@@ -33,6 +33,7 @@ function buildDirectoryPagePrompt({
   feedUrl,
   detailUrlTemplate,
   leadFormUrlTemplate,
+  eventsUrl,
   accentHint,
 } = {}) {
   const site =
@@ -48,6 +49,9 @@ function buildDirectoryPagePrompt({
   const leadForm =
     clean(leadFormUrlTemplate, 500) ||
     '[SAVE SETTINGS ON SEO → Directory TO GET LEAD FORM URL TEMPLATE]';
+  const events =
+    clean(eventsUrl, 500) ||
+    '[SAVE SETTINGS ON SEO → Directory TO GET EVENTS URL]';
   const accent =
     clean(accentHint, 80) ||
     'match the existing site; if starting fresh use warm gold / tan on off-white cream (not purple)';
@@ -108,6 +112,14 @@ This site is a frontend only. Content is curated per workspace in Leads OS → S
    Success (201): { success, routed, app_url, review_page_url, message, business }
    - When routed is true, AdHello notified that business in their Reviews app (inbox + phone push) and app_url opens the lead there.
    - Show the visitor a thank-you; do not redirect them into the contractor’s private Reviews app.
+
+4) Site activity — page visits and listing claims
+   POST ${events}
+   CORS is open. Body JSON:
+   { "type": "page_view" | "listing_claim", "path": "/directory/acme", "slug": "acme", "title": "Acme Roofing" }
+   - On each directory page load (index and each business page), POST type "page_view". path is the page path. slug is set on a business page.
+   - When a business claims a listing, POST type "listing_claim" with that listing’s slug.
+   Success (201): { success: true }. One page_view per real page load. Do not poll this URL.
 
 ## SEO (critical — AI Studio SSR)
 - Use AI Studio SSR / server functions so HTML is rendered on the server (not client-only paint).
