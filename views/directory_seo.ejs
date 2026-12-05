@@ -13,6 +13,9 @@
     .dseo-subtabs a.active { color: #0f172a; font-weight: 650; }
     .dseo-page-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
     .dseo-page-sub { margin-top: 4px; font-size: 14px; color: #64748b; max-width: 40rem; }
+    .dseo-setup { margin-top: 18px; max-width: 36rem; }
+    .dseo-setup-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+    .dseo-setup-row .dseo-field { flex: 1; min-width: 0; }
     .dseo-search { display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 8px 8px 8px 14px; margin: 16px 0; }
     .dseo-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; }
     .dseo-search button, .dseo-btn { background: #2563eb; color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 650; }
@@ -138,18 +141,37 @@
         <div id="dseoStatus" class="hidden mb-4 rounded-2xl border border-brand-border/60 px-4 py-3 text-sm"></div>
 
         <% if (!project && tab !== 'local') { %>
-        <div class="dseo-card" style="max-width: 32rem;">
-          <h2 class="dseo-page-title" style="font-size: 22px;">Add a site</h2>
-          <p class="dseo-page-sub mb-4">Create a project for the public directory domain. Refreshes use the DataForSEO login already in Integrations.</p>
-          <form id="dseoCreate" class="space-y-3">
-            <input name="domain" value="<%= _directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" />
-            <div class="grid grid-cols-2 gap-2">
-              <input name="locationCode" value="2840" class="dseo-field" aria-label="Location code" />
-              <input name="languageCode" value="en" class="dseo-field" aria-label="Language" />
-            </div>
-            <button type="submit" class="dseo-btn">Create project</button>
-          </form>
-        </div>
+        <% const _emptyPages = {
+          overview: ['Dashboard', 'Search demand, Search Console, and site health for this directory.'],
+          keywords: ['Keyword Research', 'See how often people search, and who already ranks.'],
+          competitors: ['Domain Overview', 'Find rivals and the keywords they rank for.'],
+          backlinks: ['Backlinks', 'Sites that link to this directory.'],
+          prompts: ['Prompt Research', 'Questions people ask, and how often AI mentions this site.'],
+          visibility: ['Prompt Research', 'Questions people ask, and how often AI mentions this site.'],
+          explorer: ['Prompt Explorer', 'Ask a question and see whether the directory is mentioned or cited.'],
+          tracking: ['Prompt Tracking', 'Answers already checked for this directory.'],
+          console: ['GSC Insights', 'Queries from Google Search Console for the last 28 days.'],
+          ranks: ['Rank Tracking', 'Positions for the keywords you save.'],
+          saved: ['Saved Keywords', 'Keywords this directory keeps for rank checks.'],
+          audit: ['Site Audit', 'Titles, descriptions, and headings on the directory.'],
+          report: ['Reports', 'A snapshot of keywords, ranks, backlinks, and Search Console.'],
+          links: ['Context', 'The directory URL, listing pages, and the leads tied to them.'],
+          agent: ['Agent setup', 'Use this workspace from ChatGPT, Claude, or GoHighLevel.'],
+          settings: ['Project settings', 'The domain Directory SEO tracks.'],
+        }; %>
+        <% const _empty = _emptyPages[tab] || _emptyPages.overview; %>
+        <h1 class="dseo-page-title"><%= _empty[0] %></h1>
+        <p class="dseo-page-sub"><%= _empty[1] %></p>
+        <form id="dseoCreate" class="dseo-card dseo-setup">
+          <h3>Save the directory site</h3>
+          <p class="dseo-muted" style="margin-top: 6px;">This page uses that domain. A directory URL already on the account is filled in here.</p>
+          <div class="dseo-setup-row">
+            <input name="domain" value="<%= _directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" aria-label="Directory domain" />
+            <input type="hidden" name="locationCode" value="2840" />
+            <input type="hidden" name="languageCode" value="en" />
+            <button type="submit" class="dseo-btn">Save site</button>
+          </div>
+        </form>
         <% } else if (project) { %>
         <% if (project.warnings && project.warnings.length) { %>
         <div class="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
