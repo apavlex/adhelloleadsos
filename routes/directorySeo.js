@@ -17,14 +17,25 @@ const { getPublicBaseUrl } = require('../lib/publicBaseUrl');
 const router = express.Router();
 const gscCallback = express.Router();
 
-const TABS = ['overview', 'keywords', 'ranks', 'backlinks', 'competitors', 'audit', 'console', 'visibility', 'prompts', 'links', 'report'];
+const TABS = [
+  'overview', 'keywords', 'ranks', 'backlinks', 'competitors', 'audit',
+  'console', 'visibility', 'prompts', 'links', 'report',
+  'explorer', 'tracking', 'saved', 'agent', 'settings',
+];
+const TAB_ALIASES = {
+  dashboard: 'overview',
+  domain: 'competitors',
+  gsc: 'console',
+  context: 'links',
+};
 
 function hostFrom(raw) {
   return dataForSeo.hostFromWebsite(raw);
 }
 
 function safeTab(raw) {
-  const tab = String(raw || 'overview');
+  const requested = String(raw || 'overview');
+  const tab = TAB_ALIASES[requested] || requested;
   return TABS.includes(tab) ? tab : 'overview';
 }
 
@@ -395,3 +406,4 @@ gscCallback.get('/callback', async (req, res) => {
 
 module.exports = router;
 module.exports.gscCallback = gscCallback;
+module.exports.safeTab = safeTab;

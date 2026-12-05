@@ -23,6 +23,7 @@ const {
 const { mergeKeywords, auditUrls, refreshSection } = require('../services/directorySeoSync');
 const { toPublic, publicGsc } = require('../services/directorySeoStore');
 const { pickSite, siteMatchesDomain, buildAuthUrl } = require('../services/directorySeoGsc');
+const { safeTab } = require('../routes/directorySeo');
 
 describe('directory SEO parse', () => {
   test('builds index and listing links from directory settings', () => {
@@ -266,5 +267,19 @@ describe('directory SEO research and sync', () => {
       () => refreshSection({ domain: 'example.com' }, 'billing', { dfs: { isConfigured: () => true }, persist: false }),
       (err) => err.code === 'BAD_SECTION'
     );
+  });
+});
+
+describe('directory SEO tabs', () => {
+  test('keeps older tab names and the OpenSEO aliases', () => {
+    assert.equal(safeTab('overview'), 'overview');
+    assert.equal(safeTab('dashboard'), 'overview');
+    assert.equal(safeTab('domain'), 'competitors');
+    assert.equal(safeTab('gsc'), 'console');
+    assert.equal(safeTab('context'), 'links');
+    assert.equal(safeTab('explorer'), 'explorer');
+    assert.equal(safeTab('saved'), 'saved');
+    assert.equal(safeTab('nope'), 'overview');
+    assert.equal(safeTab(''), 'overview');
   });
 });

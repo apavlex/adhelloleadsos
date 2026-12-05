@@ -2,171 +2,473 @@
 <html lang="en">
 <head>
   <%- include('partials/head') %>
+  <style>
+    .dseo-app { display: flex; align-items: stretch; gap: 0; min-height: calc(100vh - 5.5rem); margin-top: -0.5rem; color: #0f172a; }
+    html.dark .dseo-app, html.dark .dseo-app .dseo-card, html.dark .dseo-app .dseo-banner, html.dark .dseo-app .dseo-search, html.dark .dseo-app .dseo-field { color: #0f172a; }
+    html.dark .dseo-app .dseo-muted, html.dark .dseo-app .dseo-group, html.dark .dseo-app .dseo-page-sub { color: #64748b; }
+    .dseo-side { width: 232px; flex: none; background: #e7edf5; border-radius: 18px; padding: 14px 10px 18px; color: #1e293b; }
+    .dseo-brand { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; padding: 4px 8px 10px; }
+    .dseo-switch { display: flex; gap: 6px; align-items: center; margin-bottom: 14px; }
+    .dseo-switch select, .dseo-switch .dseo-domain {
+      flex: 1; min-width: 0; background: #fff; border: 1px solid #d7dee8; border-radius: 10px;
+      padding: 8px 10px; font-size: 13px; font-weight: 600; color: #0f172a;
+    }
+    .dseo-gear { width: 34px; height: 34px; border-radius: 10px; border: 1px solid #d7dee8; background: #fff; display: flex; align-items: center; justify-content: center; color: #475569; }
+    .dseo-gear.active, .dseo-gear:hover { color: #0f172a; border-color: #94a3b8; }
+    .dseo-group { margin: 14px 8px 6px; font-size: 12px; color: #64748b; }
+    .dseo-link { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 7px 8px; font-size: 13.5px; font-weight: 500; color: #334155; }
+    .dseo-link svg { width: 16px; height: 16px; flex: none; }
+    .dseo-link:hover { background: rgba(255,255,255,0.55); }
+    .dseo-link.active { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,0.06); }
+    .dseo-main { flex: 1; min-width: 0; padding: 4px 4px 28px 22px; }
+    .dseo-top { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; flex-wrap: wrap; }
+    .dseo-top-domain { font-size: 14px; font-weight: 650; }
+    .dseo-subtabs { display: flex; gap: 16px; font-size: 14px; color: #64748b; }
+    .dseo-subtabs a.active { color: #0f172a; font-weight: 650; }
+    .dseo-page-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
+    .dseo-page-sub { margin-top: 4px; font-size: 14px; color: #64748b; max-width: 40rem; }
+    .dseo-search { display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 8px 8px 8px 14px; margin: 16px 0; }
+    .dseo-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; }
+    .dseo-search button, .dseo-btn { background: #2563eb; color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 650; }
+    .dseo-btn.ghost { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .dseo-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+    .dseo-card { background: #fff; border: 1px solid #e6ebf2; border-radius: 16px; padding: 18px 18px 16px; }
+    .dseo-card h2, .dseo-card h3 { font-size: 15px; font-weight: 700; }
+    .dseo-muted { color: #64748b; font-size: 13px; }
+    .dseo-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #eef2f6; font-size: 14px; }
+    .dseo-steps details { border-top: 1px solid #eef2f6; padding: 12px 0; }
+    .dseo-steps summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+    .dseo-banner { display: flex; justify-content: space-between; gap: 12px; align-items: center; background: #fff; border: 1px solid #e6ebf2; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+    .dseo-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .dseo-kpi-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 10px; }
+    .dseo-table { width: 100%; font-size: 14px; }
+    .dseo-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; padding: 8px 8px 8px 0; }
+    .dseo-table td { padding: 8px 8px 8px 0; border-top: 1px solid #eef2f6; }
+    .dseo-field { width: 100%; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 14px; background: #fff; }
+    @media (max-width: 960px) {
+      .dseo-app { flex-direction: column; }
+      .dseo-side { width: 100%; }
+      .dseo-main { padding: 16px 0 0; }
+      .dseo-grid, .dseo-kpis { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body class="bg-brand-bg min-h-screen text-brand-dark dark:text-white overflow-x-hidden">
   <%- include('partials/navbar') %>
-  <main class="max-wide px-6 py-8 md:py-12">
-    <header class="mb-6 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-      <div>
-        <p class="text-[10px] font-black uppercase tracking-widest text-brand-yellow mb-2">Directory SEO · same DataForSEO account</p>
-        <h1 class="font-display font-extrabold text-3xl md:text-4xl tracking-tight">Directory SEO</h1>
-        <p class="text-sm text-brand-muted dark:text-slate-400 mt-2 max-w-2xl">
-          Site audit, keywords, rank tracking, backlinks, competitors, Search Console, and AI visibility for the public directory. Directories, leads, and outreach stay the system of record. This uses the workspace DataForSEO login — not a second billing account, and not the hosted OpenSEO app.
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <a href="/directory" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2 text-[10px] font-black uppercase tracking-widest">Directory</a>
-        <a href="/leads/find" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2 text-[10px] font-black uppercase tracking-widest">Find leads</a>
-        <a href="/outreach" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2 text-[10px] font-black uppercase tracking-widest">Outreach</a>
-      </div>
-    </header>
-
-    <%- include('partials/seo_local_rank_nav') %>
-
-    <% if (!dfsReady) { %>
-    <div class="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-950 dark:text-amber-100">
-      Connect DataForSEO under <a class="underline font-semibold" href="/workspace/integrations#integration-dataforseo">Workspace → Integrations</a> before refreshing SEO data. Search Console connects separately with Google.
-    </div>
-    <% } %>
-    <% if (flashError) { %>
-    <div class="mb-6 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm"><%= flashError %></div>
-    <% } %>
-    <% if (flashOk === 'gsc') { %>
-    <div class="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">Search Console connected. Run a Search Console refresh to pull the last 28 days.</div>
-    <% } %>
-
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-      <section class="xl:col-span-1 space-y-4">
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <h2 class="font-display font-bold text-lg mb-1">Directory</h2>
-          <p class="text-sm text-brand-muted mb-3"><%= directory.businessName || directory.pageTitle || 'Workspace directory' %></p>
-          <dl class="text-sm space-y-1">
-            <div class="flex justify-between gap-3"><dt class="text-brand-muted">Live URL</dt><dd class="font-medium truncate"><%= directory.pageUrl || 'Not set' %></dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-brand-muted">Listings</dt><dd class="font-medium"><%= directory.publishedCount %> published / <%= directory.listingCount %></dd></div>
-          </dl>
-        </div>
-
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <h2 class="font-display font-bold text-lg mb-3">New project</h2>
-          <form id="dseoCreate" class="space-y-3">
-            <div>
-              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Domain</label>
-              <input name="domain" value="<%= directory.pageUrl || '' %>" placeholder="flooringquote.com" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Location</label>
-                <input name="locationCode" value="2840" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Language</label>
-                <input name="languageCode" value="en" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
-              </div>
-            </div>
-            <button type="submit" class="btn-pill btn-primary w-full py-2.5 text-[10px] font-black uppercase tracking-widest">Create project</button>
-          </form>
-        </div>
-
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <h2 class="font-display font-bold text-lg mb-3">Projects</h2>
-          <% const _projects = Array.isArray(projects) ? projects : []; %>
-          <% if (!_projects.length) { %>
-          <p class="text-sm text-brand-muted">No directory SEO projects yet.</p>
-          <% } else { %>
-          <ul class="space-y-2">
+  <main class="max-wide px-4 md:px-6 py-4">
+    <% const _projects = Array.isArray(projects) ? projects : []; %>
+    <% const _base = project ? ('/directory-seo/' + encodeURIComponent(project.id)) : '/directory-seo'; %>
+    <% function dseoHref(id) { return _base + '?tab=' + id; } %>
+    <% const _nav = [
+      { group: 'Overview', items: [{ id: 'overview', label: 'Dashboard' }] },
+      { group: 'Research', items: [
+        { id: 'keywords', label: 'Keyword Research' },
+        { id: 'competitors', label: 'Domain Overview' },
+        { id: 'backlinks', label: 'Backlinks' },
+      ]},
+      { group: 'AI Visibility', items: [
+        { id: 'prompts', label: 'Prompt Research' },
+        { id: 'explorer', label: 'Prompt Explorer' },
+        { id: 'tracking', label: 'Prompt Tracking' },
+      ]},
+      { group: 'My Site', items: [
+        { id: 'console', label: 'GSC Insights' },
+        { id: 'ranks', label: 'Rank Tracking' },
+        { id: 'local', label: 'Local SEO', href: '/local-seo' },
+        { id: 'saved', label: 'Saved Keywords' },
+        { id: 'audit', label: 'Site Audit' },
+      ]},
+      { group: 'AI Tools', items: [
+        { id: 'report', label: 'Reports' },
+        { id: 'links', label: 'Context' },
+        { id: 'agent', label: 'Agent setup' },
+      ]},
+    ]; %>
+    <div class="dseo-app">
+      <aside class="dseo-side" aria-label="SEO">
+        <div class="dseo-brand">SEO</div>
+        <div class="dseo-switch">
+          <% if (_projects.length) { %>
+          <select aria-label="Project" onchange="if (this.value) window.location.href = this.value">
             <% _projects.forEach(function (p) { %>
-            <li>
-              <a href="/directory-seo/<%= encodeURIComponent(p.id) %>?tab=<%= tab %>" class="block rounded-xl border <%= project && project.id === p.id ? 'border-brand-yellow/50 bg-brand-yellow/10' : 'border-brand-border/50 dark:border-white/10' %> px-3 py-2">
-                <div class="font-semibold text-sm"><%= p.domain %></div>
-                <div class="text-[11px] text-brand-muted"><%= p.syncStatus || 'new' %><% if (p.audit && p.audit.score != null) { %> · audit <%= p.audit.score %><% } %></div>
-              </a>
-            </li>
+            <option value="/directory-seo/<%= encodeURIComponent(p.id) %>?tab=<%= tab %>" <%= project && project.id === p.id ? 'selected' : '' %>><%= p.domain %></option>
             <% }) %>
-          </ul>
+          </select>
+          <% } else { %>
+          <div class="dseo-domain">Add a site</div>
           <% } %>
+          <a class="dseo-gear <%= tab === 'settings' ? 'active' : '' %>" href="<%= dseoHref('settings') %>" title="Project settings" aria-label="Project settings">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </a>
         </div>
-      </section>
-
-      <section class="xl:col-span-2 space-y-4">
-        <% if (!project) { %>
-        <div class="rounded-2xl border border-dashed border-brand-border/70 dark:border-white/15 p-10 text-center text-brand-muted">
-          Create a project for the directory domain. Each refresh button runs one DataForSEO section on the account already connected in Integrations.
-        </div>
-        <% } else { %>
-        <nav class="flex flex-wrap gap-2" aria-label="Directory SEO sections">
-          <% ['overview','keywords','ranks','backlinks','competitors','audit','console','visibility','prompts','links','report'].forEach(function (name) { %>
-          <a href="/directory-seo/<%= encodeURIComponent(project.id) %>?tab=<%= name %>" class="btn-pill px-3 py-1.5 text-[10px] font-black uppercase tracking-widest <%= tab === name ? 'btn-primary' : 'border border-brand-border dark:border-white/20' %>"><%= name === 'prompts' ? 'Prompt Explorer' : name === 'visibility' ? 'AI visibility' : name %></a>
+        <nav>
+          <% _nav.forEach(function (group) { %>
+          <div class="dseo-group"><%= group.group %></div>
+          <% group.items.forEach(function (item) { %>
+          <% const _icon = {
+            overview: 'M4 5h7v7H4V5zm9 0h7v4h-7V5zM4 14h7v5H4v-5zm9-3h7v8h-7v-8z',
+            keywords: 'M11 5a6 6 0 100 12 6 6 0 000-12zm7 16l-3.5-3.5',
+            competitors: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+            backlinks: 'M10 13a5 5 0 007.1.1l1.4-1.4a5 5 0 00-7.1-7.1L10 6M14 11a5 5 0 00-7.1-.1L5.5 12.3a5 5 0 007.1 7.1L14 18',
+            prompts: 'M8 10h8M8 14h5M6 4h12a2 2 0 012 2v9a2 2 0 01-2 2H9l-4 3V6a2 2 0 012-2z',
+            explorer: 'M8 10h.01M12 10h.01M16 10h.01M6 18l2.2-2.2A8 8 0 116 6',
+            tracking: 'M4 16l5-5 3 3 7-7',
+            console: 'M7 8h10M7 12h6M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z',
+            ranks: 'M4 19V9m5 10V5m5 14v-6m5 6V8',
+            local: 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zM12 11.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
+            saved: 'M7 4h10a1 1 0 011 1v15l-6-3-6 3V5a1 1 0 011-1z',
+            audit: 'M9 4h6l1 2h3a1 1 0 011 1v12a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h3l1-2z',
+            report: 'M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5',
+            links: 'M12 6V4m0 16v-2M6 12H4m16 0h-2M7 7l1.4 1.4M15.6 15.6L17 17M17 7l-1.4 1.4M8.4 15.6L7 17',
+            agent: 'M8 9l-3 3 3 3M16 9l3 3-3 3M13 7l-2 10',
+          }[item.id] || 'M4 7h16M4 12h16M4 17h10'; %>
+          <a class="dseo-link <%= !item.href && tab === item.id ? 'active' : '' %>" href="<%= item.href || dseoHref(item.id) %>">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="<%= _icon %>"/></svg>
+            <span><%= item.label %></span>
+          </a>
+          <% }) %>
           <% }) %>
         </nav>
+      </aside>
 
-        <div id="dseoStatus" class="hidden rounded-2xl border border-brand-border/60 px-4 py-3 text-sm"></div>
+      <section class="dseo-main">
+        <% if (flashError) { %>
+        <div class="mb-4 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm"><%= flashError %></div>
+        <% } %>
+        <% if (flashOk === 'gsc') { %>
+        <div class="mb-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">Search Console connected. Open GSC Insights and refresh to pull the last 28 days.</div>
+        <% } %>
+        <div id="dseoStatus" class="hidden mb-4 rounded-2xl border border-brand-border/60 px-4 py-3 text-sm"></div>
+
+        <% if (!project) { %>
+        <div class="dseo-card" style="max-width: 32rem;">
+          <h2 class="dseo-page-title" style="font-size: 22px;">Add a site</h2>
+          <p class="dseo-page-sub mb-4">Create a project for the public directory domain. Refreshes use the DataForSEO login already in Integrations.</p>
+          <form id="dseoCreate" class="space-y-3">
+            <input name="domain" value="<%= directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" />
+            <div class="grid grid-cols-2 gap-2">
+              <input name="locationCode" value="2840" class="dseo-field" aria-label="Location code" />
+              <input name="languageCode" value="en" class="dseo-field" aria-label="Language" />
+            </div>
+            <button type="submit" class="dseo-btn">Create project</button>
+          </form>
+        </div>
+        <% } else { %>
         <% if (project.warnings && project.warnings.length) { %>
-        <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
+        <div class="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
           <% project.warnings.forEach(function (w) { %><div><%= w %></div><% }) %>
         </div>
         <% } %>
 
         <% if (tab === 'overview' || tab === 'report') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <div class="flex items-center justify-between gap-3 mb-4">
-            <h2 class="font-display font-bold text-lg"><%= project.domain %></h2>
-            <button type="button" id="dseoRefreshAll" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Refresh all sections</button>
+        <% const _gscOn = project.gsc && project.gsc.connected; %>
+        <% const _gscTotals = (project.gscReport && project.gscReport.totals) || null; %>
+        <% const _kwVol = (project.keywords || []).reduce(function (sum, k) { return sum + (Number(k.searchVolume) || 0); }, 0); %>
+        <% const _issues = []; %>
+        <% ((project.audit && project.audit.pages) || []).forEach(function (page) { (page.issues || []).forEach(function (issue) { if (_issues.length < 4 && issue && issue.label) _issues.push(issue.label); }); }); %>
+        <% const _steps = [
+          { title: 'Explore a competitor', detail: 'Find rivals and the keywords they rank for.', done: (project.competitors || []).length > 0, href: dseoHref('competitors') },
+          { title: 'Get keyword ideas', detail: 'See how often people search, and who ranks today.', done: (project.keywords || []).length > 0, href: dseoHref('keywords') },
+          { title: 'Connect your AI agent', detail: 'Use this workspace from ChatGPT, Claude, or GoHighLevel.', done: false, href: dseoHref('agent') },
+          { title: 'Connect Search Console', detail: 'See the queries that already bring clicks.', done: !!_gscOn, href: dseoHref('console') },
+          { title: 'Run a site audit', detail: 'Check titles, descriptions, and headings on the directory.', done: project.audit && project.audit.score != null, href: dseoHref('audit') },
+        ]; %>
+        <% const _done = _steps.filter(function (s) { return s.done; }).length; %>
+        <div class="dseo-top">
+          <div class="dseo-top-domain"><%= project.domain %></div>
+          <nav class="dseo-subtabs" aria-label="Dashboard sections">
+            <a class="<%= tab === 'overview' ? 'active' : '' %>" href="<%= dseoHref('overview') %>">Overview</a>
+            <a href="<%= dseoHref('keywords') %>">Keywords</a>
+            <a href="<%= dseoHref('backlinks') %>">Backlinks</a>
+          </nav>
+          <a class="ml-auto text-sm text-slate-500" href="<%= dseoHref('settings') %>">Project settings</a>
+        </div>
+        <% if (!dfsReady) { %>
+        <p class="dseo-muted mb-3">Connect DataForSEO under <a class="underline" href="/workspace/integrations#integration-dataforseo">Workspace → Integrations</a> before refreshing. Search Console connects with Google.</p>
+        <% } %>
+        <% if (tab === 'overview') { %>
+        <div class="dseo-banner">
+          <div>
+            <div class="font-semibold">Use this SEO workspace in ChatGPT, Claude, or GoHighLevel</div>
+            <div class="dseo-muted">Research keywords and audit the site from the assistant you already use.</div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <a class="dseo-btn ghost" href="<%= dseoHref('agent') %>">Agent setup</a>
+        </div>
+        <div class="dseo-card dseo-steps mb-4">
+          <div class="dseo-kpi-title"><span>Get started</span><span class="dseo-muted"><%= _done %> of <%= _steps.length %> completed</span></div>
+          <% _steps.forEach(function (step) { %>
+          <details>
+            <summary><%= step.done ? '✓ ' : '' %><%= step.title %></summary>
+            <p class="dseo-muted mt-1"><%= step.detail %> <a class="underline" href="<%= step.href %>">Open</a></p>
+          </details>
+          <% }) %>
+        </div>
+        <div class="dseo-kpis">
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><span>Google Search Console</span><a class="dseo-muted" href="<%= dseoHref('console') %>">Open</a></div>
+            <% if (_gscTotals) { %>
+            <div class="text-2xl font-bold"><%= _gscTotals.clicks %> clicks</div>
+            <p class="dseo-muted"><%= _gscTotals.impressions %> impressions · CTR <%= Math.round(Number(_gscTotals.ctr || 0) * 1000) / 10 %>%</p>
+            <% } else if (_gscOn) { %>
+            <p class="dseo-muted">Connected. Refresh GSC Insights to load the last 28 days.</p>
+            <% } else { %>
+            <p class="dseo-muted mb-3">See how people find you on Google.</p>
+            <a class="dseo-btn" href="/directory-seo/<%= encodeURIComponent(project.id) %>/gsc/start">Connect</a>
+            <% } %>
+          </div>
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><span>Organic demand</span><a class="dseo-muted" href="<%= dseoHref('keywords') %>">Keywords</a></div>
+            <% if (_kwVol) { %>
+            <div class="text-2xl font-bold"><%= _kwVol.toLocaleString() %></div>
+            <p class="dseo-muted">Monthly searches across stored keywords. This is keyword research, not a Google Analytics property.</p>
+            <% } else { %>
+            <p class="dseo-muted mb-3">Run keyword research to see how often people search for this site.</p>
+            <a class="dseo-btn" href="<%= dseoHref('keywords') %>">Research keywords</a>
+            <% } %>
+          </div>
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><span>Site health</span><a class="dseo-muted" href="<%= dseoHref('audit') %>">Review issues</a></div>
+            <% if (project.audit && project.audit.score != null) { %>
+            <div class="text-2xl font-bold mb-2"><%= project.audit.score %></div>
+            <% _issues.forEach(function (label) { %><div class="dseo-row"><span><%= label %></span></div><% }) %>
+            <% if (!_issues.length) { %><p class="dseo-muted">No flagged issues on the last audit.</p><% } %>
+            <% } else { %>
+            <p class="dseo-muted">Audit the homepage and published listing pages.</p>
+            <% } %>
+          </div>
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><span>Backlinks</span><a class="dseo-muted" href="<%= dseoHref('backlinks') %>">View backlinks</a></div>
+            <% const _bl = project.backlinksSummary || {}; %>
+            <% if (_bl.backlinks || _bl.referringDomains) { %>
+            <div class="text-2xl font-bold"><%= _bl.referringDomains || 0 %></div>
+            <p class="dseo-muted">Referring domains · <%= _bl.backlinks || 0 %> backlinks</p>
+            <% } else { %>
+            <p class="dseo-muted">No backlink snapshot yet.</p>
+            <% } %>
+          </div>
+        </div>
+        <div class="mt-4">
+          <button type="button" id="dseoRefreshAll" class="dseo-btn ghost">Refresh all sections</button>
+        </div>
+        <% } else { %>
+        <div class="dseo-card">
+          <div class="dseo-kpi-title"><h2>Reports</h2></div>
+          <p class="dseo-muted mb-3">Built from the last saved refresh.</p>
+          <div class="dseo-kpis">
             <% (report.sections || []).forEach(function (s) { %>
-            <a href="/directory-seo/<%= encodeURIComponent(project.id) %>?tab=<%= s.id === 'console' ? 'console' : s.id === 'leads' ? 'links' : s.id %>" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-3 hover:border-brand-yellow/40">
-              <div class="text-[10px] font-black uppercase tracking-widest text-brand-muted"><%= s.title %></div>
-              <div class="font-display font-bold text-2xl mt-1"><%= s.score != null ? s.score : (s.count != null ? s.count : (s.connected ? 'On' : '—')) %></div>
-              <div class="text-xs text-brand-muted mt-1"><%= s.detail || '' %></div>
+            <a href="<%= dseoHref(s.id === 'console' ? 'console' : s.id === 'leads' ? 'links' : s.id) %>" class="dseo-card" style="display:block">
+              <div class="dseo-muted"><%= s.title %></div>
+              <div class="text-2xl font-bold mt-1"><%= s.score != null ? s.score : (s.count != null ? s.count : (s.connected ? 'On' : '—')) %></div>
+              <div class="dseo-muted mt-1"><%= s.detail || '' %></div>
             </a>
             <% }) %>
           </div>
-          <% if (tab === 'report') { %>
-          <p class="text-xs text-brand-muted mt-4">Report is built from the last saved refresh. CSV exports: <a class="underline" href="/directory-seo/<%= encodeURIComponent(project.id) %>/export.csv?section=keywords">keywords</a>, <a class="underline" href="/directory-seo/<%= encodeURIComponent(project.id) %>/export.csv?section=ranks">ranks</a>, <a class="underline" href="/directory-seo/<%= encodeURIComponent(project.id) %>/export.csv?section=audit">audit</a>, <a class="underline" href="/directory-seo/<%= encodeURIComponent(project.id) %>/export.csv?section=gsc">Search Console</a>.</p>
-          <% } %>
+          <p class="dseo-muted mt-4">CSV: <a class="underline" href="<%= _base %>/export.csv?section=keywords">keywords</a>, <a class="underline" href="<%= _base %>/export.csv?section=ranks">ranks</a>, <a class="underline" href="<%= _base %>/export.csv?section=audit">audit</a>, <a class="underline" href="<%= _base %>/export.csv?section=gsc">Search Console</a>.</p>
         </div>
+        <% } %>
         <% } %>
 
         <% if (tab === 'keywords') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <h2 class="font-display font-bold text-lg">Keyword research</h2>
-            <button type="button" data-section="keywords" class="dseo-refresh btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Refresh keywords</button>
+        <h1 class="dseo-page-title">Keyword Research</h1>
+        <p class="dseo-page-sub">Find keyword ideas, how often people search for them, and who ranks today.</p>
+        <form id="dseoKeywordSearch" class="dseo-search">
+          <input name="q" placeholder="Enter a keyword, or a pattern like best * for dogs" />
+          <span class="dseo-muted">United States</span>
+          <button type="submit">Search</button>
+        </form>
+        <div class="dseo-grid">
+          <div class="dseo-card">
+            <h3>Try a search</h3>
+            <% ['best local businesses', (project.domain || 'your site') + ' services', 'how to choose a contractor'].forEach(function (example) { %>
+            <button type="button" class="dseo-row w-full text-left dseo-example" data-q="<%= example %>"><span><%= example %></span><span>→</span></button>
+            <% }) %>
           </div>
-          <% const kws = project.keywords || []; %>
-          <% if (!kws.length) { %><p class="text-sm text-brand-muted">No keywords stored yet.</p><% } else { %>
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-              <thead><tr class="text-left text-[10px] uppercase tracking-widest text-brand-muted"><th class="py-2">Keyword</th><th>Volume</th><th>Pos</th><th>KD</th></tr></thead>
+          <div class="dseo-card">
+            <h3>Suggested for your site</h3>
+            <% if (!(project.keywords || []).length) { %>
+            <p class="dseo-muted mt-3">We need a search before this fills in. Search uses the workspace DataForSEO account.</p>
+            <button type="button" data-section="keywords" class="dseo-refresh dseo-btn mt-3">Refresh keywords</button>
+            <% } else { %>
+            <table class="dseo-table mt-2">
+              <thead><tr><th>Keyword</th><th>Volume</th><th>Pos</th><th>KD</th></tr></thead>
               <tbody>
-                <% kws.slice(0, 40).forEach(function (k) { %>
-                <tr class="border-t border-brand-border/40 dark:border-white/10"><td class="py-2 pr-3"><%= k.keyword %></td><td><%= k.searchVolume || 0 %></td><td><%= k.position || '—' %></td><td><%= k.keywordDifficulty == null ? '—' : k.keywordDifficulty %></td></tr>
+                <% (project.keywords || []).slice(0, 12).forEach(function (k) { %>
+                <tr><td><%= k.keyword %></td><td><%= k.searchVolume || 0 %></td><td><%= k.position || '—' %></td><td><%= k.keywordDifficulty == null ? '—' : k.keywordDifficulty %></td></tr>
                 <% }) %>
               </tbody>
             </table>
+            <% } %>
           </div>
+        </div>
+        <% } %>
+
+        <% if (tab === 'competitors') { %>
+        <h1 class="dseo-page-title">Domain Overview</h1>
+        <p class="dseo-page-sub">See what brings a site its search traffic.</p>
+        <form id="dseoDomainSearch" class="dseo-search">
+          <input name="domain" value="<%= project.domain %>" />
+          <span class="dseo-muted">United States</span>
+          <button type="submit">Search</button>
+        </form>
+        <div class="dseo-grid">
+          <div class="dseo-card">
+            <h3>What a lookup shows</h3>
+            <div class="dseo-row"><span><strong>Organic traffic</strong><br><span class="dseo-muted">Estimated visits a month from Google, and how many keywords rank</span></span></div>
+            <div class="dseo-row"><span><strong>Top keywords</strong><br><span class="dseo-muted">Each keyword’s rank, traffic, volume and ranking page</span></span></div>
+            <div class="dseo-row"><span><strong>Top pages</strong><br><span class="dseo-muted">The pages that bring the most traffic, and their keywords</span></span></div>
+            <% (project.competitorGaps || []).slice(0, 8).forEach(function (g) { %>
+            <div class="dseo-row"><span><%= g.keyword %></span><span class="dseo-muted">pos <%= g.position || '—' %> · <%= g.volume || 0 %></span></div>
+            <% }) %>
+          </div>
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><h3>Your site and competitors</h3><button type="button" data-section="competitors" class="dseo-refresh dseo-btn ghost">Refresh</button></div>
+            <div class="dseo-row"><span><%= project.domain %></span><span class="dseo-muted">Your website</span></div>
+            <% (project.competitors || []).forEach(function (c) { %>
+            <div class="dseo-row"><span><%= c.domain %><% if (c.platform) { %> <span class="dseo-muted">platform</span><% } %></span><span class="dseo-muted"><%= c.intersections || 0 %> shared</span></div>
+            <% }) %>
+          </div>
+        </div>
+        <% } %>
+
+        <% if (tab === 'backlinks') { %>
+        <h1 class="dseo-page-title">Backlinks</h1>
+        <p class="dseo-page-sub">See who links to a site, the links it won and lost, and which of its pages earn them.</p>
+        <form id="dseoBacklinkSearch" class="dseo-search">
+          <input name="domain" value="<%= project.domain %>" />
+          <button type="submit">Search</button>
+        </form>
+        <div class="dseo-grid">
+          <div class="dseo-card">
+            <h3>What a lookup shows</h3>
+            <% const bl = project.backlinksSummary || {}; %>
+            <div class="dseo-row"><span><strong>Who links to a site</strong><br><span class="dseo-muted"><%= bl.referringDomains || 0 %> referring domains · <%= bl.backlinks || 0 %> backlinks</span></span></div>
+            <div class="dseo-row"><span><strong>Authority and rank</strong><br><span class="dseo-muted">Rank <%= bl.rank == null ? '—' : bl.rank %></span></span></div>
+            <div class="dseo-row"><span><strong>Pages that earn links</strong><br><span class="dseo-muted">The links most linked pages earn, from the latest snapshot</span></span></div>
+          </div>
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><h3>Your site and competitors</h3><button type="button" data-section="backlinks" class="dseo-refresh dseo-btn ghost">Refresh</button></div>
+            <div class="dseo-row"><span><%= project.domain %></span><span class="dseo-muted">Your website</span></div>
+            <% (project.referringDomains || []).slice(0, 12).forEach(function (r) { %>
+            <div class="dseo-row"><span><%= r.domain %></span><span class="dseo-muted"><%= r.backlinks || r.referringDomains || '' %></span></div>
+            <% }) %>
+            <% if (project.backlinksProjectId) { %>
+            <p class="dseo-muted mt-3">Also saved on <a class="underline" href="/backlinks/<%= encodeURIComponent(project.backlinksProjectId) %>">Backlinks</a>.</p>
+            <% } %>
+          </div>
+        </div>
+        <% } %>
+
+        <% if (tab === 'prompts' || tab === 'visibility') { %>
+        <h1 class="dseo-page-title">Prompt Research</h1>
+        <p class="dseo-page-sub">Questions people ask Google, plus how often AI mentions this directory.</p>
+        <div class="dseo-grid">
+          <div class="dseo-card">
+            <div class="dseo-kpi-title"><h3>Questions</h3><button type="button" data-section="prompts" class="dseo-refresh dseo-btn ghost">Find questions</button></div>
+            <% if (project.promptResearchKeyword) { %><p class="dseo-muted mb-2">Researched for <%= project.promptResearchKeyword %></p><% } %>
+            <% (project.promptResearch || []).forEach(function (q) { %>
+            <button type="button" class="dseo-row w-full text-left dseo-use-prompt" data-prompt="<%= q.question %>"><span><%= q.question %></span><span>→</span></button>
+            <% }) %>
+            <% if (!(project.promptResearch || []).length) { %><p class="dseo-muted">Find questions uses People Also Ask for the first tracked keyword.</p><% } %>
+          </div>
+          <div class="dseo-card">
+            <div class="dseo-kpi-title">
+              <h3>AI visibility <% if (project.aiVisibility && project.aiVisibility.score != null) { %><span class="text-brand-yellow"><%= project.aiVisibility.score %></span><% } %></h3>
+              <button type="button" data-section="visibility" class="dseo-refresh dseo-btn ghost">Refresh</button>
+            </div>
+            <% if (project.aiVisibility && project.aiVisibility.market) { %><p class="dseo-muted mb-2"><%= project.aiVisibility.market %></p><% } %>
+            <% ((project.aiVisibility && project.aiVisibility.engines) || []).forEach(function (e) { %>
+            <div class="dseo-row"><span><%= e.label %></span><span class="dseo-muted"><%= e.pct == null ? '—' : e.pct %><% if (e.total) { %> · <%= e.cited || 0 %>/<%= e.total %><% } %></span></div>
+            <% }) %>
+            <% (project.aiVisibility && project.aiVisibility.competitors || []).forEach(function (c) { %>
+            <div class="dseo-row"><span><%= c.name %><% if (c.isYou) { %> <span class="dseo-muted">you</span><% } %></span><span class="dseo-muted"><%= c.aiSov == null ? '' : c.aiSov %></span></div>
+            <% }) %>
+          </div>
+        </div>
+        <% } %>
+
+        <% if (tab === 'explorer') { %>
+        <h1 class="dseo-page-title">Prompt Explorer</h1>
+        <p class="dseo-page-sub">One ChatGPT answer through the workspace DataForSEO account. It checks whether the directory domain is mentioned or cited, and it is not part of Refresh all.</p>
+        <form id="dseoExplore" class="dseo-card space-y-3" style="max-width: 40rem;">
+          <textarea name="prompt" rows="3" placeholder="What are the best flooring companies in Portland?" class="dseo-field"></textarea>
+          <button type="submit" class="dseo-btn">Explore in ChatGPT</button>
+        </form>
+        <% if ((project.promptExplorer || [])[0]) { const row = project.promptExplorer[0]; %>
+        <article class="dseo-card mt-4">
+          <h3><%= row.prompt %></h3>
+          <p class="dseo-muted"><%= row.mentioned ? 'Mentioned' : 'Not mentioned' %> · <%= row.cited ? 'Cited' : 'Not cited' %></p>
+          <% if (row.answer) { %><p class="mt-2 text-sm whitespace-pre-wrap"><%= row.answer %></p><% } %>
+        </article>
+        <% } %>
+        <% } %>
+
+        <% if (tab === 'tracking') { %>
+        <h1 class="dseo-page-title">Prompt Tracking</h1>
+        <p class="dseo-page-sub">The last answers checked for this project. Mentioned means the domain showed up in the answer. Cited means a citation URL contains it.</p>
+        <div class="dseo-card">
+          <% (project.promptExplorer || []).forEach(function (row) { %>
+          <article class="dseo-row" style="display:block">
+            <div class="font-semibold"><%= row.prompt %></div>
+            <div class="dseo-muted"><%= row.mentioned ? 'Mentioned' : 'Not mentioned' %> · <%= row.cited ? 'Cited' : 'Not cited' %> · <%= (row.citations || []).length %> citations</div>
+          </article>
+          <% }) %>
+          <% if (!(project.promptExplorer || []).length) { %><p class="dseo-muted">No prompts tracked yet. Explore one first.</p><% } %>
+        </div>
+        <% } %>
+
+        <% if (tab === 'console') { %>
+        <h1 class="dseo-page-title">GSC Insights</h1>
+        <p class="dseo-page-sub">Queries from Google Search Console for the last 28 days. This does not spend DataForSEO credit.</p>
+        <div class="dseo-card mt-4 space-y-3">
+          <% if (!googleAuthReady) { %>
+          <p class="dseo-muted">Google sign-in is not configured on this server, so Search Console cannot be connected.</p>
+          <% } else if (!(project.gsc && project.gsc.connected)) { %>
+          <p>Connect the Google account that owns the directory property.</p>
+          <a class="dseo-btn inline-flex" href="/directory-seo/<%= encodeURIComponent(project.id) %>/gsc/start">Connect</a>
+          <% } else { %>
+          <div class="dseo-kpi-title">
+            <span>Property: <%= project.gsc.siteUrl || 'Choose one' %></span>
+            <button type="button" data-section="gsc" class="dseo-refresh dseo-btn ghost">Refresh</button>
+          </div>
+          <% if (project.gsc.sites && project.gsc.sites.length) { %>
+          <form id="dseoSite" class="flex flex-wrap gap-2 items-center">
+            <select name="siteUrl" class="dseo-field" style="max-width: 24rem;">
+              <% project.gsc.sites.forEach(function (s) { %>
+              <option value="<%= s.siteUrl %>" <%= s.siteUrl === project.gsc.siteUrl ? 'selected' : '' %>><%= s.siteUrl %></option>
+              <% }) %>
+            </select>
+            <button type="submit" class="dseo-btn ghost">Use property</button>
+          </form>
+          <% } %>
+          <% const totals = (project.gscReport && project.gscReport.totals) || null; %>
+          <% if (totals) { %>
+          <p><%= totals.clicks %> clicks · <%= totals.impressions %> impressions · CTR <%= Math.round(Number(totals.ctr || 0) * 1000) / 10 %>%</p>
+          <table class="dseo-table">
+            <thead><tr><th>Query</th><th>Clicks</th><th>Impr.</th><th>Pos</th></tr></thead>
+            <tbody>
+              <% ((project.gscReport && project.gscReport.queries) || []).forEach(function (q) { %>
+              <tr><td><%= q.key %></td><td><%= q.clicks %></td><td><%= q.impressions %></td><td><%= q.position == null ? '—' : q.position %></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+          <% } %>
+          <button type="button" id="dseoDisconnect" class="text-xs underline text-slate-500">Disconnect Search Console</button>
           <% } %>
         </div>
         <% } %>
 
         <% if (tab === 'ranks') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5 space-y-4">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="font-display font-bold text-lg">Rank tracking</h2>
-            <button type="button" data-section="ranks" class="dseo-refresh btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Check ranks</button>
-          </div>
-          <form id="dseoKeywords" class="space-y-2">
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted">Tracked keywords (one per line, max 8 checked per run)</label>
-            <textarea name="trackedKeywords" rows="5" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm"><%= (project.trackedKeywords || []).join('\n') %></textarea>
-            <button type="submit" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2 text-[10px] font-black uppercase tracking-widest">Save keywords</button>
-          </form>
+        <h1 class="dseo-page-title">Rank Tracking</h1>
+        <p class="dseo-page-sub">Positions for saved keywords. Each check covers up to 8 keywords.</p>
+        <div class="dseo-card mt-4">
+          <div class="dseo-kpi-title"><h3><%= project.domain %></h3><button type="button" data-section="ranks" class="dseo-refresh dseo-btn">Check ranks</button></div>
           <% const ranks = project.rankLatest || []; %>
-          <% if (ranks.length) { %>
-          <table class="w-full text-sm">
-            <thead><tr class="text-left text-[10px] uppercase tracking-widest text-brand-muted"><th class="py-2">Keyword</th><th>Position</th><th>URL</th></tr></thead>
+          <% if (!ranks.length) { %><p class="dseo-muted">Save keywords first, then check ranks.</p><% } else { %>
+          <table class="dseo-table">
+            <thead><tr><th>Keyword</th><th>Position</th><th>URL</th></tr></thead>
             <tbody>
               <% ranks.forEach(function (r) { %>
-              <tr class="border-t border-brand-border/40 dark:border-white/10"><td class="py-2 pr-3"><%= r.keyword %></td><td><%= r.position == null ? 'Not in top 20' : r.position %></td><td class="truncate max-w-[16rem]"><%= r.url || '' %></td></tr>
+              <tr><td><%= r.keyword %></td><td><%= r.position == null ? 'Not in top 20' : r.position %></td><td class="truncate max-w-[16rem]"><%= r.url || '' %></td></tr>
               <% }) %>
             </tbody>
           </table>
@@ -174,215 +476,82 @@
         </div>
         <% } %>
 
-        <% if (tab === 'backlinks') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <h2 class="font-display font-bold text-lg">Backlinks</h2>
-            <button type="button" data-section="backlinks" class="dseo-refresh btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Refresh backlinks</button>
-          </div>
-          <% const bl = project.backlinksSummary || {}; %>
-          <div class="grid grid-cols-3 gap-3 mb-4 text-sm">
-            <div class="rounded-xl border border-brand-border/40 px-3 py-2"><div class="text-[10px] uppercase text-brand-muted">Backlinks</div><div class="font-bold text-xl"><%= bl.backlinks || 0 %></div></div>
-            <div class="rounded-xl border border-brand-border/40 px-3 py-2"><div class="text-[10px] uppercase text-brand-muted">Referring</div><div class="font-bold text-xl"><%= bl.referringDomains || 0 %></div></div>
-            <div class="rounded-xl border border-brand-border/40 px-3 py-2"><div class="text-[10px] uppercase text-brand-muted">Rank</div><div class="font-bold text-xl"><%= bl.rank == null ? '—' : bl.rank %></div></div>
-          </div>
-          <% if (project.backlinksProjectId) { %>
-          <p class="text-xs text-brand-muted mb-3">Also saved on <a class="underline" href="/backlinks/<%= encodeURIComponent(project.backlinksProjectId) %>">Backlinks</a>.</p>
-          <% } %>
-          <ul class="text-sm space-y-1">
-            <% (project.referringDomains || []).slice(0, 12).forEach(function (r) { %>
-            <li class="flex justify-between gap-3 border-t border-brand-border/30 py-1"><span><%= r.domain %></span><span class="text-brand-muted"><%= r.backlinks || r.referringDomains || '' %></span></li>
-            <% }) %>
-          </ul>
-        </div>
-        <% } %>
-
-        <% if (tab === 'competitors') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <h2 class="font-display font-bold text-lg">Competitors</h2>
-            <button type="button" data-section="competitors" class="dseo-refresh btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Refresh competitors</button>
-          </div>
-          <p class="text-xs text-brand-muted mb-3">Labs competitors include other directories when they share keywords. Platform domains are labeled. Gaps are keywords the top rival ranks for and this domain does not.</p>
-          <ul class="text-sm space-y-1 mb-4">
-            <% (project.competitors || []).forEach(function (c) { %>
-            <li class="flex justify-between gap-3 border-t border-brand-border/30 py-1"><span><%= c.domain %><% if (c.platform) { %> <span class="text-[10px] uppercase text-brand-muted">platform</span><% } %></span><span class="text-brand-muted"><%= c.intersections || 0 %> shared</span></li>
-            <% }) %>
-          </ul>
-          <table class="w-full text-sm">
-            <thead><tr class="text-left text-[10px] uppercase tracking-widest text-brand-muted"><th class="py-2">Gap keyword</th><th>Their pos</th><th>Volume</th></tr></thead>
-            <tbody>
-              <% (project.competitorGaps || []).slice(0, 20).forEach(function (g) { %>
-              <tr class="border-t border-brand-border/40"><td class="py-2 pr-3"><%= g.keyword %></td><td><%= g.position || '—' %></td><td><%= g.volume || 0 %></td></tr>
-              <% }) %>
-            </tbody>
-          </table>
-        </div>
+        <% if (tab === 'saved') { %>
+        <h1 class="dseo-page-title">Saved Keywords</h1>
+        <p class="dseo-page-sub">Keywords this project keeps. Rank checks use the first eight.</p>
+        <form id="dseoKeywords" class="dseo-card mt-4 space-y-3" style="max-width: 36rem;">
+          <textarea name="trackedKeywords" rows="8" class="dseo-field"><%= (project.trackedKeywords || []).join('\n') %></textarea>
+          <button type="submit" class="dseo-btn">Save keywords</button>
+        </form>
         <% } %>
 
         <% if (tab === 'audit') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <h2 class="font-display font-bold text-lg">Site audit <% if (project.audit && project.audit.score != null) { %><span class="text-brand-yellow"><%= project.audit.score %></span><% } %></h2>
-            <button type="button" data-section="audit" class="dseo-refresh btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Run audit</button>
-          </div>
-          <p class="text-xs text-brand-muted mb-3">On-page audit of the directory URL plus up to two published listing URLs, via DataForSEO instant pages.</p>
+        <h1 class="dseo-page-title">Site Audit <% if (project.audit && project.audit.score != null) { %><span class="text-brand-yellow"><%= project.audit.score %></span><% } %></h1>
+        <p class="dseo-page-sub">On-page audit of the directory URL plus up to two published listing URLs.</p>
+        <div class="dseo-card mt-4">
+          <div class="dseo-kpi-title"><h3>Pages</h3><button type="button" data-section="audit" class="dseo-refresh dseo-btn">Run audit</button></div>
           <% ((project.audit && project.audit.pages) || []).forEach(function (page) { %>
-          <article class="border-t border-brand-border/40 py-3">
-            <div class="font-semibold text-sm"><%= page.url %></div>
-            <div class="text-xs text-brand-muted">Score <%= page.score == null ? '—' : page.score %> · <%= page.title || 'No title' %></div>
-            <ul class="mt-1 text-sm">
+          <article class="dseo-row" style="display:block">
+            <div class="font-semibold break-all"><%= page.url %></div>
+            <div class="dseo-muted">Score <%= page.score == null ? '—' : page.score %> · <%= page.title || 'No title' %></div>
+            <ul class="mt-1">
               <% (page.issues || []).forEach(function (issue) { %><li><%= issue.label %></li><% }) %>
-              <% if (!(page.issues || []).length) { %><li class="text-brand-muted">No flagged issues.</li><% } %>
+              <% if (!(page.issues || []).length) { %><li class="dseo-muted">No flagged issues.</li><% } %>
             </ul>
           </article>
           <% }) %>
-        </div>
-        <% } %>
-
-        <% if (tab === 'console') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5 space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="font-display font-bold text-lg">Search Console</h2>
-            <% if (project.gsc && project.gsc.connected) { %>
-            <button type="button" data-section="gsc" class="dseo-refresh btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Refresh Search Console</button>
-            <% } %>
-          </div>
-          <% if (!googleAuthReady) { %>
-          <p class="text-sm text-brand-muted">Google sign-in is not configured on this server, so Search Console cannot be connected.</p>
-          <% } else if (!(project.gsc && project.gsc.connected)) { %>
-          <p class="text-sm">Connect the Google account that owns the directory property. This reads Search Console only. It does not spend DataForSEO credit.</p>
-          <a href="/directory-seo/<%= encodeURIComponent(project.id) %>/gsc/start" class="btn-pill btn-primary inline-flex px-4 py-2 text-[10px] font-black uppercase tracking-widest">Connect Search Console</a>
-          <% } else { %>
-          <p class="text-sm">Property: <span class="font-semibold"><%= project.gsc.siteUrl || 'Choose one' %></span></p>
-          <% if (project.gsc.sites && project.gsc.sites.length) { %>
-          <form id="dseoSite" class="flex flex-wrap gap-2 items-center">
-            <select name="siteUrl" class="rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
-              <% project.gsc.sites.forEach(function (s) { %>
-              <option value="<%= s.siteUrl %>" <%= s.siteUrl === project.gsc.siteUrl ? 'selected' : '' %>><%= s.siteUrl %></option>
-              <% }) %>
-            </select>
-            <button type="submit" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2 text-[10px] font-black uppercase tracking-widest">Use property</button>
-          </form>
-          <% } %>
-          <% const totals = (project.gscReport && project.gscReport.totals) || null; %>
-          <% if (totals) { %>
-          <p class="text-sm"><%= totals.clicks %> clicks · <%= totals.impressions %> impressions · CTR <%= totals.ctr %></p>
-          <table class="w-full text-sm">
-            <thead><tr class="text-left text-[10px] uppercase tracking-widest text-brand-muted"><th class="py-2">Query</th><th>Clicks</th><th>Impr.</th><th>Pos</th></tr></thead>
-            <tbody>
-              <% ((project.gscReport && project.gscReport.queries) || []).forEach(function (q) { %>
-              <tr class="border-t border-brand-border/40"><td class="py-2 pr-3"><%= q.key %></td><td><%= q.clicks %></td><td><%= q.impressions %></td><td><%= q.position == null ? '—' : q.position %></td></tr>
-              <% }) %>
-            </tbody>
-          </table>
-          <% } %>
-          <button type="button" id="dseoDisconnect" class="text-xs underline text-brand-muted">Disconnect Search Console</button>
-          <% } %>
-        </div>
-        <% } %>
-
-        <% if (tab === 'visibility') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5 space-y-4">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="font-display font-bold text-lg">AI visibility <% if (project.aiVisibility && project.aiVisibility.score != null) { %><span class="text-brand-yellow"><%= project.aiVisibility.score %></span><% } %></h2>
-            <button type="button" data-section="visibility" class="dseo-refresh btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Refresh AI visibility</button>
-          </div>
-          <p class="text-xs text-brand-muted">ChatGPT and Google AI mention rates for this directory, plus competitor share of voice. Same DataForSEO account as the rest of Directory SEO. Questions people ask are on <a class="underline" href="/directory-seo/<%= encodeURIComponent(project.id) %>?tab=prompts">Prompt Explorer</a>.</p>
-          <% if (project.aiVisibility && project.aiVisibility.market) { %>
-          <p class="text-sm">Market: <%= project.aiVisibility.market %><% if (project.aiVisibility.source) { %> · <%= project.aiVisibility.source %><% } %></p>
-          <% } %>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <% ((project.aiVisibility && project.aiVisibility.engines) || []).forEach(function (e) { %>
-            <div class="rounded-xl border border-brand-border/40 px-3 py-2 text-sm">
-              <div class="font-semibold"><%= e.label %></div>
-              <div class="text-brand-muted"><%= e.pct == null ? '—' : e.pct %><% if (e.total) { %> · cited <%= e.cited || 0 %>/<%= e.total %><% } %></div>
-            </div>
-            <% }) %>
-          </div>
-          <% if ((project.aiVisibility && project.aiVisibility.competitors || []).length) { %>
-          <h3 class="font-display font-bold">Who AI mentions</h3>
-          <ul class="text-sm">
-            <% project.aiVisibility.competitors.forEach(function (c) { %>
-            <li class="flex justify-between gap-3 border-t border-brand-border/30 py-1"><span><%= c.name %><% if (c.isYou) { %> <span class="text-[10px] uppercase text-brand-muted">you</span><% } %></span><span class="text-brand-muted"><%= c.aiSov == null ? '' : c.aiSov %></span></li>
-            <% }) %>
-          </ul>
-          <% } %>
-          <ul class="text-sm list-disc pl-5">
-            <% ((project.aiVisibility && project.aiVisibility.nextSteps) || []).forEach(function (s) { %><li><%= s.title %><% if (s.why) { %> <span class="text-brand-muted">— <%= s.why %></span><% } %></li><% }) %>
-          </ul>
-        </div>
-        <% } %>
-
-        <% if (tab === 'prompts') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5 space-y-4">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="font-display font-bold text-lg">Prompt Explorer</h2>
-            <button type="button" data-section="prompts" class="dseo-refresh btn-pill border border-brand-border dark:border-white/20 px-4 py-2 text-[10px] font-black uppercase tracking-widest">Find questions</button>
-          </div>
-          <p class="text-xs text-brand-muted">Questions come from Google People Also Ask for your first tracked keyword. Exploring a prompt runs one ChatGPT answer through the workspace DataForSEO account and checks whether the directory domain is mentioned or cited. It is not part of Refresh all.</p>
-          <% if (project.promptResearchKeyword) { %>
-          <p class="text-sm">Researched for <span class="font-semibold"><%= project.promptResearchKeyword %></span></p>
-          <% } %>
-          <ul class="text-sm space-y-1">
-            <% (project.promptResearch || []).forEach(function (q) { %>
-            <li class="border-t border-brand-border/30 py-1">
-              <button type="button" class="dseo-use-prompt text-left hover:underline" data-prompt="<%= q.question %>"><%= q.question %></button>
-            </li>
-            <% }) %>
-          </ul>
-          <form id="dseoExplore" class="space-y-2">
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted">Try one prompt</label>
-            <textarea name="prompt" rows="3" placeholder="What are the best flooring companies in Portland?" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm"></textarea>
-            <button type="submit" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">Explore in ChatGPT</button>
-          </form>
-          <% (project.promptExplorer || []).forEach(function (row) { %>
-          <article class="border-t border-brand-border/40 pt-3 space-y-2">
-            <div class="font-semibold text-sm"><%= row.prompt %></div>
-            <div class="text-[10px] uppercase tracking-widest text-brand-muted">
-              <%= row.model || 'chat_gpt' %>
-              · <%= row.mentioned ? 'mentioned' : 'not mentioned' %>
-              · <%= row.cited ? 'cited' : 'not cited' %>
-            </div>
-            <% if (row.answer) { %><p class="text-sm whitespace-pre-wrap"><%= row.answer %></p><% } %>
-            <% if ((row.citations || []).length) { %>
-            <ul class="text-xs space-y-1">
-              <% row.citations.forEach(function (c) { %>
-              <li class="break-all"><% if (c.title) { %><%= c.title %> — <% } %><%= c.url %></li>
-              <% }) %>
-            </ul>
-            <% } %>
-          </article>
-          <% }) %>
+          <% if (!((project.audit && project.audit.pages) || []).length) { %><p class="dseo-muted">No audit yet.</p><% } %>
         </div>
         <% } %>
 
         <% if (tab === 'links') { %>
-        <div class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/70 p-5 space-y-4">
-          <h2 class="font-display font-bold text-lg">Directory links</h2>
-          <form id="dseoLinks" class="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <input name="pageUrl" value="<%= directory.pageUrl %>" placeholder="https://example.com" class="rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
-            <input name="pathPrefix" value="<%= directory.pathPrefix %>" placeholder="/directory" class="rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
-            <button type="submit" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest md:col-span-2">Save directory URL</button>
+        <h1 class="dseo-page-title">Context</h1>
+        <p class="dseo-page-sub">The directory URL, listing pages, and the lead hooks tied to them.</p>
+        <form id="dseoLinks" class="dseo-card mt-4 space-y-3" style="max-width: 40rem;">
+          <input name="pageUrl" value="<%= directory.pageUrl %>" placeholder="https://example.com" class="dseo-field" />
+          <input name="pathPrefix" value="<%= directory.pathPrefix %>" placeholder="/directory" class="dseo-field" />
+          <button type="submit" class="dseo-btn">Save directory URL</button>
+        </form>
+        <div class="dseo-card mt-4">
+          <% seoLinks.slice(0, 30).forEach(function (link) { %>
+          <div class="dseo-row"><span><%= link.title || link.name %><br><span class="dseo-muted break-all"><%= link.publicUrl || 'Set the live directory URL to build this link.' %></span></span></div>
+          <% }) %>
+          <h3 class="mt-4">Leads and outreach</h3>
+          <% leadHooks.forEach(function (hook) { %>
+          <div class="dseo-row"><span><%= hook.name %><br><span class="dseo-muted"><%= hook.reason %></span></span><a class="dseo-btn ghost" href="<%= hook.href %>"><%= hook.kind %></a></div>
+          <% }) %>
+        </div>
+        <% } %>
+
+        <% if (tab === 'agent') { %>
+        <h1 class="dseo-page-title">Agent setup</h1>
+        <p class="dseo-page-sub">Connect ChatGPT, Claude, or GoHighLevel AI Studio to this workspace. They use the same connector URL.</p>
+        <div class="dseo-card mt-4 space-y-3" style="max-width: 40rem;">
+          <p>Server URL: <a class="underline" href="/workspace/ai-apps">Settings → AI Connector</a></p>
+          <p class="dseo-muted">GoHighLevel: AI Studio → Connectors → Add MCP server → name it AdHello → paste the connector URL → OAuth → Add &amp; sign in.</p>
+          <a class="dseo-btn" href="/workspace/ai-apps#ghl">Open AI Connector</a>
+        </div>
+        <% } %>
+
+        <% if (tab === 'settings') { %>
+        <h1 class="dseo-page-title">Project settings</h1>
+        <p class="dseo-page-sub"><%= project.domain %> · <%= directory.publishedCount %> published listings of <%= directory.listingCount %>.<% if (!dfsReady) { %> Connect DataForSEO under <a class="underline" href="/workspace/integrations#integration-dataforseo">Workspace → Integrations</a> before refreshing. Search Console connects with Google.<% } %></p>
+        <div class="dseo-grid mt-4">
+          <form id="dseoCreate" class="dseo-card space-y-3">
+            <h3>Add another site</h3>
+            <input name="domain" value="<%= directory.pageUrl || '' %>" placeholder="homeelk.com" class="dseo-field" />
+            <div class="grid grid-cols-2 gap-2">
+              <input name="locationCode" value="2840" class="dseo-field" aria-label="Location code" />
+              <input name="languageCode" value="en" class="dseo-field" aria-label="Language" />
+            </div>
+            <button type="submit" class="dseo-btn">Create project</button>
           </form>
-          <p class="text-xs text-brand-muted">Saving updates Directory settings (page URL and path). Listing pages stay on the directory.</p>
-          <ul class="text-sm space-y-2">
-            <% seoLinks.slice(0, 30).forEach(function (link) { %>
-            <li class="border-t border-brand-border/30 pt-2">
-              <div class="font-semibold"><%= link.title || link.name %></div>
-              <div class="text-xs text-brand-muted break-all"><%= link.publicUrl || 'Set the live directory URL to build this link.' %></div>
-            </li>
-            <% }) %>
-          </ul>
-          <h3 class="font-display font-bold text-base pt-2">Leads and outreach</h3>
-          <ul class="text-sm space-y-2">
-            <% leadHooks.forEach(function (hook) { %>
-            <li class="flex items-start justify-between gap-3 border-t border-brand-border/30 pt-2">
-              <div><div class="font-semibold"><%= hook.name %></div><div class="text-xs text-brand-muted"><%= hook.reason %></div></div>
-              <a href="<%= hook.href %>" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-1 text-[10px] font-black uppercase tracking-widest shrink-0"><%= hook.kind %></a>
-            </li>
-            <% }) %>
-          </ul>
+          <div class="dseo-card">
+            <h3>This project</h3>
+            <div class="dseo-row"><span>Domain</span><span><%= project.domain %></span></div>
+            <div class="dseo-row"><span>Directory URL</span><span class="break-all"><%= directory.pageUrl || 'Not set' %></span></div>
+            <a class="underline text-sm" href="<%= dseoHref('links') %>">Edit context</a>
+          </div>
         </div>
         <% } %>
         <% } %>
@@ -392,6 +561,11 @@
   <script>
     (function () {
       var projectId = <%- JSON.stringify(project && project.id || '') %>;
+      var projectDomain = <%- JSON.stringify(project && project.domain || '') %>;
+      var tracked = <%- JSON.stringify((project && project.trackedKeywords) || []) %>;
+      function hostOf(raw) {
+        return String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+      }
       function status(msg) {
         var el = document.getElementById('dseoStatus');
         if (!el) return;
@@ -408,6 +582,12 @@
         if (!res.ok || !data.success) throw new Error(data.error || 'Request failed');
         return data;
       }
+      document.querySelectorAll('.dseo-example').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var input = document.querySelector('#dseoKeywordSearch input');
+          if (input) input.value = btn.getAttribute('data-q') || '';
+        });
+      });
       var create = document.getElementById('dseoCreate');
       if (create) {
         create.addEventListener('submit', function (ev) {
@@ -450,6 +630,48 @@
           }
         });
       }
+      var kwSearch = document.getElementById('dseoKeywordSearch');
+      if (kwSearch) {
+        kwSearch.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var q = String(new FormData(kwSearch).get('q') || '').trim();
+          if (!q) return;
+          var next = tracked.concat([q]).filter(function (k, i, arr) { return k && arr.indexOf(k) === i; }).slice(0, 20);
+          status('Searching “' + q + '”…');
+          post('/directory-seo/' + encodeURIComponent(projectId) + '/keywords', { trackedKeywords: next.join('\n') })
+            .then(function () { return post('/directory-seo/' + encodeURIComponent(projectId) + '/refresh', { section: 'keywords' }); })
+            .then(function () { window.location.reload(); })
+            .catch(function (err) { status(err.message); });
+        });
+      }
+      ['dseoDomainSearch', 'dseoBacklinkSearch'].forEach(function (id) {
+        var form = document.getElementById(id);
+        if (!form) return;
+        form.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var section = id === 'dseoDomainSearch' ? 'competitors' : 'backlinks';
+          var tabName = section === 'competitors' ? 'competitors' : 'backlinks';
+          var typed = hostOf(new FormData(form).get('domain'));
+          var target = projectId;
+          var chain = Promise.resolve();
+          if (typed && typed !== hostOf(projectDomain)) {
+            status('Opening ' + typed + '…');
+            chain = post('/directory-seo/projects', { domain: typed }).then(function (data) {
+              var url = String(data.url || '');
+              var match = url.match(/\/directory-seo\/([^/?#]+)/);
+              target = match ? decodeURIComponent(match[1]) : projectId;
+              return target;
+            });
+          } else {
+            status('Refreshing ' + section + '…');
+          }
+          chain.then(function () {
+            return post('/directory-seo/' + encodeURIComponent(target) + '/refresh', { section: section });
+          }).then(function () {
+            window.location.href = '/directory-seo/' + encodeURIComponent(target) + '?tab=' + tabName;
+          }).catch(function (err) { status(err.message); });
+        });
+      });
       var kw = document.getElementById('dseoKeywords');
       if (kw) {
         kw.addEventListener('submit', function (ev) {
@@ -484,19 +706,24 @@
       }
       var explore = document.getElementById('dseoExplore');
       if (explore) {
+        try {
+          var savedPrompt = sessionStorage.getItem('dseoPrompt');
+          var box = explore.querySelector('textarea');
+          if (savedPrompt && box && !box.value) box.value = savedPrompt;
+        } catch (e) {}
         explore.addEventListener('submit', function (ev) {
           ev.preventDefault();
           var prompt = new FormData(explore).get('prompt');
           status('Exploring that prompt in ChatGPT…');
           post('/directory-seo/' + encodeURIComponent(projectId) + '/explore', { prompt: prompt })
-            .then(function () { window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=prompts'; })
+            .then(function () { window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=tracking'; })
             .catch(function (err) { status(err.message); });
         });
       }
       document.querySelectorAll('.dseo-use-prompt').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          var box = explore && explore.querySelector('textarea');
-          if (box) box.value = btn.getAttribute('data-prompt') || '';
+          try { sessionStorage.setItem('dseoPrompt', btn.getAttribute('data-prompt') || ''); } catch (e) {}
+          window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=explorer';
         });
       });
       var disconnect = document.getElementById('dseoDisconnect');
