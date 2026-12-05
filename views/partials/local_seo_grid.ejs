@@ -140,6 +140,7 @@
         <p class="dseo-muted" style="margin-top: 6px;">Drag the pin to move the grid.</p>
       </div>
     </div>
+    <p id="dseoLocalSaveProgress" class="dseo-muted hidden" style="margin-top: 12px;" role="status"></p>
     <div class="dseo-kpi-title" style="margin-top: 14px;">
       <span id="dseoLocalCost" class="dseo-muted">Each check runs one Maps search per point.</span>
       <span>
@@ -180,9 +181,9 @@
   </div>
 </div>
 <script src="/js/osmLeafletMap.js"></script>
-<script src="/js/local-seo-grid.js"></script>
+<script src="/js/local-seo-grid.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
 <% } else if (_grid) { %>
 <script src="/js/osmLeafletMap.js"></script>
-<script src="/js/local-seo-grid.js"></script>
+<script src="/js/local-seo-grid.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
 <% } %>
 <% } %>

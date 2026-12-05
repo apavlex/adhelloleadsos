@@ -220,7 +220,7 @@ async function runLocalGrid(workspaceId, input, { integrationEnv, mapsLive, pers
   return { grid };
 }
 
-async function startLocalGridAsync(workspaceId, input, { integrationEnv } = {}) {
+async function startLocalGridAsync(workspaceId, input, { integrationEnv, mapsLive } = {}) {
   const wid = String(workspaceId || '').trim();
   if (!wid) throw fail('workspaceId required', 'NO_WORKSPACE');
   const current = await localSeoStore.load(wid);
@@ -232,14 +232,32 @@ async function startLocalGridAsync(workspaceId, input, { integrationEnv } = {}) 
     };
   }
   const startedAt = new Date().toISOString();
+  const businessName = String(input && input.businessName || '').trim();
+  const locationName = String(input && input.locationName || '').trim();
+  const parts = splitLocationName(locationName);
+  const saveLabel = `Saving ${businessName || 'business'}…`;
   try {
     await localSeoStore.save(wid, {
       syncStatus: 'syncing',
+      profile: {
+        businessName,
+        city: parts.city,
+        state: parts.state,
+        locationName,
+        locationCode: Number(input && input.locationCode) || 2840,
+        placeId: String((input && input.placeId) || '').slice(0, 120),
+        cid: String((input && input.cid) || '').slice(0, 80),
+        address: String((input && input.address) || '').slice(0, 240),
+        keywords: cleanKeywords(input && input.keywords),
+        lat: Number(input && input.lat),
+        lng: Number(input && input.lng),
+        preset: String((input && input.preset) || ''),
+      },
       syncProgress: {
         active: true,
         percent: 1,
-        phase: 'grid',
-        label: 'Starting map grid…',
+        phase: 'save',
+        label: saveLabel,
         error: null,
         startedAt,
       },
@@ -251,7 +269,7 @@ async function startLocalGridAsync(workspaceId, input, { integrationEnv } = {}) 
   setImmediate(() => {
     (async () => {
       try {
-        await runLocalGrid(wid, input, { integrationEnv, persist: true });
+        await runLocalGrid(wid, input, { integrationEnv, persist: true, mapsLive });
       } catch (err) {
         const message = err && err.message ? err.message : 'Grid check failed';
         try {
@@ -280,8 +298,8 @@ async function startLocalGridAsync(workspaceId, input, { integrationEnv } = {}) 
     syncProgress: {
       active: true,
       percent: 1,
-      phase: 'grid',
-      label: 'Starting map grid…',
+      phase: 'save',
+      label: saveLabel,
       error: null,
       startedAt,
     },
