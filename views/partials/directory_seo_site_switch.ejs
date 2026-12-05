@@ -1,18 +1,108 @@
 <% const _projects = Array.isArray(projects) ? projects : []; %>
 <% const _tab = typeof tab !== 'undefined' && tab ? tab : 'overview'; %>
-<div class="mb-1">
-  <label class="app-context-label" for="dseoProjectSwitch">Site</label>
-  <% if (_projects.length) { %>
-  <select id="dseoProjectSwitch" class="app-context-input" aria-label="Project" onchange="if (this.value) window.location.href = this.value">
+<% const _current = project && project.domain ? project.domain : (_projects[0] && _projects[0].domain) || 'Add a site'; %>
+<style>
+  .dseo-site-switch { position: relative; }
+  .dseo-site-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+  }
+  .dseo-site-trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dseo-site-trigger svg { flex: 0 0 auto; opacity: 0.55; }
+  .dseo-site-menu {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.85rem;
+    padding: 0.35rem;
+    box-shadow: 0 12px 28px rgba(17, 24, 39, 0.12);
+  }
+  html.dark .dseo-site-menu {
+    background: #0f172a;
+    border-color: rgba(255,255,255,0.12);
+  }
+  .dseo-site-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.65rem;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    color: #111827;
+    text-decoration: none;
+  }
+  html.dark .dseo-site-option { color: #f8fafc; }
+  .dseo-site-option:hover { background: #f3f4f6; }
+  html.dark .dseo-site-option:hover { background: rgba(255,255,255,0.08); }
+  .dseo-site-option.is-on { background: color-mix(in srgb, var(--brand-yellow, #FFD644) 32%, #fff); }
+  html.dark .dseo-site-option.is-on { background: color-mix(in srgb, var(--brand-yellow, #FFD644) 28%, #0f172a); }
+  .dseo-site-option .dseo-site-check { width: 0.9rem; flex: 0 0 auto; opacity: 0; }
+  .dseo-site-option.is-on .dseo-site-check { opacity: 1; }
+  .dseo-site-add {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 0.2rem;
+    padding: 0.35rem 0.35rem 0.4rem;
+    border-top: 1px solid #e5e7eb;
+  }
+  html.dark .dseo-site-add { border-top-color: rgba(255,255,255,0.12); }
+  .dseo-site-add input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #111827;
+    padding: 0.35rem 0.4rem;
+  }
+  html.dark .dseo-site-add input { color: #f8fafc; }
+  .dseo-site-add button {
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand-yellow, #FFD644);
+    color: var(--brand-on-accent, #111827);
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.35rem 0.7rem;
+    cursor: pointer;
+  }
+</style>
+<div class="dseo-site-switch mb-1" id="dseoSiteSwitch">
+  <label class="app-context-label" id="dseoSiteLabel" for="dseoProjectSwitch">Site</label>
+  <button type="button" id="dseoProjectSwitch" class="app-context-input dseo-site-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="dseoSiteMenu" aria-labelledby="dseoSiteLabel">
+    <span id="dseoSiteCurrent"><%= _current %></span>
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div id="dseoSiteMenu" class="dseo-site-menu hidden" role="listbox" aria-labelledby="dseoSiteLabel">
     <% _projects.forEach(function (p) { %>
-    <option value="/directory-seo/<%= encodeURIComponent(p.id) %>?tab=<%= encodeURIComponent(_tab) %>" <%= project && project.id === p.id ? 'selected' : '' %>><%= p.domain %></option>
+    <a
+      role="option"
+      class="dseo-site-option<%= project && project.id === p.id ? ' is-on' : '' %>"
+      href="/directory-seo/<%= encodeURIComponent(p.id) %>?tab=<%= encodeURIComponent(_tab) %>"
+      aria-selected="<%= project && project.id === p.id ? 'true' : 'false' %>"
+    >
+      <svg class="dseo-site-check" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span><%= p.domain %></span>
+    </a>
     <% }) %>
-  </select>
-  <% } else { %>
-  <p class="app-context-label" style="letter-spacing:0; text-transform:none; font-size:12px; font-weight:650;">Add a site</p>
-  <% } %>
-  <form id="dseoAddSite" class="mt-2" style="display:flex; gap:6px; align-items:center;">
-    <input name="domain" class="app-context-input" style="flex:1; min-width:0;" placeholder="<%= _projects.length ? 'Add another site' : 'example.com' %>" aria-label="Site domain" />
-    <button type="submit" class="app-context-input" style="width:auto; padding:0 10px; font-weight:700;">Add</button>
-  </form>
+    <form id="dseoAddSite" class="dseo-site-add">
+      <input name="domain" placeholder="<%= _projects.length ? 'Add another site' : 'example.com' %>" aria-label="Site domain" autocomplete="off" />
+      <button type="submit">Add</button>
+    </form>
+  </div>
 </div>
