@@ -1372,7 +1372,9 @@
     .then(function () {
       if (autoPrompt) return;
       if (initial) openConversation(initial, { keepFocus: true });
-      else startNewChat();
+      else if (state.conversations.length && state.conversations[0].id) {
+        openConversation(state.conversations[0].id, { keepFocus: true });
+      } else startNewChat();
     });
   if (initial) {
     state.activeId = initial;

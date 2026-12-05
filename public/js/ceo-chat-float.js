@@ -64,12 +64,6 @@
     return '<p>' + s + '</p>';
   }
 
-  function detectPavlexPlatform() {
-    var path = window.location.pathname || '';
-    if (path === '/ceo' || path.indexOf('/ceo/') === 0) return 'automate';
-    return 'global';
-  }
-
   function currentPageContext() {
     return (window.location.pathname || '') + (window.location.search || '');
   }
@@ -80,9 +74,14 @@
         return window.collectPavlexUiContext();
       } catch (_) {}
     }
+    var facts = '';
+    try {
+      facts = String(window.ADHELLO_PAGE_FACTS || '').trim().slice(0, 700);
+    } catch (_) {}
     return {
       path: currentPageContext(),
       title: document.title || '',
+      facts: facts,
     };
   }
 
@@ -111,6 +110,7 @@
     if (!chatBubble || !chatWindow) return;
 
     var chatHistory = [];
+    var conversationId = '';
     var chatBusy = false;
     var chatOpen = false;
     var closeTimer = null;
@@ -183,30 +183,69 @@
       if (busy) scrollToBottom();
     }
 
-    function loadChatHistory() {
+    function wsQuery() {
       var wid = pageWorkspaceId();
-      fetch('/ceo/chat/history?limit=50' + (wid ? '&workspaceId=' + encodeURIComponent(wid) : ''), {
-        credentials: 'same-origin',
-      })
-        .then(function (r) {
-          return r.json();
-        })
+      return wid ? '&workspaceId=' + encodeURIComponent(wid) : '';
+    }
+
+    function updateFullLink() {
+      var link = document.getElementById('chatWindowFullLink');
+      if (!link) return;
+      link.href = conversationId ? '/chat?c=' + encodeURIComponent(conversationId) : '/chat';
+    }
+
+    function paintMessages(messages) {
+      if (!chatList) return;
+      chatList.innerHTML = '';
+      chatHistory = [];
+      (messages || []).forEach(function (m) {
+        if (!m || (m.role !== 'user' && m.role !== 'assistant') || !m.content) return;
+        renderMsg(m.role, m.content);
+        chatHistory.push({ role: m.role, content: m.content });
+      });
+      showEmpty(!chatHistory.length);
+    }
+
+    function loadLegacyHistory() {
+      return fetch('/ceo/chat/history?limit=50' + wsQuery(), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
         .then(function (d) {
-          if (chatBusy || chatHistory.length) return;
-          if (d.success && d.messages && d.messages.length > 0 && chatList) {
-            chatList.innerHTML = '';
-            chatHistory = [];
-            d.messages.forEach(function (m) {
-              if (m.role === 'user' || m.role === 'assistant') {
-                renderMsg(m.role, m.content);
-                chatHistory.push({ role: m.role, content: m.content });
-              }
+          if (chatBusy || chatHistory.length || conversationId) return;
+          if (d.success && d.messages && d.messages.length) paintMessages(d.messages);
+        });
+    }
+
+    function loadChatHistory() {
+      fetch('/api/pavlex/conversations?' + wsQuery().replace(/^&/, ''), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (chatBusy || chatHistory.length) return null;
+          var list = d && d.success && Array.isArray(d.conversations) ? d.conversations : [];
+          if (!list.length) return loadLegacyHistory();
+          conversationId = String(list[0].id || '');
+          updateFullLink();
+          if (!conversationId) return loadLegacyHistory();
+          return fetch('/api/pavlex/conversations/' + encodeURIComponent(conversationId) + '/messages?' + wsQuery().replace(/^&/, ''), {
+            credentials: 'same-origin',
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (msgs) {
+              if (chatBusy) return;
+              if (msgs && msgs.success && Array.isArray(msgs.messages)) paintMessages(msgs.messages);
             });
-          }
         })
         .catch(function (e) {
           console.error('Failed to load chat history:', e);
         });
+    }
+
+    function resetComposer() {
+      conversationId = '';
+      updateFullLink();
+      chatHistory = [];
+      if (chatList) chatList.innerHTML = '';
+      showEmpty(true);
+      if (chatInputFloat && !isPhone()) chatInputFloat.focus();
     }
 
     function clearChat() {
@@ -214,20 +253,22 @@
       if (!window.confirm('Start a new chat? This clears your current conversation with Alex in this workspace.')) return;
       if (voice) voice.cancel();
       var wid = pageWorkspaceId();
-      fetch('/ceo/chat/history' + (wid ? '?workspaceId=' + encodeURIComponent(wid) : ''), {
-        method: 'DELETE',
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json' },
-      })
-        .then(function (r) {
-          return r.json();
-        })
+      var req = conversationId
+        ? fetch('/api/pavlex/conversations/' + encodeURIComponent(conversationId) + (wid ? '?workspaceId=' + encodeURIComponent(wid) : ''), {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+          })
+        : fetch('/ceo/chat/history' + (wid ? '?workspaceId=' + encodeURIComponent(wid) : ''), {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+          });
+      req
+        .then(function (r) { return r.json(); })
         .then(function (d) {
           if (!d.success) throw new Error(d.error || 'clear failed');
-          chatHistory = [];
-          if (chatList) chatList.innerHTML = '';
-          showEmpty(true);
-          if (chatInputFloat && !isPhone()) chatInputFloat.focus();
+          resetComposer();
         })
         .catch(function () {
           renderMsg('assistant', 'Could not clear the chat. Try again.', { error: true });
@@ -261,8 +302,9 @@
         body: JSON.stringify({
           message: msg,
           history: chatHistory.slice(-10),
+          conversationId: conversationId || undefined,
           workspaceId: pageWorkspaceId() || undefined,
-          platform: detectPavlexPlatform(),
+          platform: 'chat',
           page: currentPageContext(),
           pageTitle: document.title || '',
           ui: currentUiContext(),
@@ -277,6 +319,10 @@
           setBusy(false);
           if (d.success && Array.isArray(d.toolsUsed) && d.toolsUsed.indexOf('save_script') !== -1) {
             try { window.dispatchEvent(new CustomEvent('adhello:scripts-changed')); } catch (e) {}
+          }
+          if (d.success && d.conversation && d.conversation.id) {
+            conversationId = String(d.conversation.id);
+            updateFullLink();
           }
           if (d.success && d.reply) {
             renderMsg('assistant', d.reply);
@@ -475,6 +521,10 @@
 
     scheduleChatFloatPin();
     loadChatHistory();
+
+    window.adhelloOpenAskAi = function () {
+      setChatOpen(true);
+    };
   }
 
   if (document.readyState === 'loading') {
