@@ -113,6 +113,8 @@ describe('directory SEO layout', () => {
     assert.match(home, /Multiple H1 headings/);
     assert.match(home, /id="dseoRefreshAll"/);
     assert.match(home, /Connect/);
+    assert.match(home, /id="dseoAddSite"/);
+    assert.match(home, /Add another site/);
     const keywords = await render(server, 'directory_seo', { ...base, tab: 'keywords' });
     assert.match(keywords, /id="dseoKeywordSearch"/);
     assert.match(keywords, /best \* for dogs/);

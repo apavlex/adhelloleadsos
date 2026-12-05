@@ -183,9 +183,18 @@ router.post('/projects', express.json(), async (req, res) => {
         error: 'Enter the directory domain, or set the live directory URL on Directory first.',
       });
     }
+    const existing = (await directorySeoStore.listProjects(req.workspaceId))
+      .find((row) => String(row && row.domain || '').toLowerCase() === domain.toLowerCase());
+    if (existing) {
+      return res.json({
+        success: true,
+        project: existing,
+        url: `/directory-seo/${encodeURIComponent(existing.id)}`,
+      });
+    }
     const project = await directorySeoStore.upsertProject(req.workspaceId, {
       domain,
-      pageUrl: String(body.pageUrl || directory.settings.pageUrl || `https://${domain}`).trim(),
+      pageUrl: String(body.pageUrl || (hostFrom(directory.settings.pageUrl || '') === domain ? directory.settings.pageUrl : '') || `https://${domain}`).trim(),
       locationCode: Number(body.locationCode) || 2840,
       languageCode: String(body.languageCode || 'en').slice(0, 8),
       trackedKeywords: String(body.trackedKeywords || '')

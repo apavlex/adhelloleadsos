@@ -895,6 +895,20 @@
       document.querySelectorAll('.dseo-example').forEach(function (btn) {
         btn.addEventListener('click', function () { searchKeywordQuery(btn.getAttribute('data-q')); });
       });
+      var addSite = document.getElementById('dseoAddSite');
+      if (addSite) {
+        addSite.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var domain = String(new FormData(addSite).get('domain') || '').trim();
+          var button = addSite.querySelector('button[type="submit"]');
+          if (!domain) { status('Enter a site domain.'); return; }
+          if (button) button.disabled = true;
+          status('Adding ' + domain + '…');
+          post('/directory-seo/projects', { domain: domain, locationCode: '2840', languageCode: 'en' })
+            .then(function (data) { window.location.href = data.url || '/directory-seo'; })
+            .catch(function (err) { if (button) button.disabled = false; status(err.message); });
+        });
+      }
       var create = document.getElementById('dseoCreate');
       if (create) {
         create.addEventListener('submit', function (ev) {
