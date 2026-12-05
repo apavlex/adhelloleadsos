@@ -114,7 +114,10 @@ describe('directory SEO layout', () => {
     assert.match(home, /id="dseoRefreshAll"/);
     assert.match(home, /Connect/);
     assert.match(home, /id="dseoAddSite"/);
+    assert.match(home, /id="dseoSiteMenu"/);
     assert.match(home, /Add another site/);
+    assert.match(home, /dseo-site-add/);
+    assert.match(home, /aria-haspopup="listbox"/);
     const keywords = await render(server, 'directory_seo', { ...base, tab: 'keywords' });
     assert.match(keywords, /id="dseoKeywordSearch"/);
     assert.match(keywords, /best \* for dogs/);

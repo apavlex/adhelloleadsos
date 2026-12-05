@@ -1040,18 +1040,43 @@
       document.querySelectorAll('.dseo-example').forEach(function (btn) {
         btn.addEventListener('click', function () { searchKeywordQuery(btn.getAttribute('data-q')); });
       });
+      var siteSwitch = document.getElementById('dseoSiteSwitch');
+      var siteTrigger = document.getElementById('dseoProjectSwitch');
+      var siteMenu = document.getElementById('dseoSiteMenu');
+      function setSiteMenuOpen(open) {
+        if (!siteMenu || !siteTrigger) return;
+        siteMenu.classList.toggle('hidden', !open);
+        siteTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          var field = siteMenu.querySelector('#dseoAddSite input[name="domain"]');
+          if (field) setTimeout(function () { field.focus(); }, 0);
+        }
+      }
+      if (siteTrigger && siteMenu) {
+        siteTrigger.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          setSiteMenuOpen(siteMenu.classList.contains('hidden'));
+        });
+        document.addEventListener('click', function (ev) {
+          if (!siteSwitch || siteSwitch.contains(ev.target)) return;
+          setSiteMenuOpen(false);
+        });
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape') setSiteMenuOpen(false);
+        });
+      }
       var addSite = document.getElementById('dseoAddSite');
       if (addSite) {
         addSite.addEventListener('submit', function (ev) {
           ev.preventDefault();
           var domain = String(new FormData(addSite).get('domain') || '').trim();
           var button = addSite.querySelector('button[type="submit"]');
-          if (!domain) { status('Enter a site domain.'); return; }
+          if (!domain) { status('Enter a site domain.'); setSiteMenuOpen(true); return; }
           if (button) button.disabled = true;
           status('Adding ' + domain + '…');
           post('/directory-seo/projects', { domain: domain, locationCode: '2840', languageCode: 'en' })
             .then(function (data) { window.location.href = data.url || '/directory-seo'; })
-            .catch(function (err) { if (button) button.disabled = false; status(err.message); });
+            .catch(function (err) { if (button) button.disabled = false; status(err.message); setSiteMenuOpen(true); });
         });
       }
       var create = document.getElementById('dseoCreate');
