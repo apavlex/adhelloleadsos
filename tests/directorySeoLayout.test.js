@@ -60,7 +60,7 @@ const base = {
 describe('directory SEO layout', () => {
   test('uses the OpenSEO sidebar on every studio page', async () => {
     const server = app();
-    const tabs = ['overview', 'keywords', 'competitors', 'backlinks', 'prompts', 'explorer', 'tracking', 'console', 'ranks', 'saved', 'audit', 'report', 'links', 'agent', 'settings', 'visibility'];
+    const tabs = ['overview', 'keywords', 'competitors', 'backlinks', 'prompts', 'explorer', 'tracking', 'console', 'ranks', 'saved', 'audit', 'report', 'links', 'agent', 'settings', 'visibility', 'local'];
     for (const tab of tabs) {
       const html = await render(server, 'directory_seo', { ...base, tab });
       assert.match(html, /aria-label="SEO"/, tab);
@@ -70,7 +70,8 @@ describe('directory SEO layout', () => {
       assert.match(html, /GSC Insights/, tab);
       assert.match(html, /Saved Keywords/, tab);
       assert.match(html, /Agent setup/, tab);
-      assert.match(html, /href="\/local-seo"/, tab);
+      assert.match(html, /tab=local/, tab);
+      assert.match(html, /Local SEO/, tab);
       if (tab === 'settings') assert.match(html, /dseo-gear active/, tab);
       else if (tab === 'visibility') assert.match(html, /<h1 class="dseo-page-title">Prompt Research<\/h1>/, tab);
       else assert.match(html, new RegExp(`dseo-link active" href="[^"]*tab=${tab}"`), tab);
@@ -84,6 +85,25 @@ describe('directory SEO layout', () => {
     const keywords = await render(server, 'directory_seo', { ...base, tab: 'keywords' });
     assert.match(keywords, /id="dseoKeywordSearch"/);
     assert.match(keywords, /best \* for dogs/);
+    const local = await render(server, 'directory_seo', {
+      ...base,
+      tab: 'local',
+      localSeo: {
+        businessName: 'Home Elk',
+        city: 'Portland',
+        state: 'Oregon',
+        keywords: ['elk fencing'],
+        hasBusiness: true,
+        ranks: [{ keyword: 'elk fencing', mapsRank: 3, localPackRank: 2 }],
+      },
+    });
+    assert.match(local, /Track where you rank on Google Maps/);
+    assert.match(local, /id="dseoAddBusiness"/);
+    assert.match(local, /Find the listing/);
+    assert.match(local, /Choose keywords and an area/);
+    assert.match(local, /Check rankings/);
+    assert.match(local, /elk fencing/);
+    assert.match(local, /dseo-link active" href="[^"]*tab=local"/);
     const empty = await render(server, 'directory_seo', { ...base, project: null, projects: [], tab: 'overview' });
     assert.match(empty, /id="dseoCreate"/);
     assert.match(empty, /Add a site/);

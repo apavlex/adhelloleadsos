@@ -11,6 +11,7 @@ const directoryStore = require('../services/directoryStore');
 const directorySeoStore = require('../services/directorySeoStore');
 const directorySeoSync = require('../services/directorySeoSync');
 const directorySeoGsc = require('../services/directorySeoGsc');
+const localSeoStore = require('../services/localSeoStore');
 const { buildSeoLinks, buildLeadHooks, buildReport } = require('../services/directorySeoParse');
 const { getPublicBaseUrl } = require('../lib/publicBaseUrl');
 
@@ -20,7 +21,7 @@ const gscCallback = express.Router();
 const TABS = [
   'overview', 'keywords', 'ranks', 'backlinks', 'competitors', 'audit',
   'console', 'visibility', 'prompts', 'links', 'report',
-  'explorer', 'tracking', 'saved', 'agent', 'settings',
+  'explorer', 'tracking', 'saved', 'agent', 'settings', 'local',
 ];
 const TAB_ALIASES = {
   dashboard: 'overview',
@@ -53,6 +54,30 @@ function gscErrorMessage(code) {
 
 function callbackUrl(req) {
   return `${getPublicBaseUrl(req)}/auth/google/gsc/callback`;
+}
+
+async function localSeoSummary(workspaceId) {
+  const empty = { businessName: '', city: '', state: '', keywords: [], ranks: [], hasBusiness: false };
+  try {
+    const bundle = await localSeoStore.load(workspaceId);
+    const saved = bundle.profile && typeof bundle.profile === 'object' ? bundle.profile : {};
+    const profile = localSeoStore.resolveBusinessProfile(bundle.workspace, saved);
+    const ranks = bundle.research && Array.isArray(bundle.research.keywordRanks) ? bundle.research.keywordRanks : [];
+    return {
+      businessName: profile.businessName || '',
+      city: profile.city || '',
+      state: profile.state || '',
+      keywords: Array.isArray(profile.keywords) ? profile.keywords : [],
+      hasBusiness: !!(String(saved.businessName || '').trim() && String(saved.city || '').trim()),
+      ranks: ranks.slice(0, 8).map((row) => ({
+        keyword: row && row.keyword ? String(row.keyword) : '',
+        mapsRank: row && row.mapsRank != null ? row.mapsRank : null,
+        localPackRank: row && row.localPackRank != null ? row.localPackRank : null,
+      })),
+    };
+  } catch (err) {
+    return empty;
+  }
 }
 
 async function directoryContext(workspaceId) {
@@ -93,6 +118,7 @@ async function renderPage(req, res, project, flashError) {
     seoLinks,
     leadHooks,
     report: buildReport(publicProject, { seoLinks, leadHooks }),
+    localSeo: await localSeoSummary(req.workspaceId),
     tab: safeTab(req.query.tab),
     flashError: flashError || gscErrorMessage(req.query.error),
     flashOk: req.query.ok ? String(req.query.ok) : '',

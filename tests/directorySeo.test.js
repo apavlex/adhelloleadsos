@@ -404,6 +404,7 @@ describe('directory SEO tabs', () => {
     assert.equal(safeTab('gsc'), 'console');
     assert.equal(safeTab('context'), 'links');
     assert.equal(safeTab('explorer'), 'explorer');
+    assert.equal(safeTab('local'), 'local');
     assert.equal(safeTab('saved'), 'saved');
     assert.equal(safeTab('nope'), 'overview');
     assert.equal(safeTab(''), 'overview');
