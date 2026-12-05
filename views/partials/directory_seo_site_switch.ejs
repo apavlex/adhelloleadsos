@@ -11,4 +11,8 @@
   <% } else { %>
   <p class="app-context-label" style="letter-spacing:0; text-transform:none; font-size:12px; font-weight:650;">Add a site</p>
   <% } %>
+  <form id="dseoAddSite" class="mt-2" style="display:flex; gap:6px; align-items:center;">
+    <input name="domain" class="app-context-input" style="flex:1; min-width:0;" placeholder="<%= _projects.length ? 'Add another site' : 'example.com' %>" aria-label="Site domain" />
+    <button type="submit" class="app-context-input" style="width:auto; padding:0 10px; font-weight:700;">Add</button>
+  </form>
 </div>
