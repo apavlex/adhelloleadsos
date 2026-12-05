@@ -301,7 +301,7 @@ test('Today / unscoped lead scans do not frost Reviews/Q&A hydrate', () => {
   assert.doesNotMatch(qaRoute, /countLeadsListInflight/);
   assert.match(reviewsRoute, /Shell-first always/);
   assert.match(qaRoute, /Shell-first always/);
-  assert.match(sw, /adhello-pwa-v1\.0\.871/);
+  assert.match(sw, /adhello-pwa-v1\.0\.874/);
   const mw = fs.readFileSync(path.join(root, 'middleware/withWorkspace.js'), 'utf8');
   assert.match(mw, /primeWorkspaceDocCache/);
   assert.match(mw, /inboxHydrateFailFast \|\| lightHtmlPreferCache/);
