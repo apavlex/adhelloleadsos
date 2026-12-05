@@ -62,6 +62,19 @@
     .dseo-organic { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #eef2f6; font-size: 13px; }
     .dseo-organic img { width: 16px; height: 16px; margin-top: 2px; border-radius: 3px; }
     .dseo-scroll { overflow-x: auto; }
+    .dseo-local-hero { text-align: center; padding: 36px 12px 8px; }
+    .dseo-dots { display: grid; grid-template-columns: repeat(7, 22px); gap: 8px; justify-content: center; margin: 0 auto 16px; width: max-content; }
+    .dseo-dots i { width: 18px; height: 18px; border-radius: 999px; display: block; }
+    .dseo-dots i.g { background: #22c55e; }
+    .dseo-dots i.a { background: #f59e0b; }
+    .dseo-dots i.r { background: #ef4444; }
+    .dseo-dots i.e { background: transparent; }
+    .dseo-local-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 36px; padding-top: 8px; }
+    .dseo-local-steps h3 { font-size: 14px; font-weight: 700; margin-top: 4px; }
+    .dseo-step-num { width: 18px; height: 18px; border-radius: 999px; border: 1px solid #cbd5e1; color: #64748b; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+    @media (max-width: 960px) {
+      .dseo-local-steps { grid-template-columns: 1fr; }
+    }
     #dseoIdeaTable { min-width: 760px; }
     #dseoIdeaTable th, #dseoIdeaTable td { white-space: nowrap; vertical-align: middle; }
     @media (max-width: 960px) {
@@ -93,7 +106,7 @@
       { group: 'My Site', items: [
         { id: 'console', label: 'GSC Insights' },
         { id: 'ranks', label: 'Rank Tracking' },
-        { id: 'local', label: 'Local SEO', href: '/local-seo' },
+        { id: 'local', label: 'Local SEO' },
         { id: 'saved', label: 'Saved Keywords' },
         { id: 'audit', label: 'Site Audit' },
       ]},
@@ -159,7 +172,7 @@
         <% } %>
         <div id="dseoStatus" class="hidden mb-4 rounded-2xl border border-brand-border/60 px-4 py-3 text-sm"></div>
 
-        <% if (!project) { %>
+        <% if (!project && tab !== 'local') { %>
         <div class="dseo-card" style="max-width: 32rem;">
           <h2 class="dseo-page-title" style="font-size: 22px;">Add a site</h2>
           <p class="dseo-page-sub mb-4">Create a project for the public directory domain. Refreshes use the DataForSEO login already in Integrations.</p>
@@ -652,6 +665,69 @@
         </div>
         <% } %>
         <% } %>
+
+        <% if (tab === 'local') { %>
+        <% const _local = (typeof localSeo !== 'undefined' && localSeo) ? localSeo : { businessName: '', city: '', state: '', keywords: [], ranks: [], hasBusiness: false }; %>
+        <% const _dots = ['e','g','g','a','r','r','e','g','g','g','a','r','r','e','e','g','g','g','g','a','e','g','g','g','a','r','e','e','r','r','a','r','r','e','e']; %>
+        <h1 class="dseo-page-title">Local SEO</h1>
+        <p class="dseo-page-sub">See where each business shows up on Google Maps, point by point across the area around it.</p>
+        <div class="dseo-local-hero">
+          <div class="dseo-dots" aria-hidden="true">
+            <% _dots.forEach(function (dot) { %><i class="<%= dot %>"></i><% }) %>
+          </div>
+          <p class="font-semibold">Track where you rank on Google Maps</p>
+          <button type="button" id="dseoAddBusiness" class="dseo-btn" style="margin-top: 12px;">+ Add business</button>
+        </div>
+        <form id="dseoLocalBusiness" class="dseo-card hidden" style="max-width: 36rem; margin: 8px auto 0;">
+          <h3>Add business</h3>
+          <p class="dseo-muted" style="margin: 6px 0 12px;">Search the business, pick the area, then check Maps rankings. Each check runs one search per keyword.</p>
+          <label class="dseo-muted" for="dseoLocalName">Business name</label>
+          <input id="dseoLocalName" name="businessName" value="<%= _local.businessName || '' %>" required class="dseo-field" style="margin: 4px 0 10px;" />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="dseo-muted" for="dseoLocalCity">City</label>
+              <input id="dseoLocalCity" name="city" value="<%= _local.city || '' %>" required placeholder="Portland" class="dseo-field" style="margin-top: 4px;" />
+            </div>
+            <div>
+              <label class="dseo-muted" for="dseoLocalState">State</label>
+              <input id="dseoLocalState" name="state" value="<%= _local.state || '' %>" placeholder="Oregon" class="dseo-field" style="margin-top: 4px;" />
+            </div>
+          </div>
+          <label class="dseo-muted" for="dseoLocalKeywords" style="display:block; margin-top: 10px;">Keywords</label>
+          <textarea id="dseoLocalKeywords" name="keywordsText" rows="4" class="dseo-field" style="margin-top: 4px;" placeholder="One keyword per line"><%= (_local.keywords || []).join('\n') %></textarea>
+          <button type="submit" class="dseo-btn" style="margin-top: 12px;">Check rankings</button>
+        </form>
+        <% if ((_local.ranks || []).length) { %>
+        <div class="dseo-card" style="margin-top: 16px;">
+          <div class="dseo-kpi-title"><h3><%= _local.businessName %><% if (_local.city) { %> · <%= _local.city %><% } %></h3><a class="dseo-muted" href="/local-seo">Full dashboard</a></div>
+          <table class="dseo-table">
+            <thead><tr><th>Keyword</th><th>Maps</th><th>Pack</th></tr></thead>
+            <tbody>
+              <% _local.ranks.forEach(function (row) { %>
+              <tr><td><%= row.keyword %></td><td><%= row.mapsRank == null ? '—' : row.mapsRank %></td><td><%= row.localPackRank == null ? '—' : row.localPackRank %></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <% } %>
+        <div class="dseo-local-steps">
+          <div>
+            <span class="dseo-step-num">1</span>
+            <h3>Find the listing</h3>
+            <p class="dseo-muted">Search the business name and its city.</p>
+          </div>
+          <div>
+            <span class="dseo-step-num">2</span>
+            <h3>Choose keywords and an area</h3>
+            <p class="dseo-muted">From a neighborhood to a whole metro area.</p>
+          </div>
+          <div>
+            <span class="dseo-step-num">3</span>
+            <h3>Check rankings</h3>
+            <p class="dseo-muted">Each check runs one Google Maps search per keyword in that city.</p>
+          </div>
+        </div>
+        <% } %>
       </section>
     </div>
   </main>
@@ -699,6 +775,55 @@
           }).then(function (data) {
             window.location.href = data.url || '/directory-seo';
           }).catch(function (err) { status(err.message); });
+        });
+      }
+      var addBusiness = document.getElementById('dseoAddBusiness');
+      var localForm = document.getElementById('dseoLocalBusiness');
+      if (addBusiness && localForm) {
+        addBusiness.addEventListener('click', function () {
+          localForm.classList.toggle('hidden');
+          var name = localForm.querySelector('input[name="businessName"]');
+          if (!localForm.classList.contains('hidden') && name) name.focus();
+        });
+        localForm.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var fd = new FormData(localForm);
+          var payload = {
+            businessName: fd.get('businessName'),
+            city: fd.get('city'),
+            state: fd.get('state'),
+            keywordsText: fd.get('keywordsText')
+          };
+          var button = localForm.querySelector('button[type="submit"]');
+          if (button) button.disabled = true;
+          status('Saving ' + payload.businessName + '…');
+          post('/local-seo/profile', payload)
+            .then(function () {
+              status('Checking Google Maps rankings…');
+              return post('/local-seo/sync', Object.assign({ async: true }, payload));
+            })
+            .then(function () {
+              return new Promise(function (resolve, reject) {
+                var tries = 0;
+                function tick() {
+                  fetch('/local-seo/sync/progress', { headers: { Accept: 'application/json' } })
+                    .then(function (res) { return res.json(); })
+                    .then(function (data) {
+                      var progress = (data && data.syncProgress) || {};
+                      if (progress.label) status(progress.label + (progress.percent != null ? ' · ' + progress.percent + '%' : ''));
+                      if (!progress.active || tries > 45) return resolve();
+                      tries += 1;
+                      setTimeout(tick, 2000);
+                    })
+                    .catch(reject);
+                }
+                setTimeout(tick, 600);
+              });
+            })
+            .then(function () {
+              window.location.href = (projectId ? '/directory-seo/' + encodeURIComponent(projectId) : '/directory-seo') + '?tab=local';
+            })
+            .catch(function (err) { if (button) button.disabled = false; status(err.message); });
         });
       }
       if (!projectId) return;
