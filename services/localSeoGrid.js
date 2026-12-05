@@ -65,21 +65,28 @@ function splitLocationName(locationName) {
   return { city, state, country };
 }
 
-function filterLocations(rows, query, limit = 8) {
+function filterLocations(rows, query, limit = 8, opts = {}) {
   const q = String(query || '').trim().toLowerCase();
   const max = Math.min(12, Math.max(1, Number(limit) || 8));
+  const includePostal = !!(opts && opts.includePostal);
+  const typeRe = includePostal
+    ? /^(city|county|state|municipality|postal code)$/i
+    : /^(city|county|state|municipality)$/i;
   if (q.length < 2) return [];
   const ranked = [];
   for (const row of Array.isArray(rows) ? rows : []) {
     const locationName = String(row.locationName || row.location_name || '').trim();
     const locationType = String(row.locationType || row.location_type || '').trim();
-    if (!locationName || !/^(city|county|state|municipality)$/i.test(locationType)) continue;
+    if (!locationName || !typeRe.test(locationType)) continue;
     const head = locationName.split(',')[0].trim().toLowerCase();
+    const full = locationName.toLowerCase().replace(/,/g, ', ');
     let score = 0;
     if (head === q) score = 100;
     else if (head.startsWith(q)) score = 80;
+    else if (includePostal && full.includes(q)) score = 60;
     else continue;
     if (/^city$/i.test(locationType) || /^municipality$/i.test(locationType)) score += 8;
+    else if (/postal code/i.test(locationType)) score += 6;
     else if (/^county$/i.test(locationType)) score += 4;
     ranked.push({ score, locationName, locationType, locationCode: Number(row.locationCode || row.location_code) || null });
   }

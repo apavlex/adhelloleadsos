@@ -21,6 +21,15 @@
     .dseo-search button:hover, .dseo-btn:hover { background: color-mix(in srgb, var(--brand-yellow) 88%, #000); }
     .dseo-search button.dseo-tool { background: transparent; color: var(--brand-dark); border-radius: 10px; font-weight: 600; }
     .dseo-search button.dseo-tool:hover { background: color-mix(in srgb, var(--brand-yellow) 28%, var(--brand-card-bg)); }
+    .dseo-loc { position: relative; flex: 0 1 12rem; min-width: 8rem; }
+    .dseo-loc input[type="text"] { width: 100%; border: 0; outline: none; background: transparent; font-size: 13px; color: var(--brand-dark); padding: 6px 4px; }
+    .dseo-loc-menu { position: absolute; z-index: 25; top: calc(100% + 6px); left: 0; min-width: 16rem; max-width: 80vw; background: var(--brand-card-bg); border: 1px solid var(--brand-border); border-radius: 12px; padding: 4px; box-shadow: 0 12px 32px rgba(17, 24, 39, 0.12); }
+    .dseo-loc-menu button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--brand-dark); cursor: pointer; }
+    .dseo-loc-menu button:hover { background: color-mix(in srgb, var(--brand-yellow) 28%, var(--brand-card-bg)); }
+    .dseo-opts-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; }
+    .dseo-opts-row label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--brand-muted); }
+    .dseo-opts-row select { width: 100%; border: 1px solid var(--brand-border); border-radius: 10px; padding: 8px 10px; font-size: 13px; background: var(--brand-card-bg); color: var(--brand-dark); }
+    .dseo-opts-check { display: flex; align-items: center; gap: 8px; padding: 8px 10px 10px; font-size: 13px; }
     .dseo-pop { position: relative; }
     .dseo-pop-panel { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: 22rem; max-width: 80vw; background: var(--brand-card-bg); border: 1px solid var(--brand-border); border-radius: 14px; padding: 6px; box-shadow: 0 12px 32px rgba(17, 24, 39, 0.12); }
     .dseo-pop-panel button { display: block; width: 100%; text-align: left; background: transparent; color: var(--brand-dark); border: 0; border-radius: 10px; padding: 8px 10px; }
@@ -327,9 +336,39 @@
         <% function kwComp(n) { return n == null || n === '' ? '—' : Number(n).toFixed(2); } %>
         <h1 class="dseo-page-title">Keyword Research</h1>
         <p class="dseo-page-sub">Find keyword ideas, how often people search for them, and who ranks today.</p>
+        <% const _kwPlace = (lookup && (lookup.locationLabel || lookup.locationName)) || 'United States'; %>
+        <% const _kwLimit = lookup && lookup.limit ? lookup.limit : 50; %>
+        <% const _kwMatch = lookup && lookup.match ? lookup.match : 'ideas'; %>
         <form id="dseoKeywordSearch" class="dseo-search">
           <input name="q" value="<%= lookup ? lookup.query : '' %>" placeholder="Enter a keyword, or a pattern like best * for dogs" />
-          <span class="dseo-muted">United States</span>
+          <div class="dseo-loc" data-place-root>
+            <input type="text" name="locationLabel" value="<%= _kwPlace %>" placeholder="City, state, or ZIP" autocomplete="off" aria-label="Location" aria-autocomplete="list" aria-expanded="false" data-place-label />
+            <input type="hidden" name="locationCode" value="<%= lookup && lookup.locationCode ? lookup.locationCode : 2840 %>" data-place-code />
+            <input type="hidden" name="locationName" value="<%= lookup && lookup.locationName && lookup.locationName !== 'United States' ? lookup.locationName : '' %>" data-place-name />
+            <div class="dseo-loc-menu hidden" role="listbox" data-place-menu></div>
+          </div>
+          <div class="dseo-pop">
+            <button type="button" id="dseoKwOptsBtn" class="dseo-tool" aria-expanded="false">Options</button>
+            <div id="dseoKwOpts" class="dseo-pop-panel hidden" role="dialog" aria-label="Keyword options">
+              <div class="dseo-opts-row">
+                <label for="dseoKwLimit">Ideas</label>
+                <select id="dseoKwLimit" name="limit">
+                  <option value="50" <%= _kwLimit === 50 ? 'selected' : '' %>>50</option>
+                  <option value="100" <%= _kwLimit === 100 ? 'selected' : '' %>>100</option>
+                  <option value="200" <%= _kwLimit === 200 ? 'selected' : '' %>>200</option>
+                </select>
+              </div>
+              <div class="dseo-opts-row">
+                <label for="dseoKwMatch">Matching</label>
+                <select id="dseoKwMatch" name="match">
+                  <option value="ideas" <%= _kwMatch === 'ideas' ? 'selected' : '' %>>Keyword ideas</option>
+                  <option value="related" <%= _kwMatch === 'related' ? 'selected' : '' %>>Related keywords</option>
+                  <option value="close" <%= _kwMatch === 'close' ? 'selected' : '' %>>Close variants</option>
+                </select>
+              </div>
+              <label class="dseo-opts-check"><input type="checkbox" name="clickstream" value="1" <%= lookup && lookup.clickstream ? 'checked' : '' %> /> Include clickstream data</label>
+            </div>
+          </div>
           <% if ((project.keywordSearchHistory || []).length) { %>
           <select id="dseoRecent" aria-label="Recent searches" class="dseo-field" style="width: 11rem;">
             <option value="">Recent searches</option>
@@ -369,6 +408,7 @@
           <div class="dseo-card">
             <div class="dseo-kw-title">
               <span><%= lookup.query %></span>
+              <span class="dseo-intent"><%= lookup.locationLabel || lookup.locationName || 'United States' %></span>
               <% if (seed.intent) { %><span class="dseo-intent"><%= seed.intent %></span><% } %>
             </div>
             <div class="dseo-metrics">
@@ -453,6 +493,7 @@
         } %>
         <h1 class="dseo-page-title">Domain Overview</h1>
         <p class="dseo-page-sub">See what brings a site its search traffic.</p>
+        <% const _domPlace = (_overview && (_overview.locationName || _overview.locationLabel)) || 'United States'; %>
         <form id="dseoDomainSearch" class="dseo-search">
           <input name="domain" value="<%= _overview ? _overview.target : project.domain %>" placeholder="Enter a domain or URL" />
           <div class="dseo-pop">
@@ -464,7 +505,12 @@
             </div>
             <input type="hidden" name="scope" value="<%= _scope.id %>" />
           </div>
-          <span class="dseo-muted">United States</span>
+          <div class="dseo-loc" data-place-root>
+            <input type="text" name="locationLabel" value="<%= _domPlace %>" placeholder="City, state, or ZIP" autocomplete="off" aria-label="Location" aria-autocomplete="list" aria-expanded="false" data-place-label />
+            <input type="hidden" name="locationCode" value="<%= _overview && _overview.locationCode ? _overview.locationCode : 2840 %>" data-place-code />
+            <input type="hidden" name="locationName" value="<%= _overview && _overview.locationName && _overview.locationName !== 'United States' ? _overview.locationName : '' %>" data-place-name />
+            <div class="dseo-loc-menu hidden" role="listbox" data-place-menu></div>
+          </div>
           <button type="submit">Search</button>
         </form>
         <div class="dseo-grid">
@@ -475,10 +521,10 @@
             <p class="dseo-muted" style="margin-top: 10px;">Search a domain to see organic traffic, the keywords it ranks for, and its top pages.</p>
             <% } %>
             <% (project.domainSearchHistory || []).forEach(function (row) { %>
-            <button type="button" class="dseo-row w-full text-left dseo-domain-pick" data-domain="<%= row.target %>" data-scope="<%= row.scope || 'subdomains' %>"><span><strong><%= row.target %></strong><br><span class="dseo-muted"><%= row.scope || 'subdomains' %> · United States</span></span><span class="dseo-muted"><%= dseoAgo(row.searchedAt) %></span></button>
+            <button type="button" class="dseo-row w-full text-left dseo-domain-pick" data-domain="<%= row.target %>" data-scope="<%= row.scope || 'subdomains' %>" data-location="<%= row.locationName || 'United States' %>"><span><strong><%= row.target %></strong><br><span class="dseo-muted"><%= row.scope || 'subdomains' %> · <%= row.locationName || 'United States' %></span></span><span class="dseo-muted"><%= dseoAgo(row.searchedAt) %></span></button>
             <% }) %>
             <% } else { %>
-            <div class="dseo-kw-title"><span><%= _overview.target %></span><span class="dseo-intent"><%= _scope.label %> · United States</span></div>
+            <div class="dseo-kw-title"><span><%= _overview.target %></span><span class="dseo-intent"><%= _scope.label %> · <%= _overview.locationName || 'United States' %></span></div>
             <div class="dseo-metrics" style="grid-template-columns: 1fr 1fr;">
               <div class="dseo-metric"><strong><%= dseoCount(_overview.organicTraffic) %></strong><div class="dseo-muted">Organic traffic</div></div>
               <div class="dseo-metric"><strong><%= dseoCount(_overview.keywordCount) %></strong><div class="dseo-muted">Ranking keywords</div></div>
@@ -881,6 +927,105 @@
         if (!res.ok || !data.success) throw new Error(data.error || 'Request failed');
         return data;
       }
+      function readPlace(root) {
+        if (!root) return { locationCode: '', locationName: '', locationLabel: '' };
+        var label = root.querySelector('[data-place-label]');
+        var code = root.querySelector('[data-place-code]');
+        var name = root.querySelector('[data-place-name]');
+        return {
+          locationLabel: label ? String(label.value || '').trim() : '',
+          locationCode: code ? String(code.value || '').trim() : '',
+          locationName: name ? String(name.value || '').trim() : ''
+        };
+      }
+      function keywordSearchBody(q) {
+        var form = document.getElementById('dseoKeywordSearch');
+        var place = readPlace(form);
+        var limit = form && form.querySelector('[name="limit"]');
+        var match = form && form.querySelector('[name="match"]');
+        var clickstream = form && form.querySelector('[name="clickstream"]');
+        return {
+          q: q,
+          locationCode: place.locationCode,
+          locationName: place.locationName || place.locationLabel,
+          locationLabel: place.locationLabel,
+          limit: limit ? limit.value : 50,
+          match: match ? match.value : 'ideas',
+          clickstream: !!(clickstream && clickstream.checked)
+        };
+      }
+      function wirePlacePicker(root) {
+        if (!root) return;
+        var input = root.querySelector('[data-place-label]');
+        var code = root.querySelector('[data-place-code]');
+        var name = root.querySelector('[data-place-name]');
+        var menu = root.querySelector('[data-place-menu]');
+        if (!input || !menu) return;
+        var timer = null;
+        function hideMenu() {
+          menu.classList.add('hidden');
+          menu.innerHTML = '';
+          input.setAttribute('aria-expanded', 'false');
+        }
+        function choose(row) {
+          input.value = row.label || row.locationName || '';
+          if (code) code.value = row.locationCode || '';
+          if (name) name.value = row.locationName || '';
+          hideMenu();
+        }
+        input.addEventListener('input', function () {
+          if (code) code.value = '';
+          if (name) name.value = '';
+          var q = input.value.trim();
+          if (timer) clearTimeout(timer);
+          if (q.length < 2 || /^united states$/i.test(q)) { hideMenu(); return; }
+          timer = setTimeout(function () {
+            fetch('/local-seo/locations?postal=1&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+              .then(readJson)
+              .then(function (data) {
+                menu.innerHTML = '';
+                var rows = data && data.locations ? data.locations : [];
+                if (!rows.length) { hideMenu(); return; }
+                rows.forEach(function (row) {
+                  var btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.setAttribute('role', 'option');
+                  var label = document.createElement('span');
+                  label.textContent = row.label || row.locationName;
+                  var type = document.createElement('span');
+                  type.className = 'dseo-muted';
+                  type.textContent = row.locationType || '';
+                  btn.appendChild(label);
+                  btn.appendChild(type);
+                  btn.addEventListener('click', function () { choose(row); });
+                  menu.appendChild(btn);
+                });
+                menu.classList.remove('hidden');
+                input.setAttribute('aria-expanded', 'true');
+              })
+              .catch(function () { hideMenu(); });
+          }, 250);
+        });
+        document.addEventListener('click', function (ev) {
+          if (!root.contains(ev.target)) hideMenu();
+        });
+      }
+      function wireKeywordOptions() {
+        var btn = document.getElementById('dseoKwOptsBtn');
+        var panel = document.getElementById('dseoKwOpts');
+        if (!btn || !panel) return;
+        btn.addEventListener('click', function () {
+          var open = panel.classList.toggle('hidden') === false;
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        document.addEventListener('click', function (ev) {
+          if (btn.contains(ev.target) || panel.contains(ev.target)) return;
+          panel.classList.add('hidden');
+          btn.setAttribute('aria-expanded', 'false');
+        });
+      }
+      document.querySelectorAll('[data-place-root]').forEach(wirePlacePicker);
+      wireKeywordOptions();
       function searchKeywordQuery(q) {
         var query = String(q || '').trim();
         if (!query) return;
@@ -888,7 +1033,7 @@
         if (input) input.value = query;
         if (!projectId) { status('Add a site before searching keywords.'); return; }
         status('Searching “' + query + '”…');
-        post('/directory-seo/' + encodeURIComponent(projectId) + '/keyword-search', { q: query })
+        post('/directory-seo/' + encodeURIComponent(projectId) + '/keyword-search', keywordSearchBody(query))
           .then(function () { window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=keywords'; })
           .catch(function (err) { status(err.message); });
       }
@@ -1010,7 +1155,7 @@
           var button = kwSearch.querySelector('button[type="submit"]');
           if (button) button.disabled = true;
           status('Searching “' + q + '”…');
-          post('/directory-seo/' + encodeURIComponent(projectId) + '/keyword-search', { q: q })
+          post('/directory-seo/' + encodeURIComponent(projectId) + '/keyword-search', keywordSearchBody(q))
             .then(function () { window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=keywords'; })
             .catch(function (err) { if (button) button.disabled = false; status(err.message); });
         });
@@ -1084,18 +1229,30 @@
             });
           });
         }
-        function runDomainSearch(target, scope) {
+        function runDomainSearch(target, scope, placeOverride) {
           var typed = String(target || '').trim();
           if (!typed) { status('Enter a domain or URL.'); return; }
           var input = domainSearch.querySelector('input[name="domain"]');
           if (input) input.value = typed;
           if (scope && scopeInput) scopeInput.value = scope;
+          if (placeOverride) {
+            var label = domainSearch.querySelector('[data-place-label]');
+            var code = domainSearch.querySelector('[data-place-code]');
+            var name = domainSearch.querySelector('[data-place-name]');
+            if (label) label.value = placeOverride;
+            if (code) code.value = '';
+            if (name) name.value = /^united states$/i.test(placeOverride) ? '' : placeOverride;
+          }
+          var place = readPlace(domainSearch);
           var button = domainSearch.querySelector('button[type="submit"]');
           if (button) button.disabled = true;
           status('Looking up ' + typed + '…');
           post('/directory-seo/' + encodeURIComponent(projectId) + '/domain-overview', {
             target: typed,
-            scope: scopeInput ? scopeInput.value : 'subdomains'
+            scope: scopeInput ? scopeInput.value : 'subdomains',
+            locationCode: place.locationCode,
+            locationName: place.locationName || place.locationLabel,
+            locationLabel: place.locationLabel
           }).then(function () {
             window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=competitors';
           }).catch(function (err) { if (button) button.disabled = false; status(err.message); });
@@ -1106,7 +1263,11 @@
         });
         document.querySelectorAll('.dseo-domain-pick').forEach(function (btn) {
           btn.addEventListener('click', function () {
-            runDomainSearch(btn.getAttribute('data-domain'), btn.getAttribute('data-scope') || 'subdomains');
+            runDomainSearch(
+              btn.getAttribute('data-domain'),
+              btn.getAttribute('data-scope') || 'subdomains',
+              btn.getAttribute('data-location') || 'United States'
+            );
           });
         });
       }

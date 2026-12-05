@@ -7,6 +7,8 @@
  */
 
 const dataForSeo = require('./dataForSeoClient');
+const { searchLocalSeoCities } = require('./localSeoLocations');
+const { normalizeKeywordSearch } = require('./keywordResearchOptions');
 const { parseKeywordsForSite, parseCompetitorDomainItems, parseIntersectionAsCompetitorRanks } = require('./seoGapParse');
 const {
   parseSummaryResult,
@@ -166,23 +168,63 @@ async function searchKeyword(project, query, ctx) {
   }
   const dfs = requireDfs(ctx.dfs, ctx.integrationEnv);
   const seed = q.replace(/\*/g, ' ').replace(/\s+/g, ' ').trim() || q;
-  const locationCode = project.locationCode || 2840;
+  const request = normalizeKeywordSearch(ctx);
+  const warnings = [];
+  let locationCode = request.locationCode || project.locationCode || 2840;
+  let locationName = request.locationName;
+  if (locationName && !request.locationCode) {
+    try {
+      const hits = await searchLocalSeoCities(locationName, {
+        includePostal: true,
+        integrationEnv: ctx.integrationEnv,
+        fetchImpl: ctx.fetchImpl,
+      });
+      if (hits[0] && hits[0].locationCode) {
+        locationCode = hits[0].locationCode;
+        locationName = hits[0].locationName;
+        request.locationLabel = hits[0].label || request.locationLabel;
+      }
+    } catch (err) {
+      warnings.push(`location: ${err && err.message ? err.message : 'place search failed'}`);
+    }
+  }
   const languageCode = project.languageCode || 'en';
   const call = {
     locationCode,
     languageCode,
+    includeClickstream: request.clickstream,
     integrationEnv: ctx.integrationEnv,
     fetchImpl: ctx.fetchImpl,
   };
-  const warnings = [];
+  async function labsCall(fn, args) {
+    try {
+      return await fn(args);
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : '');
+      if (args.locationCode && args.locationCode !== 2840 && /location/i.test(msg)) {
+        warnings.push('This place is not in the keyword database, so volume uses the United States. Rankings use the place you picked.');
+        return fn({ ...args, locationCode: 2840 });
+      }
+      throw err;
+    }
+  }
+  const ideaArgs = request.match === 'related'
+    ? { ...call, keyword: seed, limit: request.limit, depth: 2 }
+    : { ...call, keywords: [seed], limit: request.limit, closelyVariants: request.match === 'close' };
+  const ideaFn = request.match === 'related' ? dfs.relatedKeywordsLive : dfs.keywordIdeasLive;
   const [overviewRes, ideasRes, serpRes] = await Promise.allSettled([
     dfs.keywordOverviewLive
-      ? dfs.keywordOverviewLive({ ...call, keywords: [seed] })
+      ? labsCall(dfs.keywordOverviewLive.bind(dfs), { ...call, keywords: [seed] })
       : Promise.reject(new Error('keyword overview is unavailable')),
-    dfs.keywordIdeasLive
-      ? dfs.keywordIdeasLive({ ...call, keywords: [seed], limit: 50 })
+    ideaFn
+      ? labsCall(ideaFn.bind(dfs), ideaArgs)
       : Promise.reject(new Error('keyword ideas are unavailable')),
-    dfs.googleOrganicLive({ ...call, keyword: seed, depth: 10 }),
+    dfs.googleOrganicLive({
+      ...call,
+      keyword: seed,
+      depth: 10,
+      locationName: locationName || undefined,
+    }),
   ]);
 
   let seedRow = null;
@@ -192,16 +234,16 @@ async function searchKeyword(project, query, ctx) {
   let ideas = [];
   let ideaCount = 0;
   if (ideasRes.status === 'fulfilled') {
-    const parsed = parseKeywordIdeas(ideasRes.value, 50);
+    const parsed = parseKeywordIdeas(ideasRes.value, request.limit);
     ideas = parsed.ideas;
     ideaCount = parsed.total;
   } else {
     warnings.push(`ideas: ${ideasRes.reason && ideasRes.reason.message ? ideasRes.reason.message : 'keyword ideas failed'}`);
   }
-  if (!ideas.length && dfs.relatedKeywordsLive) {
+  if (!ideas.length && request.match !== 'related' && dfs.relatedKeywordsLive) {
     try {
-      const json = await dfs.relatedKeywordsLive({ ...call, keyword: seed, limit: 50, depth: 2 });
-      const parsed = parseKeywordIdeas(json, 50);
+      const json = await labsCall(dfs.relatedKeywordsLive.bind(dfs), { ...call, keyword: seed, limit: request.limit, depth: 2 });
+      const parsed = parseKeywordIdeas(json, request.limit);
       ideas = parsed.ideas;
       ideaCount = parsed.total || ideas.length;
     } catch (err) {
@@ -272,6 +314,11 @@ async function searchKeyword(project, query, ctx) {
       query: q,
       searchedAt: new Date().toISOString(),
       locationCode,
+      locationName: locationName || 'United States',
+      locationLabel: request.locationLabel || 'United States',
+      limit: request.limit,
+      match: request.match,
+      clickstream: request.clickstream,
       seed: seedRow,
       ideas,
       ideaCount: ideaCount || ideas.length,
@@ -432,7 +479,25 @@ async function refreshCompetitors(project, ctx) {
 async function lookupDomain(project, rawTarget, ctx) {
   const spec = parseDomainTarget(rawTarget || (project && project.domain), ctx && ctx.scope);
   const dfs = requireDfs(ctx.dfs, ctx.integrationEnv);
-  const locationCode = 2840;
+  const place = normalizeKeywordSearch(ctx || {});
+  let locationCode = place.locationCode || 2840;
+  let locationLabel = place.locationLabel || 'United States';
+  const warnings = [];
+  if (place.locationName && !place.locationCode) {
+    try {
+      const hits = await searchLocalSeoCities(place.locationName, {
+        includePostal: true,
+        integrationEnv: ctx.integrationEnv,
+        fetchImpl: ctx.fetchImpl,
+      });
+      if (hits[0] && hits[0].locationCode) {
+        locationCode = hits[0].locationCode;
+        locationLabel = hits[0].label || locationLabel;
+      }
+    } catch (err) {
+      warnings.push(`location: ${err && err.message ? err.message : 'place search failed'}`);
+    }
+  }
   const languageCode = (project && project.languageCode) || 'en';
   const call = {
     locationCode,
@@ -440,7 +505,6 @@ async function lookupDomain(project, rawTarget, ctx) {
     integrationEnv: ctx.integrationEnv,
     fetchImpl: ctx.fetchImpl,
   };
-  const warnings = [];
   let metrics = { organicTraffic: null, keywordCount: null, totalCount: null };
   if ((spec.scope === 'domain' || spec.scope === 'subdomains') && dfs.domainRankOverviewLive) {
     try {
@@ -520,7 +584,7 @@ async function lookupDomain(project, rawTarget, ctx) {
     domain: spec.domain,
     scope: spec.scope,
     scopeLabel: spec.scopeLabel,
-    locationName: 'United States',
+    locationName: locationLabel,
     locationCode,
     searchedAt,
     organicTraffic: metrics.organicTraffic,
@@ -530,7 +594,7 @@ async function lookupDomain(project, rawTarget, ctx) {
     competitors,
   };
   const history = [
-    { target: spec.target, scope: spec.scope, locationName: 'United States', searchedAt },
+    { target: spec.target, scope: spec.scope, locationName: locationLabel, searchedAt },
     ...(Array.isArray(project && project.domainSearchHistory) ? project.domainSearchHistory : []).filter(
       (row) => String(row && row.target || '').toLowerCase() !== spec.target.toLowerCase() || row.scope !== spec.scope
     ),

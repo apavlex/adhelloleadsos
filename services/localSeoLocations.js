@@ -45,7 +45,7 @@ async function loadUsLocations({ integrationEnv, fetchImpl, now = Date.now() } =
 
 async function searchLocalSeoCities(query, opts) {
   const rows = await loadUsLocations(opts || {});
-  return filterLocations(rows, query, 8);
+  return filterLocations(rows, query, 8, { includePostal: !!(opts && opts.includePostal) });
 }
 
 module.exports = {

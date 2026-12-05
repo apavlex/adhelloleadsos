@@ -523,6 +523,7 @@ async function relatedKeywordsLive({
   languageCode = 'en',
   limit = 40,
   depth = 2,
+  includeClickstream = false,
   integrationEnv,
   fetchImpl,
 }) {
@@ -539,6 +540,7 @@ async function relatedKeywordsLive({
       depth: Math.min(4, Math.max(1, Number(depth) || 2)),
       include_seed_keyword: true,
       include_serp_info: false,
+      include_clickstream_data: !!includeClickstream,
     },
   ];
   return dfsRequest('/v3/dataforseo_labs/google/related_keywords/live', {
@@ -584,6 +586,7 @@ async function keywordOverviewLive({
   keywords,
   locationCode = 2840,
   languageCode = 'en',
+  includeClickstream = false,
   integrationEnv,
   fetchImpl,
 }) {
@@ -596,15 +599,15 @@ async function keywordOverviewLive({
     err.code = 'NO_KEYWORD';
     throw err;
   }
+  const task = {
+    keywords: list,
+    location_code: locationCode,
+    language_code: languageCode,
+  };
+  if (includeClickstream) task.include_clickstream_data = true;
   return dfsRequest('/v3/dataforseo_labs/google/keyword_overview/live', {
     method: 'POST',
-    body: [
-      {
-        keywords: list,
-        location_code: locationCode,
-        language_code: languageCode,
-      },
-    ],
+    body: [task],
     integrationEnv,
     fetchImpl,
     timeoutMs: 120000,
@@ -617,6 +620,8 @@ async function keywordIdeasLive({
   locationCode = 2840,
   languageCode = 'en',
   limit = 50,
+  includeClickstream = false,
+  closelyVariants = false,
   integrationEnv,
   fetchImpl,
 }) {
@@ -636,8 +641,10 @@ async function keywordIdeasLive({
         keywords: list,
         location_code: locationCode,
         language_code: languageCode,
-        limit: Math.min(100, Math.max(1, Number(limit) || 50)),
+        limit: Math.min(200, Math.max(1, Number(limit) || 50)),
         include_serp_info: false,
+        include_clickstream_data: !!includeClickstream,
+        closely_variants: !!closelyVariants,
         order_by: ['keyword_info.search_volume,desc'],
       },
     ],
