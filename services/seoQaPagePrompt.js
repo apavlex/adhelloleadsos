@@ -67,8 +67,13 @@ function buildSeoQaPagePrompt({
 ## Data: AdHello Leads dashboard (required)
 This page is a frontend only. Content is managed in Leads → SEO → Q&A Pages.
 
+Paste these into More → Secrets on the website. /questions, the sitemap, and the Resources hub read them.
+
+QA_FEED_URL=${feed || '[QA_FEED_URL]'}
+QA_SUBMIT_URL=${submit || '[QA_SUBMIT_URL]'}
+
 1) Load published Q&As
-   GET ${feed || '[SAVE SETTINGS ON /seo-qa TO GET FEED URL]'}
+   GET ${feed || '[QA_FEED_URL]'}
    CORS is open. Response includes:
    - page: { title, business_name, page_url, categories }
    - questions: [{ id, question, context, category, author, answer, answer_by, answer_detail, published_at, … }]
@@ -76,7 +81,7 @@ This page is a frontend only. Content is managed in Leads → SEO → Q&A Pages.
    - counts, seo_note
 
 2) Visitor submit
-   POST ${submit || '[SAVE SETTINGS ON /seo-qa TO GET SUBMIT URL]'}
+   POST ${submit || '[QA_SUBMIT_URL]'}
    Content-Type: application/json
    Body: { "question": "...", "category": "...", "author": "...", "context": "..." }
    On success: show a thank-you state; new items appear in the Leads inbox to answer/publish/hide. Do NOT show unpublished answers on the public page.

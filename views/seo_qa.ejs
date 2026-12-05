@@ -84,19 +84,30 @@
         </div>
       </form>
 
-      <% if (_feedUrl) { %>
-      <div class="mt-5 rounded-2xl border border-brand-border/50 dark:border-white/10 bg-brand-cream/20 dark:bg-slate-950/40 p-4 space-y-3">
-        <div>
-          <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Public feed (published answers + FAQ schema)</p>
-          <code class="block text-[11px] break-all text-brand-dark dark:text-slate-200"><%= _feedUrl %></code>
+      <div id="sqaConnectionUrls" class="mt-5 rounded-2xl border border-brand-border/50 dark:border-white/10 bg-brand-cream/20 dark:bg-slate-950/40 p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p class="font-display font-bold text-base">Website secrets</p>
+            <p class="text-xs text-brand-muted mt-1 max-w-2xl">Paste these into More → Secrets on your site. <code class="text-[10px]">QA_FEED_URL</code> and <code class="text-[10px]">QA_SUBMIT_URL</code> connect /questions, the sitemap, and the Resources hub to this workspace.</p>
+          </div>
+          <button type="button" id="sqaCopySecretsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest shrink-0">Copy both</button>
         </div>
         <div>
-          <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Submit endpoint (POST JSON: question, category, author, context)</p>
-          <code class="block text-[11px] break-all text-brand-dark dark:text-slate-200"><%= _submitUrl %></code>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted">QA_FEED_URL</p>
+            <button type="button" class="sqa-copy-secret text-[10px] font-black uppercase tracking-widest text-brand-yellow" data-copy-target="sqaFeedUrl">Copy</button>
+          </div>
+          <code id="sqaFeedUrl" class="block text-[11px] break-all text-brand-dark dark:text-slate-200"><%= _feedUrl || 'Creating connection URL…' %></code>
         </div>
-        <p class="text-xs text-brand-muted leading-relaxed">SEO tip: your site should render the feed’s questions/answers in HTML and inject <code class="text-[10px]">faq_schema</code> as JSON-LD. Browser-only posts don’t rank — published HTML does.</p>
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted">QA_SUBMIT_URL</p>
+            <button type="button" class="sqa-copy-secret text-[10px] font-black uppercase tracking-widest text-brand-yellow" data-copy-target="sqaSubmitUrl">Copy</button>
+          </div>
+          <code id="sqaSubmitUrl" class="block text-[11px] break-all text-brand-dark dark:text-slate-200"><%= _submitUrl || 'Creating connection URL…' %></code>
+        </div>
+        <p class="text-xs text-brand-muted leading-relaxed">The site should render the feed’s questions and answers in HTML and inject <code class="text-[10px]">faq_schema</code> as JSON-LD. A visitor submit is a POST with question, category, author, and context.</p>
       </div>
-      <% } %>
 
       <% const _promptUrl = typeof pageBuilderPromptUrl !== 'undefined' ? String(pageBuilderPromptUrl || '') : '/seo-qa/page-prompt.txt'; %>
       <details class="mt-5 rounded-2xl border border-brand-yellow/40 bg-brand-yellow/10 dark:bg-brand-yellow/5 p-4" id="sqaPageBuilderPromptCard" data-prompt-url="<%= _promptUrl %>">
@@ -304,6 +315,20 @@
       });
     }
 
+    var copySecretsBtn = document.getElementById('sqaCopySecretsBtn');
+    if (copySecretsBtn) {
+      copySecretsBtn.addEventListener('click', function () {
+        var feed = connectionUrlText('sqaFeedUrl');
+        var submit = connectionUrlText('sqaSubmitUrl');
+        copyText(feed && submit ? ('QA_FEED_URL=' + feed + '\nQA_SUBMIT_URL=' + submit) : '', copySecretsBtn);
+      });
+    }
+    document.querySelectorAll('.sqa-copy-secret').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        copyText(connectionUrlText(btn.getAttribute('data-copy-target')), btn);
+      });
+    });
+
     var copyPromptBtn = document.getElementById('sqaCopyPromptBtn');
     if (copyPromptBtn && promptEl) {
       copyPromptBtn.addEventListener('click', function () {
@@ -490,7 +515,52 @@
       if (notify && settings.notifyOnSubmit !== undefined) notify.checked = settings.notifyOnSubmit !== false;
     }
 
+    function connectionUrlText(id) {
+      var el = document.getElementById(id);
+      var text = el ? String(el.textContent || '').trim() : '';
+      return text.indexOf('http') === 0 ? text : '';
+    }
+    function copyText(text, btn) {
+      if (!text) {
+        setStatus('Connection URLs are still loading.', true);
+        return;
+      }
+      function done() {
+        if (!btn) return;
+        var prev = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = prev; }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () {
+          setStatus('Could not copy. Select the URL and copy it.', true);
+        });
+        return;
+      }
+      setStatus('Could not copy. Select the URL and copy it.', true);
+    }
+    function applyConnectionUrls(data) {
+      var feed = data && data.feedUrl;
+      var submit = data && data.submitUrl;
+      var feedEl = document.getElementById('sqaFeedUrl');
+      var submitEl = document.getElementById('sqaSubmitUrl');
+      if (feedEl && feed) feedEl.textContent = feed;
+      if (submitEl && submit) submitEl.textContent = submit;
+      if (promptEl && (feed || submit)) {
+        var value = String(promptEl.value || '');
+        if (feed) {
+          value = value.split('[QA_FEED_URL]').join(feed);
+          value = value.split('[SAVE SETTINGS ON /seo-qa TO GET FEED URL]').join(feed);
+        }
+        if (submit) {
+          value = value.split('[QA_SUBMIT_URL]').join(submit);
+          value = value.split('[SAVE SETTINGS ON /seo-qa TO GET SUBMIT URL]').join(submit);
+        }
+        promptEl.value = value;
+      }
+    }
     function applyInbox(data, focusId) {
+      applyConnectionUrls(data);
       var questions = (data && Array.isArray(data.questions)) ? data.questions : [];
       var total = data && typeof data.questionsTotal === 'number' ? data.questionsTotal : questions.length;
       var truncated = !!(data && data.inboxTruncated);

@@ -97,7 +97,17 @@ async function pageLocals(req, { inboxLimit = null, shell = false, failFast = fa
     businessName: String(bundle.settings.businessName || '').trim() || seedName,
   };
   const summary = seoQaStore.inboxSummary(bundle);
-  const token = settings.publicToken;
+  let token = settings.publicToken;
+  // Mint once on inbox hydrate when the workspace has no token yet.
+  // HTML first paint stays read-only. A saved token is not rewritten.
+  if (!token) {
+    const minted = await seoQaStore.ensurePublicToken(req.workspaceId, {
+      workspace: bundle.workspace || ws,
+      failFast,
+    });
+    token = minted.settings && minted.settings.publicToken;
+    if (token) settings.publicToken = token;
+  }
   const feedUrl = token ? `${origin}/api/public/seo-qa/${encodeURIComponent(token)}/feed.json` : '';
   const submitUrl = token ? `${origin}/api/public/seo-qa/${encodeURIComponent(token)}/questions` : '';
   let questions = [];
