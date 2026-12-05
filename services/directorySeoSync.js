@@ -545,10 +545,15 @@ async function explorePrompt(project, prompt, ctx) {
     fetchImpl: ctx.fetchImpl,
   });
   const parsed = parseLlmAnswer(json);
+  if (!parsed.answer) {
+    const err = new Error(parsed.taskMessage || 'ChatGPT returned an empty answer. Try the prompt again.');
+    err.code = 'LLM_EMPTY';
+    throw err;
+  }
   const hit = brandInAnswer(parsed, project.domain);
   const row = {
     prompt: text.slice(0, 500),
-    model: parsed.model || 'chat_gpt',
+    model: parsed.model || 'gpt-4.1-mini',
     answer: parsed.answer,
     citations: parsed.citations,
     mentioned: hit.mentioned,
@@ -557,7 +562,7 @@ async function explorePrompt(project, prompt, ctx) {
   };
   return {
     promptExplorer: [row].concat(Array.isArray(project.promptExplorer) ? project.promptExplorer : []).slice(0, 20),
-    warnings: parsed.answer ? [] : ['explorer: the model returned an empty answer.'],
+    warnings: [],
   };
 }
 
