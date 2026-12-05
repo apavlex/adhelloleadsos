@@ -144,7 +144,10 @@ router.post('/sync', express.json(), async (req, res) => {
 router.get('/locations', async (req, res) => {
   try {
     const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
-    const locations = await searchLocalSeoCities(req.query.q, { integrationEnv });
+    const locations = await searchLocalSeoCities(req.query.q, {
+      integrationEnv,
+      includePostal: String(req.query.postal || '') === '1',
+    });
     return res.json({ success: true, locations });
   } catch (err) {
     const status = err && err.code === 'DATAFORSEO_NOT_CONFIGURED' ? 400 : 500;

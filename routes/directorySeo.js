@@ -223,6 +223,9 @@ router.post('/:id/domain-overview', express.json(), async (req, res) => {
     const patch = await directorySeoSync.lookupDomain(project, body.target || body.domain, {
       integrationEnv,
       scope: body.scope,
+      locationCode: body.locationCode,
+      locationName: body.locationName,
+      locationLabel: body.locationLabel,
     });
     const saved = await directorySeoStore.upsertProject(req.workspaceId, {
       ...project,
@@ -252,7 +255,15 @@ router.post('/:id/keyword-search', express.json(), async (req, res) => {
     if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
-    const patch = await directorySeoSync.searchKeyword(project, body.q || body.keyword, { integrationEnv, persist: false });
+    const patch = await directorySeoSync.searchKeyword(project, body.q || body.keyword, {
+      integrationEnv,
+      locationCode: body.locationCode,
+      locationName: body.locationName,
+      locationLabel: body.locationLabel,
+      limit: body.limit,
+      match: body.match,
+      clickstream: body.clickstream,
+    });
     const saved = await directorySeoStore.upsertProject(req.workspaceId, {
       ...project,
       ...patch,

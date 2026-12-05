@@ -118,6 +118,13 @@ describe('directory SEO layout', () => {
     const keywords = await render(server, 'directory_seo', { ...base, tab: 'keywords' });
     assert.match(keywords, /id="dseoKeywordSearch"/);
     assert.match(keywords, /best \* for dogs/);
+    assert.match(keywords, /City, state, or ZIP/);
+    assert.match(keywords, /id="dseoKwOpts"/);
+    assert.match(keywords, /Include clickstream data/);
+    const competitors = await render(server, 'directory_seo', { ...base, tab: 'competitors' });
+    assert.match(competitors, /id="dseoDomainSearch"/);
+    assert.match(competitors, /data-place-root/);
+    assert.match(competitors, /City, state, or ZIP/);
     const local = await render(server, 'directory_seo', {
       ...base,
       tab: 'local',
