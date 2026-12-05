@@ -5,7 +5,7 @@ const path = require('node:path');
 const { buildSeoQaPagePrompt, targetFromPageUrl } = require('../services/seoQaPagePrompt');
 
 describe('SEO Q&A page-builder prompt', () => {
-  it('includes TPR reference, feed/submit URLs, and SEO rules', () => {
+  it('includes the Home Elk Q&A hub, feed/submit URLs, and SEO rules', () => {
     const prompt = buildSeoQaPagePrompt({
       siteUrl: 'https://adhello.io',
       pagePath: '/questions',
@@ -15,7 +15,7 @@ describe('SEO Q&A page-builder prompt', () => {
       feedUrl: 'https://leads.adhello.io/api/public/seo-qa/tok/feed.json',
       submitUrl: 'https://leads.adhello.io/api/public/seo-qa/tok/questions',
     });
-    assert.match(prompt, /tprflooring\.com\/flooring-questions/);
+    assert.match(prompt, /homeelk\.com\/qa-hub/);
     assert.match(prompt, /adhello\.io/);
     assert.match(prompt, /AdHello/);
     assert.match(prompt, /feed\.json/);
@@ -25,26 +25,27 @@ describe('SEO Q&A page-builder prompt', () => {
     assert.match(prompt, /Pricing/);
   });
 
-  it('is the TPR flooring-questions layout by default for any workspace', () => {
+  it('uses the Home Elk Q&A hub as the default layout for any workspace', () => {
     const prompt = buildSeoQaPagePrompt({
       businessName: 'Any Co',
       categories: ['General'],
       feedUrl: 'https://leads.adhello.io/api/public/seo-qa/tok/feed.json',
       submitUrl: 'https://leads.adhello.io/api/public/seo-qa/tok/questions',
     });
-    assert.match(prompt, /https:\/\/tprflooring\.com\/flooring-questions/);
+    assert.match(prompt, /https:\/\/homeelk\.com\/qa-hub/);
     assert.match(prompt, /Any Co/);
     assert.match(prompt, /THIS WORKSPACE/);
     assert.doesNotMatch(prompt, /https:\/\/adhello\.io\/questions/);
-    assert.deepEqual(targetFromPageUrl('https://tprflooring.com/flooring-questions'), {
-      siteUrl: 'https://tprflooring.com',
-      pagePath: '/flooring-questions',
+    assert.doesNotMatch(prompt, /tprflooring\.com\/flooring-questions/);
+    assert.deepEqual(targetFromPageUrl('https://homeelk.com/qa-hub'), {
+      siteUrl: 'https://homeelk.com',
+      pagePath: '/qa-hub',
     });
     const targeted = buildSeoQaPagePrompt({
-      ...targetFromPageUrl('https://tprflooring.com/flooring-questions'),
-      businessName: 'TPR Flooring',
+      ...targetFromPageUrl('https://homeelk.com/qa-hub'),
+      businessName: 'Home Elk',
     });
-    assert.match(targeted, /https:\/\/tprflooring\.com\/flooring-questions/);
+    assert.match(targeted, /https:\/\/homeelk\.com\/qa-hub/);
   });
 
   it('is exposed on the Q&A dashboard with a copy control', () => {
@@ -63,7 +64,7 @@ describe('SEO Q&A page-builder prompt', () => {
     assert.doesNotMatch(view, /sqaPromptRaw/);
     assert.match(view, /<details/);
     assert.match(view, /pageBuilderPrompt/);
-    assert.match(view, /tprflooring\.com\/flooring-questions/);
+    assert.match(view, /homeelk\.com\/qa-hub/);
     assert.match(route, /promptForSettings/);
     assert.match(route, /targetFromPageUrl/);
     assert.match(view, /fillPrompt/);

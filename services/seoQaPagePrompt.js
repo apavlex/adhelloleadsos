@@ -1,6 +1,7 @@
 /**
- * Copy-paste prompt so Cursor / a builder can recreate the TPR-style
- * community Q&A page on any site, wired to this workspace's public APIs.
+ * Copy-paste prompt so Cursor / a builder can recreate the Home Elk Q&A hub
+ * on any site, wired to this workspace's public APIs.
+ * Default layout template: https://homeelk.com/qa-hub
  */
 function clean(v, max) {
   return String(v == null ? '' : v)
@@ -42,9 +43,9 @@ function buildSeoQaPagePrompt({
   const submit = clean(submitUrl, 500);
   const accent = clean(accentHint, 80) || 'warm gold / tan accent on an off-white cream page (not purple)';
 
-  return `Build a public Community Q&A page for ${site}${path} that matches the design language of https://tprflooring.com/flooring-questions, adapted for ${brand}.
+  return `Build a public Community Q&A page for ${site}${path} that matches the design language of https://homeelk.com/qa-hub, adapted for ${brand}.
 
-## Visual / UX (match TPR closely)
+## Visual / UX (match https://homeelk.com/qa-hub closely)
 - Clean, modern, minimal: off-white / light cream background, dark gray text, ${accent}.
 - Keep the site’s existing header/nav/footer; only build the Q&A main content.
 - Above the H1: two small pills — “Community Q&A” (active, accent fill + chat icon) and “Admin” (muted, lock icon — link to https://leads.adhello.io/seo-qa or hide if not staff).
@@ -89,7 +90,7 @@ This page is a frontend only. Content is managed in Leads → SEO → Q&A Pages.
 ## Constraints
 - Mobile-first, accessible forms/labels.
 - No purple AI-slop theme; follow the cream + gold direction unless the host site already has a strong brand system — then match the host brand while keeping the same layout.
-- Do not hardcode TPR Flooring content; use the live feed for ${brand}.
+- Do not hardcode Home Elk content; use the live feed for ${brand}.
 - If the feed URL is missing, still build the UI and leave clear TODO comments for the two endpoints.
 
 Deliver a production-ready page (HTML/CSS/JS or the site’s stack) that works on ${site}.`;
