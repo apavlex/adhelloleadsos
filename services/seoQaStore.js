@@ -168,7 +168,11 @@ async function indexPublicToken(workspaceId, token, prevToken) {
 }
 
 async function ensurePublicToken(workspaceId, opts = {}) {
-  const bundle = await load(workspaceId, { workspace: opts.workspace, normalize: false });
+  const bundle = await load(workspaceId, {
+    workspace: opts.workspace,
+    normalize: false,
+    failFast: !!opts.failFast,
+  });
   if (bundle.settings.publicToken) return bundle;
   return save(workspaceId, {
     settings: { ...bundle.settings, publicToken: newPublicToken() },

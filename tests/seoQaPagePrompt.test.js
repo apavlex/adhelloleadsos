@@ -18,6 +18,8 @@ describe('SEO Q&A page-builder prompt', () => {
     assert.match(prompt, /homeelk\.com\/qa-hub/);
     assert.match(prompt, /adhello\.io/);
     assert.match(prompt, /AdHello/);
+    assert.match(prompt, /QA_FEED_URL=/);
+    assert.match(prompt, /QA_SUBMIT_URL=/);
     assert.match(prompt, /feed\.json/);
     assert.match(prompt, /\/questions/);
     assert.match(prompt, /faq_schema/);
@@ -59,6 +61,11 @@ describe('SEO Q&A page-builder prompt', () => {
     assert.match(route, /inboxPending/);
     assert.match(route, /seedName/);
     assert.match(view, /sqaCopyPromptBtn/);
+    assert.match(view, /QA_FEED_URL/);
+    assert.match(view, /QA_SUBMIT_URL/);
+    assert.match(view, /id="sqaFeedUrl"/);
+    assert.match(view, /id="sqaSubmitUrl"/);
+    assert.match(view, /sqaCopySecretsBtn/);
     assert.match(view, /Page-builder prompt/);
     assert.match(view, /data-prompt-url/);
     assert.doesNotMatch(view, /sqaPromptRaw/);
