@@ -151,6 +151,35 @@ router.post('/projects', express.json(), async (req, res) => {
   }
 });
 
+router.post('/:id/keyword-search', express.json(), async (req, res) => {
+  try {
+    const project = await directorySeoStore.getProject(req.workspaceId, req.params.id);
+    if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
+    const patch = await directorySeoSync.searchKeyword(project, body.q || body.keyword, { integrationEnv, persist: false });
+    const saved = await directorySeoStore.upsertProject(req.workspaceId, {
+      ...project,
+      ...patch,
+      gsc: project.gsc,
+      syncStatus: 'ready',
+      lastSyncedAt: new Date().toISOString(),
+    });
+    return res.json({
+      success: true,
+      warnings: saved.warnings || [],
+      project: directorySeoStore.toPublic(saved),
+    });
+  } catch (err) {
+    const status = err && (err.code === 'DATAFORSEO_NOT_CONFIGURED' || err.code === 'NO_KEYWORD' || err.code === 'NO_RESULTS') ? 400 : 500;
+    return res.status(status).json({
+      success: false,
+      error: err && err.message ? err.message : 'Keyword search failed',
+      code: err && err.code,
+    });
+  }
+});
+
 router.post('/:id/keywords', express.json(), async (req, res) => {
   try {
     const project = await directorySeoStore.getProject(req.workspaceId, req.params.id);

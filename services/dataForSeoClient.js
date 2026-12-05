@@ -576,6 +576,74 @@ function parseRelatedKeywordRows(apiJson, limit = 40) {
   return out;
 }
 
+/** Labs overview for one or more keywords: volume, difficulty, CPC, intent, monthly searches. */
+async function keywordOverviewLive({
+  keywords,
+  locationCode = 2840,
+  languageCode = 'en',
+  integrationEnv,
+  fetchImpl,
+}) {
+  const list = (Array.isArray(keywords) ? keywords : [keywords])
+    .map((k) => String(k || '').trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  if (!list.length) {
+    const err = new Error('Keyword required for keyword overview');
+    err.code = 'NO_KEYWORD';
+    throw err;
+  }
+  return dfsRequest('/v3/dataforseo_labs/google/keyword_overview/live', {
+    method: 'POST',
+    body: [
+      {
+        keywords: list,
+        location_code: locationCode,
+        language_code: languageCode,
+      },
+    ],
+    integrationEnv,
+    fetchImpl,
+    timeoutMs: 120000,
+  });
+}
+
+/** Labs keyword ideas for a seed phrase, ordered by search volume. */
+async function keywordIdeasLive({
+  keywords,
+  locationCode = 2840,
+  languageCode = 'en',
+  limit = 50,
+  integrationEnv,
+  fetchImpl,
+}) {
+  const list = (Array.isArray(keywords) ? keywords : [keywords])
+    .map((k) => String(k || '').trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  if (!list.length) {
+    const err = new Error('Keyword required for keyword ideas');
+    err.code = 'NO_KEYWORD';
+    throw err;
+  }
+  return dfsRequest('/v3/dataforseo_labs/google/keyword_ideas/live', {
+    method: 'POST',
+    body: [
+      {
+        keywords: list,
+        location_code: locationCode,
+        language_code: languageCode,
+        limit: Math.min(100, Math.max(1, Number(limit) || 50)),
+        include_serp_info: false,
+        order_by: ['keyword_info.search_volume,desc'],
+      },
+    ],
+    integrationEnv,
+    fetchImpl,
+    timeoutMs: 120000,
+  });
+}
+
 /** Keywords a domain ranks for (Labs). */
 async function keywordsForSiteLive({
   target,
@@ -899,6 +967,8 @@ module.exports = {
   parseSearchVolumeMap,
   relatedKeywordsLive,
   parseRelatedKeywordRows,
+  keywordOverviewLive,
+  keywordIdeasLive,
   keywordsForSiteLive,
   competitorsDomainLive,
   domainIntersectionLive,

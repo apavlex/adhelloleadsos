@@ -21,6 +21,9 @@ const {
   parsePeopleAlsoAsk,
   parseLlmAnswer,
   brandInAnswer,
+  parseKeywordOverview,
+  parseKeywordIdeas,
+  parseOrganicResults,
 } = require('./directorySeoParse');
 const backlinksStore = require('./backlinksStore');
 const aiVisibility = require('./aiVisibilityScan');
@@ -122,6 +125,150 @@ async function refreshKeywords(project, ctx) {
   }
   return {
     keywords: mergeKeywords(siteRows, related),
+    warnings,
+  };
+}
+
+function rememberKeyword(project, query) {
+  const tracked = [];
+  const seen = new Set();
+  for (const raw of [query, ...(Array.isArray(project.trackedKeywords) ? project.trackedKeywords : [])]) {
+    const keyword = String(raw || '').trim();
+    const key = keyword.toLowerCase();
+    if (!keyword || seen.has(key)) continue;
+    seen.add(key);
+    tracked.push(keyword);
+    if (tracked.length >= 20) break;
+  }
+  const history = [
+    { query, searchedAt: new Date().toISOString() },
+    ...(Array.isArray(project.keywordSearchHistory) ? project.keywordSearchHistory : []).filter(
+      (row) => String(row && row.query || '').trim().toLowerCase() !== query.toLowerCase()
+    ),
+  ].slice(0, 8);
+  return { trackedKeywords: tracked, keywordSearchHistory: history };
+}
+
+async function searchKeyword(project, query, ctx) {
+  const q = String(query || '').trim().replace(/\s+/g, ' ').slice(0, 200);
+  if (!q) {
+    const err = new Error('Enter a keyword to search.');
+    err.code = 'NO_KEYWORD';
+    throw err;
+  }
+  const dfs = requireDfs(ctx.dfs, ctx.integrationEnv);
+  const seed = q.replace(/\*/g, ' ').replace(/\s+/g, ' ').trim() || q;
+  const locationCode = project.locationCode || 2840;
+  const languageCode = project.languageCode || 'en';
+  const call = {
+    locationCode,
+    languageCode,
+    integrationEnv: ctx.integrationEnv,
+    fetchImpl: ctx.fetchImpl,
+  };
+  const warnings = [];
+  const [overviewRes, ideasRes, serpRes] = await Promise.allSettled([
+    dfs.keywordOverviewLive
+      ? dfs.keywordOverviewLive({ ...call, keywords: [seed] })
+      : Promise.reject(new Error('keyword overview is unavailable')),
+    dfs.keywordIdeasLive
+      ? dfs.keywordIdeasLive({ ...call, keywords: [seed], limit: 50 })
+      : Promise.reject(new Error('keyword ideas are unavailable')),
+    dfs.googleOrganicLive({ ...call, keyword: seed, depth: 10 }),
+  ]);
+
+  let seedRow = null;
+  if (overviewRes.status === 'fulfilled') seedRow = parseKeywordOverview(overviewRes.value);
+  else warnings.push(`overview: ${overviewRes.reason && overviewRes.reason.message ? overviewRes.reason.message : 'keyword overview failed'}`);
+
+  let ideas = [];
+  let ideaCount = 0;
+  if (ideasRes.status === 'fulfilled') {
+    const parsed = parseKeywordIdeas(ideasRes.value, 50);
+    ideas = parsed.ideas;
+    ideaCount = parsed.total;
+  } else {
+    warnings.push(`ideas: ${ideasRes.reason && ideasRes.reason.message ? ideasRes.reason.message : 'keyword ideas failed'}`);
+  }
+  if (!ideas.length && dfs.relatedKeywordsLive) {
+    try {
+      const json = await dfs.relatedKeywordsLive({ ...call, keyword: seed, limit: 50, depth: 2 });
+      const parsed = parseKeywordIdeas(json, 50);
+      ideas = parsed.ideas;
+      ideaCount = parsed.total || ideas.length;
+    } catch (err) {
+      warnings.push(`related: ${err && err.message ? err.message : 'related keywords failed'}`);
+    }
+  }
+  if (!seedRow) {
+    seedRow = ideas.find((row) => row.keyword.toLowerCase() === seed.toLowerCase()) || null;
+  }
+  if ((!seedRow || seedRow.searchVolume == null) && dfs.searchVolumeLive && dfs.parseSearchVolumeMap) {
+    try {
+      const json = await dfs.searchVolumeLive({ ...call, keywords: [seed] });
+      const hit = dfs.parseSearchVolumeMap(json).get(seed.toLowerCase());
+      if (hit) {
+        seedRow = {
+          keyword: hit.keyword || q,
+          searchVolume: hit.searchVolume,
+          keywordDifficulty: seedRow && seedRow.keywordDifficulty != null ? seedRow.keywordDifficulty : null,
+          cpc: hit.cpc,
+          competition: hit.competition,
+          competitionLevel: hit.competitionLevel ? String(hit.competitionLevel).charAt(0).toUpperCase() + String(hit.competitionLevel).slice(1).toLowerCase() : (seedRow && seedRow.competitionLevel) || '',
+          intent: (seedRow && seedRow.intent) || '',
+          monthlySearches: (Array.isArray(hit.monthlySearches) ? hit.monthlySearches : [])
+            .filter((m) => m && m.year && m.month)
+            .sort((a, b) => a.year - b.year || a.month - b.month)
+            .slice(-12),
+        };
+      }
+    } catch (err) {
+      warnings.push(`volume: ${err && err.message ? err.message : 'search volume failed'}`);
+    }
+  }
+  if (!seedRow) {
+    seedRow = {
+      keyword: q,
+      searchVolume: null,
+      keywordDifficulty: null,
+      cpc: null,
+      competition: null,
+      competitionLevel: '',
+      intent: '',
+      monthlySearches: [],
+    };
+  }
+  const match = ideas.find((row) => row.keyword.toLowerCase() === seed.toLowerCase());
+  if (match) {
+    if (seedRow.keywordDifficulty == null) seedRow.keywordDifficulty = match.keywordDifficulty;
+    if (!seedRow.intent) seedRow.intent = match.intent;
+    if (seedRow.searchVolume == null) seedRow.searchVolume = match.searchVolume;
+    if (seedRow.cpc == null) seedRow.cpc = match.cpc;
+    if (seedRow.competition == null) seedRow.competition = match.competition;
+    if (!seedRow.competitionLevel) seedRow.competitionLevel = match.competitionLevel;
+  }
+
+  let organic = [];
+  if (serpRes.status === 'fulfilled') organic = parseOrganicResults(serpRes.value, 10);
+  else warnings.push(`serp: ${serpRes.reason && serpRes.reason.message ? serpRes.reason.message : 'search results failed'}`);
+
+  if (seedRow.searchVolume == null && !ideas.length && !organic.length) {
+    const err = new Error(warnings[0] || 'Keyword search returned no results.');
+    err.code = 'NO_RESULTS';
+    throw err;
+  }
+
+  return {
+    ...rememberKeyword(project, q),
+    keywordLookup: {
+      query: q,
+      searchedAt: new Date().toISOString(),
+      locationCode,
+      seed: seedRow,
+      ideas,
+      ideaCount: ideaCount || ideas.length,
+      organic,
+    },
     warnings,
   };
 }
@@ -494,6 +641,7 @@ module.exports = {
   mergeKeywords,
   auditUrls,
   refreshKeywords,
+  searchKeyword,
   refreshRanks,
   refreshBacklinks,
   refreshCompetitors,

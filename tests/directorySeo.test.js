@@ -19,8 +19,11 @@ const {
   parseLlmAnswer,
   brandInAnswer,
   joinPublicUrl,
+  parseKeywordOverview,
+  parseKeywordIdeas,
+  parseOrganicResults,
 } = require('../services/directorySeoParse');
-const { mergeKeywords, auditUrls, refreshSection } = require('../services/directorySeoSync');
+const { mergeKeywords, auditUrls, refreshSection, searchKeyword } = require('../services/directorySeoSync');
 const { toPublic, publicGsc } = require('../services/directorySeoStore');
 const { pickSite, siteMatchesDomain, buildAuthUrl } = require('../services/directorySeoGsc');
 const { safeTab } = require('../routes/directorySeo');
@@ -267,6 +270,129 @@ describe('directory SEO research and sync', () => {
       () => refreshSection({ domain: 'example.com' }, 'billing', { dfs: { isConfigured: () => true }, persist: false }),
       (err) => err.code === 'BAD_SECTION'
     );
+  });
+});
+
+describe('keyword search results', () => {
+  const overview = {
+    tasks: [{
+      result: [{
+        items: [{
+          keyword: 'remodel planning',
+          keyword_info: {
+            search_volume: 140,
+            cpc: 4.58,
+            competition: 0.05,
+            competition_level: 'LOW',
+            monthly_searches: [
+              { year: 2026, month: 10, search_volume: 110 },
+              { year: 2025, month: 11, search_volume: 90 },
+            ],
+          },
+          keyword_properties: { keyword_difficulty: 18 },
+          search_intent_info: { main_intent: 'informational' },
+        }],
+      }],
+    }],
+  };
+  const ideas = {
+    tasks: [{
+      result: [{
+        total_count: 109,
+        items: [
+          {
+            keyword: 'apartment basic plan',
+            keyword_info: { search_volume: 5400, cpc: 4.25, competition: 0.2 },
+            keyword_properties: { keyword_difficulty: 25 },
+            search_intent_info: { main_intent: 'informational' },
+          },
+          {
+            keyword_data: {
+              keyword: 'planning pod',
+              keyword_info: { search_volume: 4400, cpc: 3.51, competition: 0.32 },
+              keyword_properties: { keyword_difficulty: 32 },
+              search_intent_info: { main_intent: 'commercial' },
+            },
+          },
+        ],
+      }],
+    }],
+  };
+
+  test('parses overview, ideas, and organic results', () => {
+    const seed = parseKeywordOverview(overview);
+    assert.equal(seed.keyword, 'remodel planning');
+    assert.equal(seed.searchVolume, 140);
+    assert.equal(seed.keywordDifficulty, 18);
+    assert.equal(seed.cpc, 4.58);
+    assert.equal(seed.competition, 0.05);
+    assert.equal(seed.competitionLevel, 'Low');
+    assert.equal(seed.intent, 'Informational');
+    assert.deepEqual(seed.monthlySearches.map((m) => m.month), [11, 10]);
+    const parsed = parseKeywordIdeas(ideas, 50);
+    assert.equal(parsed.total, 109);
+    assert.equal(parsed.ideas[1].keyword, 'planning pod');
+    assert.equal(parsed.ideas[1].intent, 'Commercial');
+    const organic = parseOrganicResults({
+      tasks: [{
+        result: [{
+          items: [
+            { type: 'people_also_ask', title: 'skip' },
+            { type: 'organic', title: 'Plan a renovation', url: 'https://www.example.com/plan', domain: 'www.example.com' },
+          ],
+        }],
+      }],
+    }, 10);
+    assert.equal(organic.length, 1);
+    assert.equal(organic[0].position, 1);
+    assert.equal(organic[0].domain, 'example.com');
+  });
+
+  test('search stores the seed, ideas, organic results, and the keyword', async () => {
+    const patch = await searchKeyword(
+      { domain: 'homeelk.com', trackedKeywords: ['local electrician'], keywordSearchHistory: [{ query: 'old phrase' }] },
+      'remodel planning',
+      {
+        integrationEnv: {},
+        dfs: {
+          isConfigured: () => true,
+          keywordOverviewLive: async () => overview,
+          keywordIdeasLive: async () => ideas,
+          googleOrganicLive: async () => ({
+            tasks: [{ result: [{ items: [{ type: 'organic', title: 'Plan a renovation', url: 'https://example.com/plan', domain: 'example.com' }] }] }],
+          }),
+        },
+      }
+    );
+    assert.equal(patch.keywordLookup.query, 'remodel planning');
+    assert.equal(patch.keywordLookup.seed.searchVolume, 140);
+    assert.equal(patch.keywordLookup.ideaCount, 109);
+    assert.equal(patch.keywordLookup.ideas.length, 2);
+    assert.equal(patch.keywordLookup.organic[0].title, 'Plan a renovation');
+    assert.equal(patch.trackedKeywords[0], 'remodel planning');
+    assert.equal(patch.trackedKeywords[1], 'local electrician');
+    assert.equal(patch.keywordSearchHistory[0].query, 'remodel planning');
+    assert.equal(patch.keywordSearchHistory[1].query, 'old phrase');
+  });
+
+  test('falls back to related keywords when ideas fail', async () => {
+    const patch = await searchKeyword(
+      { domain: 'homeelk.com', trackedKeywords: [] },
+      'remodel planning',
+      {
+        integrationEnv: {},
+        dfs: {
+          isConfigured: () => true,
+          keywordOverviewLive: async () => { throw new Error('overview down'); },
+          keywordIdeasLive: async () => { throw new Error('ideas down'); },
+          relatedKeywordsLive: async () => ideas,
+          googleOrganicLive: async () => ({ tasks: [{ result: [{ items: [] }] }] }),
+        },
+      }
+    );
+    assert.equal(patch.keywordLookup.ideas[0].keyword, 'apartment basic plan');
+    assert.equal(patch.keywordLookup.seed.keyword, 'remodel planning');
+    assert.ok(patch.warnings.some((w) => w.startsWith('ideas:')));
   });
 });
 

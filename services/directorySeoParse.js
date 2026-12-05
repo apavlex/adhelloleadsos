@@ -392,6 +392,112 @@ function summarizeGscRows(rows) {
   };
 }
 
+function titleCaseWord(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return '';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function keywordMetric(item) {
+  const src = item && typeof item === 'object'
+    ? (item.keyword_data && typeof item.keyword_data === 'object' ? item.keyword_data : item)
+    : {};
+  const info = src.keyword_info && typeof src.keyword_info === 'object' ? src.keyword_info : {};
+  const props = src.keyword_properties && typeof src.keyword_properties === 'object' ? src.keyword_properties : {};
+  const intentInfo = (src.search_intent_info && typeof src.search_intent_info === 'object' ? src.search_intent_info : null)
+    || (item && item.search_intent_info && typeof item.search_intent_info === 'object' ? item.search_intent_info : {});
+  const keyword = String(src.keyword || (item && item.keyword) || '').trim();
+  const monthly = Array.isArray(info.monthly_searches) ? info.monthly_searches : [];
+  const months = monthly
+    .map((m) => ({
+      year: num(m && m.year),
+      month: num(m && m.month),
+      searchVolume: Math.max(0, Math.round(num(m && m.search_volume) || 0)),
+    }))
+    .filter((m) => m.year && m.month)
+    .sort((a, b) => a.year - b.year || a.month - b.month)
+    .slice(-12);
+  const volume = num(info.search_volume);
+  const difficulty = num(props.keyword_difficulty);
+  return {
+    keyword,
+    searchVolume: volume == null ? null : Math.max(0, Math.round(volume)),
+    keywordDifficulty: difficulty == null ? null : Math.round(difficulty),
+    cpc: num(info.cpc),
+    competition: num(info.competition),
+    competitionLevel: titleCaseWord(info.competition_level),
+    intent: titleCaseWord(intentInfo.main_intent),
+    monthlySearches: months,
+  };
+}
+
+function labsResultItems(apiJson) {
+  const tasks = Array.isArray(apiJson && apiJson.tasks) ? apiJson.tasks : [];
+  const items = [];
+  let total = 0;
+  for (const task of tasks) {
+    for (const result of Array.isArray(task.result) ? task.result : []) {
+      const count = num(result.total_count);
+      if (count != null && count > total) total = count;
+      if (Array.isArray(result.items)) items.push(...result.items);
+      else if (result.keyword || result.keyword_info || result.keyword_data) items.push(result);
+    }
+  }
+  return { items, total };
+}
+
+function parseKeywordOverview(apiJson) {
+  const { items } = labsResultItems(apiJson);
+  const row = keywordMetric(items[0] || null);
+  return row.keyword ? row : null;
+}
+
+function parseKeywordIdeas(apiJson, limit = 50) {
+  const cap = Math.min(100, Math.max(1, Number(limit) || 50));
+  const { items, total } = labsResultItems(apiJson);
+  const ideas = [];
+  const seen = new Set();
+  for (const item of items) {
+    const row = keywordMetric(item);
+    const key = row.keyword.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    ideas.push(row);
+    if (ideas.length >= cap) break;
+  }
+  return { ideas, total: total || ideas.length };
+}
+
+function parseOrganicResults(apiJson, limit = 10) {
+  const cap = Math.min(20, Math.max(1, Number(limit) || 10));
+  const tasks = Array.isArray(apiJson && apiJson.tasks) ? apiJson.tasks : [];
+  const out = [];
+  for (const task of tasks) {
+    for (const result of Array.isArray(task.result) ? task.result : []) {
+      for (const item of Array.isArray(result.items) ? result.items : []) {
+        if (String(item.type || '') !== 'organic') continue;
+        const url = String(item.url || '').slice(0, 500);
+        let domain = String(item.domain || '').trim().toLowerCase().replace(/^www\./, '');
+        if (!domain && url) {
+          try {
+            domain = new URL(url).hostname.replace(/^www\./, '');
+          } catch (err) {
+            domain = '';
+          }
+        }
+        out.push({
+          position: out.length + 1,
+          title: String(item.title || domain || url).slice(0, 180),
+          url,
+          domain,
+        });
+        if (out.length >= cap) return out;
+      }
+    }
+  }
+  return out;
+}
+
 function mapGscRows(rows) {
   return (Array.isArray(rows) ? rows : []).slice(0, 25).map((row) => ({
     key: Array.isArray(row.keys) ? String(row.keys[0] || '') : '',
@@ -419,4 +525,7 @@ module.exports = {
   buildReport,
   summarizeGscRows,
   mapGscRows,
+  parseKeywordOverview,
+  parseKeywordIdeas,
+  parseOrganicResults,
 };
