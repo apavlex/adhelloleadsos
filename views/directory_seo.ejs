@@ -61,6 +61,25 @@
     .dseo-local-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 36px; padding-top: 8px; }
     .dseo-local-steps h3 { font-size: 14px; font-weight: 700; margin-top: 4px; }
     .dseo-step-num { width: 18px; height: 18px; border-radius: 999px; border: 1px solid #cbd5e1; color: #64748b; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+    .dseo-search-note { display: flex; gap: 6px; align-items: center; margin: -8px 0 14px; color: #64748b; font-size: 13px; }
+    .dseo-pr-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 4px; }
+    .dseo-pr-head h2 { font-size: 15px; font-weight: 700; }
+    .dseo-pr-count { margin-left: 6px; color: #64748b; font-weight: 600; }
+    .dseo-pr-cols { display: grid; grid-template-columns: 1fr 1fr; }
+    .dseo-pr-col { min-width: 0; }
+    .dseo-pr-col + .dseo-pr-col { border-left: 1px solid #eef2f6; padding-left: 16px; margin-left: 8px; }
+    .dseo-pr-link { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 4px; border: 0; border-top: 1px solid #eef2f6; background: transparent; text-align: left; font-size: 14px; color: inherit; text-decoration: none; }
+    .dseo-pr-link:hover { color: #2563eb; }
+    .dseo-pr-link b { font-weight: 600; flex: 1; min-width: 0; }
+    .dseo-pr-badge { color: #64748b; font-size: 12px; white-space: nowrap; }
+    .dseo-pr-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 13px; font-weight: 650; }
+    .dseo-pr-chip a { color: #64748b; text-decoration: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; }
+    .dseo-pr-q { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #eef2f6; font-size: 14px; }
+    .dseo-pr-q input { margin-top: 3px; }
+    @media (max-width: 800px) {
+      .dseo-pr-cols { grid-template-columns: 1fr; }
+      .dseo-pr-col + .dseo-pr-col { border-left: 0; padding-left: 0; margin-left: 0; margin-top: 16px; }
+    }
     @media (max-width: 960px) {
       .dseo-local-steps { grid-template-columns: 1fr; }
     }
@@ -456,31 +475,99 @@
         </div>
         <% } %>
 
-        <% if (tab === 'prompts' || tab === 'visibility') { %>
+        <% if (tab === 'prompts') { %>
+        <% const _board = typeof promptKeywordBoard === 'function'
+          ? promptKeywordBoard(project)
+          : { keywords: (project.trackedKeywords || []), topics: (project.promptTopics || []) }; %>
+        <% const _promptQ = typeof promptQuery !== 'undefined' ? String(promptQuery || '') : ''; %>
+        <% const _promptQuestions = _promptQ && typeof questionsForPromptKeyword === 'function'
+          ? questionsForPromptKeyword(project, _promptQ)
+          : (_promptQ && String(project.promptResearchKeyword || '').toLowerCase() === _promptQ.toLowerCase() ? (project.promptResearch || []) : []); %>
+        <% const _trackedSet = {}; %>
+        <% (project.promptTracked || []).forEach(function (row) { if (row && row.question) _trackedSet[String(row.question).toLowerCase()] = row.topic || true; }); %>
+        <h1 class="dseo-page-title">Prompt Research<% if (_promptQ) { %> <span class="dseo-pr-chip"><%= _promptQ %><a href="<%= dseoHref('prompts') %>" aria-label="Close this keyword and show all keywords">×</a></span><% } %></h1>
+        <% if (!_promptQ) { %><p class="dseo-page-sub">Find the questions people ask AI about your market, and the sites the answers cite.</p><% } %>
+        <form id="dseoPromptSearch" class="dseo-search" role="search" aria-label="Prompt research">
+          <input name="q" value="<%= _promptQ %>" maxlength="100" placeholder="Enter a keyword, like payroll software" aria-label="Keyword" autocomplete="off" />
+          <button type="submit">Research</button>
+        </form>
+        <p class="dseo-search-note">One People Also Ask lookup for that keyword.</p>
+        <% if (_promptQ) { %>
+        <div class="dseo-card">
+          <div class="dseo-pr-head">
+            <h2>Questions about “<%= _promptQ %>” <span class="dseo-pr-count"><%= _promptQuestions.length %></span></h2>
+          </div>
+          <% if (!_promptQuestions.length) { %>
+          <p class="dseo-muted">No questions stored for this keyword yet. Research loads the questions people ask.</p>
+          <% } else { %>
+          <form id="dseoPromptTrack">
+            <input type="hidden" name="keyword" value="<%= _promptQ %>" />
+            <% _promptQuestions.forEach(function (q) { %>
+            <% const trackedTopic = _trackedSet[String(q.question || '').toLowerCase()]; %>
+            <label class="dseo-pr-q">
+              <input type="checkbox" name="prompt" value="<%= q.question %>" <%= trackedTopic ? 'disabled' : '' %> />
+              <span><%= q.question %><% if (trackedTopic) { %><br><span class="dseo-pr-badge">Tracked<% if (trackedTopic !== true) { %> · <%= trackedTopic %><% } %></span><% } %></span>
+            </label>
+            <% }) %>
+            <div class="dseo-setup-row">
+              <input class="dseo-field" name="topic" value="<%= _promptQ %>" maxlength="100" aria-label="Tracked topic" placeholder="Tracked topic" />
+              <button type="submit" class="dseo-btn">Track selected</button>
+            </div>
+            <p class="dseo-muted" style="margin-top:8px;">Tracked questions stay in the Tracked topic column and on Prompt Tracking. Checking an answer in ChatGPT stays on Prompt Explorer.</p>
+          </form>
+          <% } %>
+        </div>
+        <% } else { %>
+        <div class="dseo-card">
+          <div class="dseo-pr-cols">
+            <div class="dseo-pr-col">
+              <div class="dseo-pr-head">
+                <h2 id="dseoKwTitle">Your keywords <span class="dseo-pr-count"><%= _board.keywords.length %></span></h2>
+              </div>
+              <% if (!_board.keywords.length) { %><p class="dseo-muted">Add keywords, or research one above.</p><% } %>
+              <% _board.keywords.forEach(function (word) { %>
+              <a class="dseo-pr-link" href="<%= dseoHref('prompts') %>&amp;q=<%= encodeURIComponent(word) %>"><b><%= word %></b><span aria-hidden="true">›</span></a>
+              <% }) %>
+            </div>
+            <div class="dseo-pr-col">
+              <div class="dseo-pr-head">
+                <h2>Tracked topic <span class="dseo-pr-count"><%= _board.topics.length %></span></h2>
+                <button type="button" id="dseoEditKeywords" class="dseo-btn ghost">Edit keywords</button>
+              </div>
+              <% if (!_board.topics.length) { %><p class="dseo-muted">Track a question to keep its topic here.</p><% } %>
+              <% _board.topics.forEach(function (word) { %>
+              <a class="dseo-pr-link" href="<%= dseoHref('prompts') %>&amp;q=<%= encodeURIComponent(word) %>"><b><%= word %></b><span class="dseo-pr-badge">Tracked topic</span><span aria-hidden="true">›</span></a>
+              <% }) %>
+            </div>
+          </div>
+          <form id="dseoPromptKeywords" class="hidden" style="margin-top:14px;">
+            <label class="dseo-muted" for="dseoPromptKeywordList">Keywords</label>
+            <textarea id="dseoPromptKeywordList" name="keywords" rows="6" class="dseo-field" placeholder="One keyword per line"><%= _board.keywords.join('\n') %></textarea>
+            <p class="dseo-muted" style="margin-top:6px;">Topics you track stay on the list and are not edited here.</p>
+            <div class="dseo-setup-row">
+              <button type="submit" class="dseo-btn">Save keywords</button>
+              <button type="button" id="dseoEditKeywordsCancel" class="dseo-btn ghost">Cancel</button>
+            </div>
+          </form>
+        </div>
+        <% } %>
+        <% } %>
+
+        <% if (tab === 'visibility') { %>
         <h1 class="dseo-page-title">Prompt Research</h1>
         <p class="dseo-page-sub">Questions people ask Google, plus how often AI mentions this directory.</p>
-        <div class="dseo-grid">
-          <div class="dseo-card">
-            <div class="dseo-kpi-title"><h3>Questions</h3><button type="button" data-section="prompts" class="dseo-refresh dseo-btn ghost">Find questions</button></div>
-            <% if (project.promptResearchKeyword) { %><p class="dseo-muted mb-2">Researched for <%= project.promptResearchKeyword %></p><% } %>
-            <% (project.promptResearch || []).forEach(function (q) { %>
-            <button type="button" class="dseo-row w-full text-left dseo-use-prompt" data-prompt="<%= q.question %>"><span><%= q.question %></span><span>→</span></button>
-            <% }) %>
-            <% if (!(project.promptResearch || []).length) { %><p class="dseo-muted">Find questions uses People Also Ask for the first tracked keyword.</p><% } %>
+        <div class="dseo-card">
+          <div class="dseo-kpi-title">
+            <h3>AI visibility <% if (project.aiVisibility && project.aiVisibility.score != null) { %><span class="text-brand-yellow"><%= project.aiVisibility.score %></span><% } %></h3>
+            <button type="button" data-section="visibility" class="dseo-refresh dseo-btn ghost">Refresh</button>
           </div>
-          <div class="dseo-card">
-            <div class="dseo-kpi-title">
-              <h3>AI visibility <% if (project.aiVisibility && project.aiVisibility.score != null) { %><span class="text-brand-yellow"><%= project.aiVisibility.score %></span><% } %></h3>
-              <button type="button" data-section="visibility" class="dseo-refresh dseo-btn ghost">Refresh</button>
-            </div>
-            <% if (project.aiVisibility && project.aiVisibility.market) { %><p class="dseo-muted mb-2"><%= project.aiVisibility.market %></p><% } %>
-            <% ((project.aiVisibility && project.aiVisibility.engines) || []).forEach(function (e) { %>
-            <div class="dseo-row"><span><%= e.label %></span><span class="dseo-muted"><%= e.pct == null ? '—' : e.pct %><% if (e.total) { %> · <%= e.cited || 0 %>/<%= e.total %><% } %></span></div>
-            <% }) %>
-            <% (project.aiVisibility && project.aiVisibility.competitors || []).forEach(function (c) { %>
-            <div class="dseo-row"><span><%= c.name %><% if (c.isYou) { %> <span class="dseo-muted">you</span><% } %></span><span class="dseo-muted"><%= c.aiSov == null ? '' : c.aiSov %></span></div>
-            <% }) %>
-          </div>
+          <% if (project.aiVisibility && project.aiVisibility.market) { %><p class="dseo-muted mb-2"><%= project.aiVisibility.market %></p><% } %>
+          <% ((project.aiVisibility && project.aiVisibility.engines) || []).forEach(function (e) { %>
+          <div class="dseo-row"><span><%= e.label %></span><span class="dseo-muted"><%= e.pct == null ? '—' : e.pct %><% if (e.total) { %> · <%= e.cited || 0 %>/<%= e.total %><% } %></span></div>
+          <% }) %>
+          <% (project.aiVisibility && project.aiVisibility.competitors || []).forEach(function (c) { %>
+          <div class="dseo-row"><span><%= c.name %><% if (c.isYou) { %> <span class="dseo-muted">you</span><% } %></span><span class="dseo-muted"><%= c.aiSov == null ? '' : c.aiSov %></span></div>
+          <% }) %>
         </div>
         <% } %>
 
@@ -504,6 +591,16 @@
         <h1 class="dseo-page-title">Prompt Tracking</h1>
         <p class="dseo-page-sub">The last answers checked for this project. Mentioned means the domain showed up in the answer. Cited means a citation URL contains it.</p>
         <div class="dseo-card">
+          <% const _trackedRows = project.promptTracked || []; %>
+          <% if (_trackedRows.length) { %>
+          <% const _topicsSeen = {}; %>
+          <% _trackedRows.forEach(function (row) { %>
+          <% if (row.topic && !_topicsSeen[row.topic]) { _topicsSeen[row.topic] = true; %>
+          <p class="dseo-muted" style="margin-top:8px;"><%= row.topic %></p>
+          <% } %>
+          <div class="dseo-row"><span><%= row.question %></span><span class="dseo-muted"><%= row.topic || '' %></span></div>
+          <% }) %>
+          <% } %>
           <% (project.promptExplorer || []).forEach(function (row) { %>
           <article class="dseo-row" style="display:block">
             <div class="font-semibold"><%= row.prompt %></div>
@@ -514,7 +611,7 @@
             <% }) %>
           </article>
           <% }) %>
-          <% if (!(project.promptExplorer || []).length) { %><p class="dseo-muted">No prompts tracked yet. Explore one first.</p><% } %>
+          <% if (!(project.promptExplorer || []).length && !_trackedRows.length) { %><p class="dseo-muted">No prompts tracked yet. Research a keyword, then track the questions you want.</p><% } %>
         </div>
         <% } %>
 
@@ -877,6 +974,56 @@
             all.disabled = false;
             status(err.message);
           }
+        });
+      }
+      var promptSearch = document.getElementById('dseoPromptSearch');
+      if (promptSearch) {
+        promptSearch.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var q = String(new FormData(promptSearch).get('q') || '').trim();
+          var button = promptSearch.querySelector('button[type="submit"]');
+          if (!q) { status('Enter a keyword.'); return; }
+          if (button) button.disabled = true;
+          status('Researching “' + q + '”…');
+          post('/directory-seo/' + encodeURIComponent(projectId) + '/prompt-research', { q: q })
+            .then(function (data) {
+              window.location.href = data.url || ('/directory-seo/' + encodeURIComponent(projectId) + '?tab=prompts&q=' + encodeURIComponent(q));
+            })
+            .catch(function (err) { if (button) button.disabled = false; status(err.message); });
+        });
+      }
+      var editKeywords = document.getElementById('dseoEditKeywords');
+      var promptKeywords = document.getElementById('dseoPromptKeywords');
+      if (editKeywords && promptKeywords) {
+        editKeywords.addEventListener('click', function () { promptKeywords.classList.remove('hidden'); });
+        var cancelEdit = document.getElementById('dseoEditKeywordsCancel');
+        if (cancelEdit) cancelEdit.addEventListener('click', function () { promptKeywords.classList.add('hidden'); });
+        promptKeywords.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var button = promptKeywords.querySelector('button[type="submit"]');
+          if (button) button.disabled = true;
+          post('/directory-seo/' + encodeURIComponent(projectId) + '/prompt-keywords', {
+            keywords: new FormData(promptKeywords).get('keywords')
+          }).then(function () {
+            window.location.href = '/directory-seo/' + encodeURIComponent(projectId) + '?tab=prompts';
+          }).catch(function (err) { if (button) button.disabled = false; status(err.message); });
+        });
+      }
+      var promptTrack = document.getElementById('dseoPromptTrack');
+      if (promptTrack) {
+        promptTrack.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var fd = new FormData(promptTrack);
+          var prompts = fd.getAll ? fd.getAll('prompt') : [];
+          if (!prompts.length) { status('Select a question first.'); return; }
+          var button = promptTrack.querySelector('button[type="submit"]');
+          if (button) button.disabled = true;
+          post('/directory-seo/' + encodeURIComponent(projectId) + '/prompt-track', {
+            keyword: fd.get('keyword'),
+            topic: fd.get('topic'),
+            prompts: prompts
+          }).then(function () { window.location.reload(); })
+            .catch(function (err) { if (button) button.disabled = false; status(err.message); });
         });
       }
       var kwSearch = document.getElementById('dseoKeywordSearch');

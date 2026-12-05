@@ -19,6 +19,8 @@ const {
   averageScore,
   tagCompetitors,
   parsePeopleAlsoAsk,
+  promptKeywordBoard,
+  rememberPromptKeyword,
   parseLlmAnswer,
   brandInAnswer,
   parseKeywordOverview,
@@ -449,32 +451,73 @@ async function refreshAudit(project, ctx) {
   };
 }
 
-async function refreshPromptResearch(project, ctx) {
+async function researchPromptKeyword(project, keyword, ctx) {
+  const word = String(keyword || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (!word) {
+    const err = new Error('Enter a keyword.');
+    err.code = 'NO_KEYWORD';
+    throw err;
+  }
   const dfs = requireDfs(ctx.dfs, ctx.integrationEnv);
   const warnings = [];
+  const json = await dfs.googleOrganicLive({
+    keyword: word,
+    locationCode: project.locationCode || 2840,
+    languageCode: project.languageCode || 'en',
+    depth: 20,
+    integrationEnv: ctx.integrationEnv,
+    fetchImpl: ctx.fetchImpl,
+  });
+  const questions = parsePeopleAlsoAsk(json).map((row) => ({ ...row, keyword: word }));
+  if (!questions.length) warnings.push(`prompts: no People Also Ask questions for “${word}”.`);
+  const byKeyword = {
+    ...(project.promptResearchByKeyword && typeof project.promptResearchByKeyword === 'object'
+      ? project.promptResearchByKeyword
+      : {}),
+  };
+  byKeyword[word.toLowerCase()] = {
+    keyword: word,
+    questions,
+    researchedAt: new Date().toISOString(),
+  };
+  const keys = Object.keys(byKeyword);
+  if (keys.length > 20) {
+    keys.slice(0, keys.length - 20).forEach((key) => {
+      if (key !== word.toLowerCase()) delete byKeyword[key];
+    });
+  }
+  return {
+    promptResearch: questions,
+    promptResearchKeyword: word,
+    promptResearchByKeyword: byKeyword,
+    promptKeywords: rememberPromptKeyword(project, word),
+    warnings,
+  };
+}
+
+async function refreshPromptResearch(project, ctx) {
+  const board = promptKeywordBoard(project);
   const seed =
-    (Array.isArray(project.trackedKeywords) && project.trackedKeywords[0]) ||
+    board.keywords[0] ||
+    board.topics[0] ||
     (Array.isArray(project.keywords) && project.keywords[0] && project.keywords[0].keyword) ||
     project.domain;
   if (!seed) {
-    warnings.push('prompts: add a tracked keyword before researching questions.');
-    return { promptResearch: project.promptResearch || [], warnings };
+    return {
+      promptResearch: project.promptResearch || [],
+      warnings: ['prompts: add a keyword before researching questions.'],
+    };
   }
   try {
-    const json = await dfs.googleOrganicLive({
-      keyword: seed,
-      locationCode: project.locationCode || 2840,
-      languageCode: project.languageCode || 'en',
-      depth: 20,
-      integrationEnv: ctx.integrationEnv,
-      fetchImpl: ctx.fetchImpl,
-    });
-    const questions = parsePeopleAlsoAsk(json).map((row) => ({ ...row, keyword: String(seed) }));
-    if (!questions.length) warnings.push(`prompts: no People Also Ask questions for “${seed}”.`);
-    return { promptResearch: questions, promptResearchKeyword: String(seed), warnings };
+    return await researchPromptKeyword(project, seed, ctx);
   } catch (err) {
-    warnings.push(`prompts: ${err && err.message ? err.message : 'question research failed'}`);
-    return { promptResearch: project.promptResearch || [], warnings };
+    if (err && err.code === 'NO_KEYWORD') {
+      return { promptResearch: project.promptResearch || [], warnings: ['prompts: add a keyword before researching questions.'] };
+    }
+    return {
+      promptResearch: project.promptResearch || [],
+      warnings: [`prompts: ${err && err.message ? err.message : 'question research failed'}`],
+    };
   }
 }
 
@@ -653,6 +696,7 @@ module.exports = {
   refreshAudit,
   refreshVisibility,
   refreshPromptResearch,
+  researchPromptKeyword,
   explorePrompt,
   refreshGsc,
   refreshSection,

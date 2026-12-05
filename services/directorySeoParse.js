@@ -217,6 +217,93 @@ function parseOrganicPosition(apiJson, domain) {
   return { position: null, url: '', title: '', found: false };
 }
 
+function cleanPromptTerms(value, max) {
+  const raw = Array.isArray(value) ? value : String(value || '').split(/[\n,]/);
+  const out = [];
+  const seen = new Set();
+  const cap = max || 20;
+  for (const item of raw) {
+    const text = String(item || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= cap) break;
+  }
+  return out;
+}
+
+/** Left column is saved research keywords. Right column is topics you track. */
+function promptKeywordBoard(project) {
+  const topics = cleanPromptTerms(project && project.promptTopics, 20);
+  const topicKeys = new Set(topics.map((topic) => topic.toLowerCase()));
+  const explicit = cleanPromptTerms(project && project.promptKeywords, 20);
+  const fromResearch = Array.isArray(project && project.keywords)
+    ? project.keywords.map((row) => (row && typeof row === 'object' ? row.keyword : row))
+    : [];
+  const source = explicit.length
+    ? explicit
+    : cleanPromptTerms([].concat((project && project.trackedKeywords) || [], fromResearch), 20);
+  return {
+    keywords: source.filter((word) => !topicKeys.has(word.toLowerCase())),
+    topics,
+  };
+}
+
+function questionsForPromptKeyword(project, keyword) {
+  const key = String(keyword || '').trim().toLowerCase();
+  const map = project && project.promptResearchByKeyword;
+  if (map && typeof map === 'object' && map[key] && Array.isArray(map[key].questions)) {
+    return map[key].questions;
+  }
+  if (key && String((project && project.promptResearchKeyword) || '').trim().toLowerCase() === key) {
+    return Array.isArray(project && project.promptResearch) ? project.promptResearch : [];
+  }
+  return [];
+}
+
+function rememberPromptKeyword(project, keyword) {
+  const word = String(keyword || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const board = promptKeywordBoard(project);
+  const explicit = cleanPromptTerms(project && project.promptKeywords, 20);
+  const base = explicit.length ? explicit : board.keywords;
+  return cleanPromptTerms([word].concat(base), 20);
+}
+
+function applyPromptTrack(project, input) {
+  const src = input && typeof input === 'object' ? input : {};
+  const name = String(src.topic || src.keyword || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const questions = cleanPromptTerms(src.prompts, 20);
+  if (!name || !questions.length) {
+    const err = new Error('Choose a topic and at least one question.');
+    err.code = 'NO_PROMPT';
+    throw err;
+  }
+  const topics = cleanPromptTerms([name].concat((project && project.promptTopics) || []), 20);
+  const existing = Array.isArray(project && project.promptTracked) ? project.promptTracked : [];
+  const seen = new Set(
+    existing.map((row) => `${String(row.topic || '').toLowerCase()}|${String(row.question || '').toLowerCase()}`)
+  );
+  const added = [];
+  const keyword = String(src.keyword || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  for (const question of questions) {
+    const id = `${name.toLowerCase()}|${question.toLowerCase()}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    added.push({
+      question,
+      topic: name,
+      keyword,
+      trackedAt: new Date().toISOString(),
+    });
+  }
+  return {
+    promptTopics: topics,
+    promptTracked: added.concat(existing).slice(0, 100),
+  };
+}
+
 function parsePeopleAlsoAsk(apiJson) {
   const questions = [];
   const seen = new Set();
@@ -529,6 +616,11 @@ module.exports = {
   parseOnPageResponse,
   averageScore,
   parseOrganicPosition,
+  cleanPromptTerms,
+  promptKeywordBoard,
+  questionsForPromptKeyword,
+  rememberPromptKeyword,
+  applyPromptTrack,
   parsePeopleAlsoAsk,
   parseLlmAnswer,
   brandInAnswer,

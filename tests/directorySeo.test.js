@@ -16,6 +16,9 @@ const {
   buildReport,
   summarizeGscRows,
   parsePeopleAlsoAsk,
+  promptKeywordBoard,
+  questionsForPromptKeyword,
+  applyPromptTrack,
   parseLlmAnswer,
   brandInAnswer,
   joinPublicUrl,
@@ -168,6 +171,31 @@ describe('directory SEO research and sync', () => {
         }],
       });
       assert.equal(questions.length, 2);
+      const board = promptKeywordBoard({
+        trackedKeywords: ['remodel planning', 'kitchen remodel'],
+        promptTopics: ['bathroom remodel'],
+        promptKeywords: ['remodel planning', 'kitchen remodel', 'bathroom remodel'],
+      });
+      assert.deepEqual(board.keywords, ['remodel planning', 'kitchen remodel']);
+      const fallback = promptKeywordBoard({
+        trackedKeywords: [],
+        keywords: [{ keyword: 'handyman services' }],
+      });
+      assert.deepEqual(fallback.keywords, ['handyman services']);
+      assert.deepEqual(board.topics, ['bathroom remodel']);
+      const stored = {
+        promptResearchKeyword: 'bathroom remodel',
+        promptResearch: [{ question: 'What is the average price for a bathtub remodel?' }],
+      };
+      assert.equal(questionsForPromptKeyword(stored, 'bathroom remodel').length, 1);
+      assert.equal(questionsForPromptKeyword(stored, 'kitchen remodel').length, 0);
+      const tracked = applyPromptTrack(stored, {
+        topic: 'bathroom remodel',
+        keyword: 'bathroom remodel',
+        prompts: ['What is the average price for a bathtub remodel?'],
+      });
+      assert.deepEqual(tracked.promptTopics, ['bathroom remodel']);
+      assert.equal(tracked.promptTracked.length, 1);
       const parsed = parseLlmAnswer({
         tasks: [{
           result: [{
