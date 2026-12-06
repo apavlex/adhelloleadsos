@@ -783,6 +783,7 @@ app.use('/folders', foldersRoutes);
 app.use('/tags', tagsRoutes);
 app.use('/ghl', ghlRoutes);
 app.use('/prospecting', prospectingRoutes);
+app.use('/qualify', require('./routes/signalQualifier'));
 app.use('/outreach', outreachRoutes);
 app.use('/reports', analyticsRoutes);
 app.use('/sales', salesRoutes);
