@@ -48,10 +48,19 @@
       text-transform: uppercase; color: var(--brand-muted); padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--brand-border);
     }
     .sq-table td { padding: 0.7rem 0.5rem; border-bottom: 1px solid var(--brand-border); vertical-align: top; }
+    .sq-lead { min-width: 14rem; max-width: 22rem; }
     .sq-lead strong { display: block; font-weight: 700; }
-    .sq-lead span { display: block; font-size: 0.75rem; color: var(--brand-muted); margin-top: 0.15rem; }
+    .sq-lead .sq-place { display: block; font-size: 0.75rem; color: var(--brand-muted); margin-top: 0.15rem; }
+    .sq-lead .sq-contact { display: block; font-size: 0.75rem; color: var(--brand-dark); margin-top: 0.35rem; line-height: 1.4; font-weight: 600; }
+    .sq-lead .sq-links { display: flex; flex-wrap: wrap; gap: 0.45rem 0.7rem; margin-top: 0.4rem; }
+    .sq-lead .sq-links a {
+      font-size: 0.65rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--brand-yellow); text-decoration: none;
+    }
+    .sq-lead .sq-links a:hover { text-decoration: underline; }
+    .sq-cell { min-width: 8.5rem; }
     .sq-pill {
-      display: inline-flex; align-items: center; gap: 0.35rem;
+      display: inline-flex; align-items: center; gap: 0.35rem; max-width: 16rem;
       border-radius: 999px; padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700;
       border: 1px solid var(--brand-border); background: color-mix(in srgb, var(--brand-card-bg) 88%, #94a3b8);
     }
@@ -60,7 +69,7 @@
     .sq-pill.is-warn { background: color-mix(in srgb, #f59e0b 18%, var(--brand-card-bg)); border-color: color-mix(in srgb, #f59e0b 40%, var(--brand-border)); }
     .sq-pill.is-error { background: color-mix(in srgb, #ef4444 22%, var(--brand-card-bg)); }
     .sq-pill.is-skip, .sq-pill.is-pending { opacity: 0.85; }
-    .sq-pill small { display: block; font-size: 0.65rem; font-weight: 600; color: var(--brand-muted); }
+    .sq-stack { display: block; margin-top: 0.35rem; font-size: 0.7rem; font-weight: 600; color: var(--brand-muted); line-height: 1.35; max-width: 16rem; }
     .sq-empty { padding: 1.5rem 0.25rem; color: var(--brand-muted); font-size: 0.875rem; }
   </style>
 </head>
@@ -149,14 +158,24 @@
             <tr data-lead-key="<%= row.key %>">
               <td class="sq-lead">
                 <strong><%= row.title %></strong>
-                <span><%= [row.city, row.state].filter(Boolean).join(', ') || row.website || '' %></span>
+                <span class="sq-place"><%= [row.city, row.state].filter(Boolean).join(', ') || row.address || '' %></span>
+                <% const _contactBits = [row.phone, row.email].filter(Boolean); %>
+                <% if (_contactBits.length) { %><span class="sq-contact"><%= _contactBits.join(' · ') %></span><% } %>
+                <div class="sq-links">
+                  <% if (row.websiteHref || row.website) { %><a href="<%= row.websiteHref || row.website %>" target="_blank" rel="noopener noreferrer">Website</a><% } %>
+                  <% if (row.googleHref || row.googleUrl) { %><a href="<%= row.googleHref || row.googleUrl %>" target="_blank" rel="noopener noreferrer">Google</a><% } %>
+                  <% if (row.builtWithUrl) { %><a href="<%= row.builtWithUrl %>" target="_blank" rel="noopener noreferrer">BuiltWith</a><% } %>
+                </div>
               </td>
               <% (_board.columns || []).forEach(function (col) { %>
               <% const cell = (row.cells && row.cells[col.id]) || { status: 'pending', label: '—' }; %>
-              <td>
+              <td class="sq-cell">
                 <span class="sq-pill is-<%= cell.status || 'pending' %>" title="<%= cell.detail || '' %>">
                   <%= cell.label || '—' %>
                 </span>
+                <% if (col.id === 'builtWith' && cell.detail) { %>
+                <span class="sq-stack"><%= cell.detail %></span>
+                <% } %>
               </td>
               <% }) %>
               <td><%= row.passCount || 0 %>/<%= row.total || 0 %></td>
@@ -215,10 +234,25 @@
         bodyEl.innerHTML = rows.map(function (row) {
           var cells = columns.map(function (col) {
             var cell = (row.cells && row.cells[col.id]) || { status: 'pending', label: '—' };
-            return '<td><span class="sq-pill is-' + escapeHtml(cell.status || 'pending') + '" title="' + escapeHtml(cell.detail || '') + '">' + escapeHtml(cell.label || '—') + '</span></td>';
+            var stack = (col.id === 'builtWith' && cell.detail)
+              ? '<span class="sq-stack">' + escapeHtml(cell.detail) + '</span>'
+              : '';
+            return '<td class="sq-cell"><span class="sq-pill is-' + escapeHtml(cell.status || 'pending') + '" title="' + escapeHtml(cell.detail || '') + '">' + escapeHtml(cell.label || '—') + '</span>' + stack + '</td>';
           }).join('');
-          var place = [row.city, row.state].filter(Boolean).join(', ') || row.website || '';
-          return '<tr data-lead-key="' + escapeHtml(row.key) + '"><td class="sq-lead"><strong>' + escapeHtml(row.title || 'Lead') + '</strong><span>' + escapeHtml(place) + '</span></td>' + cells + '<td>' + (row.passCount || 0) + '/' + (row.total || 0) + '</td></tr>';
+          var place = [row.city, row.state].filter(Boolean).join(', ') || row.address || '';
+          var contact = [row.phone, row.email].filter(Boolean).join(' · ');
+          var links = '';
+          var websiteHref = row.websiteHref || row.website || '';
+          var googleHref = row.googleHref || row.googleUrl || '';
+          if (websiteHref) links += '<a href="' + escapeHtml(websiteHref) + '" target="_blank" rel="noopener noreferrer">Website</a>';
+          if (googleHref) links += '<a href="' + escapeHtml(googleHref) + '" target="_blank" rel="noopener noreferrer">Google</a>';
+          if (row.builtWithUrl) links += '<a href="' + escapeHtml(row.builtWithUrl) + '" target="_blank" rel="noopener noreferrer">BuiltWith</a>';
+          return '<tr data-lead-key="' + escapeHtml(row.key) + '">' +
+            '<td class="sq-lead"><strong>' + escapeHtml(row.title || 'Lead') + '</strong>' +
+            '<span class="sq-place">' + escapeHtml(place) + '</span>' +
+            (contact ? '<span class="sq-contact">' + escapeHtml(contact) + '</span>' : '') +
+            (links ? '<div class="sq-links">' + links + '</div>' : '') +
+            '</td>' + cells + '<td>' + (row.passCount || 0) + '/' + (row.total || 0) + '</td></tr>';
         }).join('');
       }
       if (metaEl) {

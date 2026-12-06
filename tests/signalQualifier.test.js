@@ -74,6 +74,41 @@ describe('signal qualifier', () => {
     const stack = cellFromStoredLead({ cmsPlatform: 'WordPress', techStackTags: ['PHP', 'jQuery'] }, 'builtWith');
     assert.equal(stack.status, 'pass');
     assert.match(stack.label, /WordPress/);
+    assert.match(stack.detail, /PHP/);
+    assert.doesNotMatch(stack.label, /Stack found/i);
+  });
+
+  test('board rows expose contact, website, Google, and BuiltWith stack detail', () => {
+    const board = emptyBoard('ws1');
+    board.criteria = normalizeCriteria({ reviews: false, paidAds: false, builtWith: true, websiteLive: false });
+    board.leadKeys = ['lead:a'];
+    board.cells = {
+      'lead:a': {
+        builtWith: { status: 'pass', label: 'Stack found', detail: '', at: null },
+      },
+    };
+    const leads = new Map([['lead:a', {
+      key: 'lead:a',
+      title: '7 Pines Plumbing',
+      city: 'Sherwood',
+      state: 'Oregon',
+      phone: '(503) 555-0100',
+      email: 'hello@7pines.example',
+      website: 'https://7pines.example',
+      url: 'https://maps.google.com/?cid=123',
+      cmsPlatform: 'WordPress',
+      techStackTags: ['PHP', 'Cloudflare', 'Google Analytics'],
+      builtWithUrl: 'https://builtwith.com/7pines.example',
+    }]]);
+    const view = presentBoard(board, leads);
+    const row = view.rows[0];
+    assert.equal(row.phone, '(503) 555-0100');
+    assert.equal(row.email, 'hello@7pines.example');
+    assert.match(row.website, /7pines\.example/);
+    assert.match(row.googleHref, /maps\.google\.com/);
+    assert.match(row.builtWithUrl, /builtwith\.com/);
+    assert.match(row.cells.builtWith.label, /WordPress/);
+    assert.match(row.cells.builtWith.detail, /Cloudflare/);
   });
 
   test('page and route wire Qualify', () => {
@@ -82,6 +117,9 @@ describe('signal qualifier', () => {
     assert.match(view, /Fill signals/);
     assert.match(view, /id="sqCriteria"/);
     assert.match(view, /\/qualify\/fill/);
+    assert.match(view, /sq-contact/);
+    assert.match(view, /Website/);
+    assert.match(view, /sq-stack/);
     const route = fs.readFileSync(path.join(__dirname, '../routes/signalQualifier.js'), 'utf8');
     assert.match(route, /runFill/);
     assert.match(route, /setFolder/);
