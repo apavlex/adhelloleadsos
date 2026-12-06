@@ -267,6 +267,9 @@
       if (stopBtn) stopBtn.classList.toggle('hidden', !running);
       if (running) startPoll();
       else stopPoll();
+      if (!running && board.job && /stopp/i.test(String(board.job.label || ''))) {
+        status(board.job.label || 'Stopped');
+      }
     }
 
     function escapeHtml(value) {
@@ -283,11 +286,16 @@
         fetch('/qualify/board.json', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
           .then(readJson)
           .then(function (data) {
-            renderBoard(data.board);
-            if (data.board && data.board.job && data.board.job.active) {
-              status(data.board.job.label || 'Filling…');
-            } else if (data.board && data.board.job && data.board.job.label) {
-              status(data.board.job.label + (data.board.job.error ? ' — ' + data.board.job.error : ''), !!data.board.job.error);
+            var board = data.board || {};
+            // Server may heal a stale Stopping… lock after deploy; trust running flag too.
+            if (data.running === false && board.job && board.job.active) {
+              board.job = Object.assign({}, board.job, { active: false, label: 'Stopped' });
+            }
+            renderBoard(board);
+            if (board.job && board.job.active) {
+              status(board.job.label || 'Filling…');
+            } else if (board.job && board.job.label) {
+              status(board.job.label + (board.job.error ? ' — ' + board.job.error : ''), !!board.job.error);
             }
           })
           .catch(function () {});
@@ -357,15 +365,21 @@
 
     if (stopBtn) {
       stopBtn.addEventListener('click', function () {
+        stopBtn.disabled = true;
         fetch('/qualify/stop', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: '{}'
         }).then(readJson).then(function (data) {
-          renderBoard(data.board);
-          status('Stopping…');
-        }).catch(function (err) { status(err.message, true); });
+          var board = data.board || {};
+          if (board.job) {
+            board.job = Object.assign({}, board.job, { active: false, label: board.job.label || 'Stopped' });
+          }
+          renderBoard(board);
+          status((board.job && board.job.label) || 'Stopped');
+        }).catch(function (err) { status(err.message, true); })
+          .finally(function () { stopBtn.disabled = false; });
       });
     }
 

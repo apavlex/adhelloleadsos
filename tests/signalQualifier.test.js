@@ -11,6 +11,7 @@ const {
   CRITERIA,
 } = require('../services/signalQualifier');
 const { presentBoard, emptyBoard } = require('../services/signalQualifierStore');
+const { healStaleJob, cancelFill, isRunning } = require('../services/signalQualifierJob');
 
 describe('signal qualifier', () => {
   test('criteria default on and can be toggled', () => {
@@ -111,6 +112,25 @@ describe('signal qualifier', () => {
     assert.match(row.cells.builtWith.detail, /Cloudflare/);
   });
 
+  test('heals a stuck Stopping… board when no worker is running', () => {
+    const board = emptyBoard('ws-stop');
+    board.job = {
+      active: true,
+      index: 4,
+      total: 67,
+      label: 'Stopping…',
+      error: '',
+      startedAt: '2026-12-06T00:00:00.000Z',
+      finishedAt: null,
+    };
+    assert.equal(isRunning('ws-stop'), false);
+    const healed = healStaleJob(board, 'ws-stop');
+    assert.equal(healed.job.active, false);
+    assert.equal(healed.job.label, 'Stopped');
+    assert.ok(healed.job.finishedAt);
+    assert.equal(cancelFill('ws-stop'), false);
+  });
+
   test('page and route wire Qualify', () => {
     assert.equal(CRITERIA.map((c) => c.id).join(','), 'reviews,paidAds,builtWith,websiteLive');
     const view = fs.readFileSync(path.join(__dirname, '../views/signal_qualifier.ejs'), 'utf8');
@@ -120,8 +140,11 @@ describe('signal qualifier', () => {
     assert.match(view, /sq-contact/);
     assert.match(view, /Website/);
     assert.match(view, /sq-stack/);
+    assert.match(view, /Stopped/);
     const route = fs.readFileSync(path.join(__dirname, '../routes/signalQualifier.js'), 'utf8');
     assert.match(route, /runFill/);
+    assert.match(route, /stopFill/);
+    assert.match(route, /healStaleJob/);
     assert.match(route, /setFolder/);
     const nav = fs.readFileSync(path.join(__dirname, '../views/partials/app_nav_items.ejs'), 'utf8');
     assert.match(nav, /href="\/qualify"/);
