@@ -6,9 +6,11 @@ const dbService = require('./database');
 const {
   CRITERIA,
   normalizeCriteria,
-  emptyCell,
   cellFromStoredLead,
   enabledCriteriaIds,
+  websiteUrl,
+  googleMapsHref,
+  contactValue,
 } = require('./signalQualifier');
 
 const MAX_LEADS = 100;
@@ -76,24 +78,47 @@ async function saveBoard(workspaceId, board) {
   return next;
 }
 
+function resolveCell(lead, storedCell, id) {
+  const fromLead = cellFromStoredLead(lead, id);
+  if (!storedCell || !storedCell.status || storedCell.status === 'pending') return fromLead;
+  // Replace vague "Stack found" placeholders when the lead now has real tech tags.
+  if (
+    id === 'builtWith' &&
+    fromLead.status === 'pass' &&
+    (/stack found/i.test(String(storedCell.label || '')) || !String(storedCell.detail || '').trim())
+  ) {
+    return fromLead;
+  }
+  return storedCell;
+}
+
 function presentRow(lead, board) {
   const key = String((lead && lead.key) || '');
   const enabled = enabledCriteriaIds(board.criteria);
   const stored = (board.cells && board.cells[key]) || {};
   const cells = {};
   for (const id of enabled) {
-    cells[id] = stored[id] && stored[id].status && stored[id].status !== 'pending'
-      ? stored[id]
-      : cellFromStoredLead(lead, id);
+    cells[id] = resolveCell(lead, stored[id], id);
   }
   const passCount = enabled.filter((id) => cells[id] && cells[id].status === 'pass').length;
+  const site = websiteUrl(lead) || contactValue(lead && lead.website);
+  const phone = contactValue(lead && lead.phone);
+  const email = contactValue(lead && lead.email);
+  const googleHref = googleMapsHref(lead);
+  const builtWithUrl = contactValue(lead && lead.builtWithUrl);
   return {
     key,
     title: (lead && (lead.title || lead.name)) || 'Lead',
-    city: (lead && lead.city) || '',
-    state: (lead && lead.state) || '',
-    website: (lead && lead.website) || '',
-    phone: (lead && lead.phone) || '',
+    city: contactValue(lead && lead.city),
+    state: contactValue(lead && lead.state),
+    address: contactValue(lead && lead.address),
+    website: site,
+    websiteHref: site,
+    phone,
+    email,
+    googleHref,
+    googleUrl: googleHref,
+    builtWithUrl,
     cells,
     passCount,
     total: enabled.length,

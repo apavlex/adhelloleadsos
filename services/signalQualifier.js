@@ -4,7 +4,7 @@
  */
 
 const { checkLeadAds } = require('./outscraperAdsCheck');
-const { enrichLeadFromBuiltWith } = require('./builtWithEnrich');
+const { enrichLeadFromBuiltWith, parseTechStackTags } = require('./builtWithEnrich');
 const { runReviewsRefresh } = require('./leadDeepEnrich');
 const { classifyWebsiteStatus } = require('./localProspectScore');
 const outscraperLeadEnrich = require('./outscraperLeadEnrich');
@@ -67,6 +67,73 @@ function websiteUrl(lead) {
   } catch {
     return '';
   }
+}
+
+function contactValue(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s || s === 'N/A' || s === '—') return '';
+  return s;
+}
+
+function isGoogleMapsListingUrl(absUrl) {
+  try {
+    const u = new URL(absUrl);
+    const h = u.hostname.replace(/^www\./i, '').toLowerCase();
+    if (h === 'maps.app.goo.gl') return true;
+    if (h === 'goo.gl' && u.pathname.includes('maps')) return true;
+    if (h.endsWith('google.com') || h.endsWith('google.co.uk')) {
+      if (u.pathname.includes('/maps/')) return true;
+      if (u.search.includes('cid=') || u.search.includes('q=place_id:')) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Prefer the saved Maps listing URL; otherwise build a Google Maps search link. */
+function googleMapsHref(lead) {
+  const raw = contactValue(lead && lead.url);
+  if (raw && /^https?:\/\//i.test(raw) && isGoogleMapsListingUrl(raw)) return raw;
+  const placeId = contactValue(lead && (lead.placeId || lead.place_id));
+  if (placeId) {
+    return `https://www.google.com/maps/search/?api=1&query=place_id:${encodeURIComponent(placeId)}`;
+  }
+  const title = contactValue(lead && (lead.title || lead.name));
+  const city = contactValue(lead && lead.city);
+  const state = contactValue(lead && lead.state);
+  const zip = contactValue(lead && (lead.zip || lead.postalCode));
+  const parts = [];
+  if (title) parts.push(title);
+  if (zip) parts.push(zip);
+  else {
+    if (city) parts.push(city);
+    if (state) parts.push(state);
+  }
+  if (!parts.length) return '';
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(' '))}`;
+}
+
+function techTagsFromLead(lead) {
+  return parseTechStackTags(lead && lead.techStackTags);
+}
+
+function formatBuiltWithCell(cms, tags) {
+  const cleanCms = String(cms || '').trim();
+  const list = Array.isArray(tags) ? tags.map((t) => String(t || '').trim()).filter(Boolean) : [];
+  if (!cleanCms && !list.length) {
+    return emptyCell('warn', 'No stack found', 'No CMS or tech tags on this lead yet.');
+  }
+  const tagPreview = list.slice(0, 6).join(', ');
+  const label = cleanCms
+    ? (tagPreview ? `${cleanCms} · ${list.slice(0, 2).join(', ')}` : cleanCms)
+    : list.slice(0, 3).join(', ');
+  return {
+    status: 'pass',
+    label: String(label).slice(0, 72),
+    detail: tagPreview || cleanCms,
+    at: new Date().toISOString(),
+  };
 }
 
 function reviewsCellFromLead(lead) {
@@ -168,53 +235,41 @@ async function fillBuiltWith(lead, integrationEnv) {
     };
   }
   const existingCms = String((lead && lead.cmsPlatform) || '').trim();
-  const existingTags = Array.isArray(lead && lead.techStackTags)
-    ? lead.techStackTags
-    : String((lead && lead.techStackTags) || '')
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
+  const existingTags = techTagsFromLead(lead);
   if (existingCms || existingTags.length) {
-    const label = existingCms || existingTags.slice(0, 3).join(', ');
-    return {
-      cell: {
-        status: 'pass',
-        label: label.slice(0, 48),
-        detail: existingTags.slice(0, 8).join(', '),
-        at: new Date().toISOString(),
-      },
-      patch: {},
-    };
+    return { cell: formatBuiltWithCell(existingCms, existingTags), patch: {} };
   }
   try {
     const pack = await enrichLeadFromBuiltWith(lead, integrationEnv);
     if (!pack.used && pack.error === 'no_domain') {
       return { cell: emptyCell('fail', 'No website', 'Need a website for BuiltWith.'), patch: {} };
     }
-    if (!pack.used) {
+    const cms = String(
+      (pack.patch && pack.patch.cmsPlatform) || (pack.stack && pack.stack.cmsPlatform) || '',
+    ).trim();
+    const tags = parseTechStackTags(
+      (pack.patch && pack.patch.techStackTags) || (pack.stack && pack.stack.techStackTags) || [],
+    );
+    if (cms || tags.length) {
+      return { cell: formatBuiltWithCell(cms, tags), patch: pack.patch || {} };
+    }
+    if (!pack.used && !pack.stack) {
       return {
         cell: emptyCell(
-          pack.stack ? 'warn' : 'skip',
-          pack.stack ? 'No stack found' : 'BuiltWith off',
-          pack.stack
-            ? 'Outscraper returned no CMS/tech tags.'
-            : 'Connect Outscraper under Workspace → Integrations.',
+          'skip',
+          'BuiltWith off',
+          'Connect Outscraper under Workspace → Integrations.',
         ),
         patch: {},
       };
     }
-    const cms = String((pack.patch && pack.patch.cmsPlatform) || (pack.stack && pack.stack.cmsPlatform) || '').trim();
-    const tags = (pack.patch && pack.patch.techStackTags)
-      || (pack.stack && pack.stack.techStackTags)
-      || [];
-    const label = cms || (Array.isArray(tags) ? tags.slice(0, 3).join(', ') : 'Stack found');
+    // Domain was checked (builtWithUrl patch) but no CMS/tech came back.
     return {
-      cell: {
-        status: 'pass',
-        label: String(label).slice(0, 48) || 'Stack found',
-        detail: Array.isArray(tags) ? tags.slice(0, 8).join(', ') : '',
-        at: new Date().toISOString(),
-      },
+      cell: emptyCell(
+        'warn',
+        'No stack found',
+        'Outscraper returned no CMS or tech tags for this domain.',
+      ),
       patch: pack.patch || {},
     };
   } catch (err) {
@@ -342,14 +397,11 @@ function cellFromStoredLead(lead, id) {
   }
   if (id === 'builtWith') {
     const cms = String(lead.cmsPlatform || '').trim();
-    const tags = Array.isArray(lead.techStackTags) ? lead.techStackTags : [];
+    const tags = techTagsFromLead(lead);
     if (!cms && !tags.length) return emptyCell('pending');
-    return {
-      status: 'pass',
-      label: (cms || tags.slice(0, 3).join(', ') || 'Stack').slice(0, 48),
-      detail: tags.slice(0, 8).join(', '),
-      at: null,
-    };
+    const cell = formatBuiltWithCell(cms, tags);
+    cell.at = null;
+    return cell;
   }
   if (id === 'websiteLive') {
     if (lead.websiteLiveCheckedAt == null && lead.websiteLive == null) {
@@ -379,6 +431,10 @@ module.exports = {
   fillLeadSignals,
   cellFromStoredLead,
   websiteUrl,
+  googleMapsHref,
+  contactValue,
+  formatBuiltWithCell,
   fillWebsiteLive,
+  fillBuiltWith,
   reviewsCellFromLead,
 };
