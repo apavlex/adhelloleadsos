@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head') %>
+  <style>
+    .sq-app { color: var(--brand-dark); }
+    .sq-title { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; }
+    .sq-sub { margin-top: 0.25rem; font-size: 0.875rem; color: var(--brand-muted); max-width: 40rem; }
+    .sq-card {
+      margin-top: 1.25rem;
+      background: var(--brand-card-bg);
+      border: 1px solid var(--brand-border);
+      border-radius: 1rem;
+      padding: 1.1rem 1.15rem;
+    }
+    .sq-card h2 { font-size: 0.7rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-muted); }
+    .sq-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.65rem; margin-top: 0.85rem; }
+    .sq-check {
+      display: flex; gap: 0.65rem; align-items: flex-start;
+      border: 1px solid var(--brand-border); border-radius: 0.85rem; padding: 0.75rem 0.8rem;
+      background: color-mix(in srgb, var(--brand-card-bg) 92%, var(--brand-yellow));
+      cursor: pointer;
+    }
+    .sq-check input { margin-top: 0.15rem; }
+    .sq-check strong { display: block; font-size: 0.875rem; font-weight: 700; }
+    .sq-check span { display: block; font-size: 0.75rem; color: var(--brand-muted); margin-top: 0.15rem; line-height: 1.35; }
+    .sq-row { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: end; margin-top: 0.9rem; }
+    .sq-row label { display: block; font-size: 0.65rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-muted); margin-bottom: 0.35rem; }
+    .sq-field {
+      min-width: 14rem; flex: 1;
+      border: 1px solid var(--brand-border); border-radius: 0.75rem;
+      background: var(--brand-card-bg); color: var(--brand-dark);
+      padding: 0.55rem 0.75rem; font-size: 0.875rem; font-weight: 600;
+    }
+    .sq-btn {
+      border: 0; border-radius: 999px; padding: 0.55rem 1rem;
+      background: var(--brand-yellow); color: var(--brand-on-accent, #111827);
+      font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+    }
+    .sq-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .sq-btn.ghost { background: transparent; border: 1px solid var(--brand-border); color: var(--brand-dark); }
+    .sq-status { margin-top: 0.75rem; font-size: 0.875rem; font-weight: 650; min-height: 1.25rem; }
+    .sq-status.is-err { color: #b91c1c; }
+    .sq-table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+    .sq-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .sq-table th {
+      text-align: left; font-size: 0.65rem; font-weight: 900; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--brand-muted); padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--brand-border);
+    }
+    .sq-table td { padding: 0.7rem 0.5rem; border-bottom: 1px solid var(--brand-border); vertical-align: top; }
+    .sq-lead strong { display: block; font-weight: 700; }
+    .sq-lead span { display: block; font-size: 0.75rem; color: var(--brand-muted); margin-top: 0.15rem; }
+    .sq-pill {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      border-radius: 999px; padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700;
+      border: 1px solid var(--brand-border); background: color-mix(in srgb, var(--brand-card-bg) 88%, #94a3b8);
+    }
+    .sq-pill.is-pass { background: color-mix(in srgb, #22c55e 22%, var(--brand-card-bg)); border-color: color-mix(in srgb, #22c55e 40%, var(--brand-border)); }
+    .sq-pill.is-fail { background: color-mix(in srgb, #ef4444 16%, var(--brand-card-bg)); border-color: color-mix(in srgb, #ef4444 35%, var(--brand-border)); }
+    .sq-pill.is-warn { background: color-mix(in srgb, #f59e0b 18%, var(--brand-card-bg)); border-color: color-mix(in srgb, #f59e0b 40%, var(--brand-border)); }
+    .sq-pill.is-error { background: color-mix(in srgb, #ef4444 22%, var(--brand-card-bg)); }
+    .sq-pill.is-skip, .sq-pill.is-pending { opacity: 0.85; }
+    .sq-pill small { display: block; font-size: 0.65rem; font-weight: 600; color: var(--brand-muted); }
+    .sq-empty { padding: 1.5rem 0.25rem; color: var(--brand-muted); font-size: 0.875rem; }
+  </style>
+</head>
+<body class="bg-brand-bg min-h-screen text-brand-dark overflow-x-hidden">
+  <%
+    locals.contextSidebar = {
+      eyebrow: 'Leads',
+      title: 'Signal Qualifier',
+      subtitle: 'Check criteria, then fill the list',
+      links: [
+        { href: '/prospecting?tab=pipeline', label: 'Pipeline' },
+        { href: '/prospecting?tab=folders', label: 'Folders' },
+        { href: '/leads/find', label: 'Find leads' },
+        { href: '/qualify', label: 'Signal Qualifier', active: true },
+      ],
+    };
+    const _board = (typeof board !== 'undefined' && board) ? board : { criteria: {}, columns: [], rows: [], job: {} };
+    const _folders = Array.isArray(folders) ? folders : [];
+    const _catalog = Array.isArray(criteriaCatalog) ? criteriaCatalog : [];
+  %>
+  <%- include('partials/navbar') %>
+  <main class="max-wide w-full min-w-0 px-6 py-10 md:py-14 sq-app">
+    <h1 class="sq-title">Signal Qualifier</h1>
+    <p class="sq-sub">Check the signals you care about, load a folder, and fill every lead one by one with reviews, paid ads, BuiltWith, and website live.</p>
+
+    <section class="sq-card">
+      <h2>1 · Criteria</h2>
+      <form id="sqCriteria" class="sq-checks">
+        <% _catalog.forEach(function (c) { %>
+        <label class="sq-check">
+          <input type="checkbox" name="criteria" value="<%= c.id %>" <%= _board.criteria && _board.criteria[c.id] !== false ? 'checked' : '' %> />
+          <span>
+            <strong><%= c.label %></strong>
+            <span><%= c.detail %></span>
+          </span>
+        </label>
+        <% }) %>
+      </form>
+    </section>
+
+    <section class="sq-card">
+      <h2>2 · Lead list</h2>
+      <div class="sq-row">
+        <div style="flex:1; min-width:14rem;">
+          <label for="sqFolder">Folder</label>
+          <select id="sqFolder" class="sq-field" aria-label="Lead folder">
+            <option value="">Pick a folder</option>
+            <% _folders.forEach(function (f) { %>
+            <option value="<%= f.key || f.id %>" <%= _board.folderKey === (f.key || f.id) ? 'selected' : '' %>><%= f.name || f.title || f.key %></option>
+            <% }) %>
+          </select>
+        </div>
+        <button type="button" id="sqLoadFolder" class="sq-btn ghost">Load folder</button>
+        <button type="button" id="sqFill" class="sq-btn">Fill signals</button>
+        <button type="button" id="sqStop" class="sq-btn ghost hidden">Stop</button>
+      </div>
+      <p id="sqStatus" class="sq-status" role="status"></p>
+    </section>
+
+    <section class="sq-card">
+      <h2>3 · Board</h2>
+      <div id="sqBoardMeta" class="text-sm text-brand-muted mt-2">
+        <% if (_board.folderName) { %>
+          <%= _board.folderName %> · <%= _board.leadCount || 0 %> lead<%= (_board.leadCount === 1) ? '' : 's' %>
+          <% if (_board.job && _board.job.label) { %> · <%= _board.job.label %><% } %>
+        <% } else { %>
+          Load a folder to build columns for each checked signal.
+        <% } %>
+      </div>
+      <div class="sq-table-wrap">
+        <table class="sq-table" id="sqTable">
+          <thead>
+            <tr>
+              <th>Lead</th>
+              <% (_board.columns || []).forEach(function (col) { %>
+              <th><%= col.label %></th>
+              <% }) %>
+              <th>Pass</th>
+            </tr>
+          </thead>
+          <tbody id="sqBody">
+            <% if (!(_board.rows || []).length) { %>
+            <tr><td colspan="6" class="sq-empty">No leads on the board yet.</td></tr>
+            <% } %>
+            <% (_board.rows || []).forEach(function (row) { %>
+            <tr data-lead-key="<%= row.key %>">
+              <td class="sq-lead">
+                <strong><%= row.title %></strong>
+                <span><%= [row.city, row.state].filter(Boolean).join(', ') || row.website || '' %></span>
+              </td>
+              <% (_board.columns || []).forEach(function (col) { %>
+              <% const cell = (row.cells && row.cells[col.id]) || { status: 'pending', label: '—' }; %>
+              <td>
+                <span class="sq-pill is-<%= cell.status || 'pending' %>" title="<%= cell.detail || '' %>">
+                  <%= cell.label || '—' %>
+                </span>
+              </td>
+              <% }) %>
+              <td><%= row.passCount || 0 %>/<%= row.total || 0 %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    var statusEl = document.getElementById('sqStatus');
+    var metaEl = document.getElementById('sqBoardMeta');
+    var bodyEl = document.getElementById('sqBody');
+    var table = document.getElementById('sqTable');
+    var fillBtn = document.getElementById('sqFill');
+    var stopBtn = document.getElementById('sqStop');
+    var folderSelect = document.getElementById('sqFolder');
+    var pollTimer = null;
+
+    function status(text, isErr) {
+      if (!statusEl) return;
+      statusEl.textContent = text || '';
+      statusEl.classList.toggle('is-err', !!isErr);
+    }
+
+    async function readJson(res) {
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || data.success === false) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    function criteriaBody() {
+      var flags = {};
+      document.querySelectorAll('#sqCriteria input[name="criteria"]').forEach(function (input) {
+        flags[input.value] = !!input.checked;
+      });
+      return { criteria: flags };
+    }
+
+    function renderBoard(board) {
+      if (!board || !bodyEl || !table) return;
+      var columns = board.columns || [];
+      var head = table.querySelector('thead tr');
+      if (head) {
+        head.innerHTML = '<th>Lead</th>' + columns.map(function (col) {
+          return '<th>' + escapeHtml(col.label) + '</th>';
+        }).join('') + '<th>Pass</th>';
+      }
+      var rows = board.rows || [];
+      if (!rows.length) {
+        bodyEl.innerHTML = '<tr><td colspan="' + (columns.length + 2) + '" class="sq-empty">No leads on the board yet.</td></tr>';
+      } else {
+        bodyEl.innerHTML = rows.map(function (row) {
+          var cells = columns.map(function (col) {
+            var cell = (row.cells && row.cells[col.id]) || { status: 'pending', label: '—' };
+            return '<td><span class="sq-pill is-' + escapeHtml(cell.status || 'pending') + '" title="' + escapeHtml(cell.detail || '') + '">' + escapeHtml(cell.label || '—') + '</span></td>';
+          }).join('');
+          var place = [row.city, row.state].filter(Boolean).join(', ') || row.website || '';
+          return '<tr data-lead-key="' + escapeHtml(row.key) + '"><td class="sq-lead"><strong>' + escapeHtml(row.title || 'Lead') + '</strong><span>' + escapeHtml(place) + '</span></td>' + cells + '<td>' + (row.passCount || 0) + '/' + (row.total || 0) + '</td></tr>';
+        }).join('');
+      }
+      if (metaEl) {
+        if (board.folderName) {
+          metaEl.textContent = board.folderName + ' · ' + (board.leadCount || 0) + ' lead' + ((board.leadCount === 1) ? '' : 's') + (board.job && board.job.label ? ' · ' + board.job.label : '');
+        } else {
+          metaEl.textContent = 'Load a folder to build columns for each checked signal.';
+        }
+      }
+      var running = !!(board.job && board.job.active);
+      if (fillBtn) fillBtn.disabled = running;
+      if (stopBtn) stopBtn.classList.toggle('hidden', !running);
+      if (running) startPoll();
+      else stopPoll();
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function startPoll() {
+      if (pollTimer) return;
+      pollTimer = setInterval(function () {
+        fetch('/qualify/board.json', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+          .then(readJson)
+          .then(function (data) {
+            renderBoard(data.board);
+            if (data.board && data.board.job && data.board.job.active) {
+              status(data.board.job.label || 'Filling…');
+            } else if (data.board && data.board.job && data.board.job.label) {
+              status(data.board.job.label + (data.board.job.error ? ' — ' + data.board.job.error : ''), !!data.board.job.error);
+            }
+          })
+          .catch(function () {});
+      }, 1500);
+    }
+
+    function stopPoll() {
+      if (!pollTimer) return;
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+
+    document.querySelectorAll('#sqCriteria input[name="criteria"]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        fetch('/qualify/criteria', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(criteriaBody())
+        }).then(readJson).then(function (data) {
+          renderBoard(data.board);
+          status('Criteria saved.');
+        }).catch(function (err) { status(err.message, true); });
+      });
+    });
+
+    var loadBtn = document.getElementById('sqLoadFolder');
+    if (loadBtn) {
+      loadBtn.addEventListener('click', function () {
+        var folderKey = folderSelect ? folderSelect.value : '';
+        if (!folderKey) { status('Pick a folder first.', true); return; }
+        loadBtn.disabled = true;
+        status('Loading folder…');
+        fetch('/qualify/folder', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ folderKey: folderKey })
+        }).then(readJson).then(function (data) {
+          renderBoard(data.board);
+          status('Loaded ' + ((data.board && data.board.leadCount) || 0) + ' leads.');
+        }).catch(function (err) {
+          status(err.message, true);
+        }).finally(function () { loadBtn.disabled = false; });
+      });
+    }
+
+    if (fillBtn) {
+      fillBtn.addEventListener('click', function () {
+        fillBtn.disabled = true;
+        status('Starting fill…');
+        fetch('/qualify/fill', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: '{}'
+        }).then(readJson).then(function (data) {
+          renderBoard(data.board);
+          status((data.board && data.board.job && data.board.job.label) || 'Filling…');
+          startPoll();
+        }).catch(function (err) {
+          fillBtn.disabled = false;
+          status(err.message, true);
+        });
+      });
+    }
+
+    if (stopBtn) {
+      stopBtn.addEventListener('click', function () {
+        fetch('/qualify/stop', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: '{}'
+        }).then(readJson).then(function (data) {
+          renderBoard(data.board);
+          status('Stopping…');
+        }).catch(function (err) { status(err.message, true); });
+      });
+    }
+
+    renderBoard(<%- JSON.stringify(_board).replace(/</g, '\\u003c') %>);
+  })();
+  </script>
+</body>
+</html>

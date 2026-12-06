@@ -23,7 +23,7 @@ function iaNav(req, res, next) {
     navPrimary = 'find';
   } else if (p.startsWith('/pipeline/stages')) {
     /* POST /pipeline/stages/explain — no primary nav */
-  } else if (p.startsWith('/prospecting') || p === '/pipeline' || p.startsWith('/pipeline/')) {
+  } else if (p.startsWith('/prospecting') || p === '/pipeline' || p.startsWith('/pipeline/') || p === '/qualify' || p.startsWith('/qualify/')) {
     navPrimary = 'prospecting';
   } else if (p.startsWith('/leads')) {
     navPrimary = 'prospecting';
@@ -123,6 +123,8 @@ function iaNav(req, res, next) {
     navLeadsTab = 'history';
   } else if (p.startsWith('/schedules')) {
     navLeadsTab = 'queue';
+  } else if (p === '/qualify' || p.startsWith('/qualify/')) {
+    navLeadsTab = 'qualify';
   } else if (p.startsWith('/prospecting') || p === '/pipeline' || p.startsWith('/pipeline/')) {
     if (leadsTab === 'queue') navLeadsTab = 'queue';
     else if (leadsTab === 'folders') navLeadsTab = 'folders';
