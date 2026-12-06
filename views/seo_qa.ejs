@@ -287,6 +287,7 @@
         try {
           var url = document.getElementById('sqaImportUrl').value;
           var data = await postJson('/seo-qa/import', { pageUrl: url });
+          applyConnectionUrls(data || {});
           var note = data.warning ? ('&note=' + encodeURIComponent(data.warning)) : '';
           setStatus(data.warning || ('Imported ' + data.imported + ' rows. Reloading…'));
           window.location.href = '/seo-qa?ok=imported&added=' + (data.added || 0) + '&updated=' + (data.updated || 0) + note;
@@ -302,13 +303,14 @@
         e.preventDefault();
         var fd = new FormData(settingsForm);
         try {
-          await postJson('/seo-qa/settings', {
+          var saved = await postJson('/seo-qa/settings', {
             pageTitle: fd.get('pageTitle'),
             businessName: fd.get('businessName'),
             categories: fd.get('categories'),
             pageUrl: document.getElementById('sqaImportUrl') && document.getElementById('sqaImportUrl').value,
             notifyOnSubmit: fd.get('notifyOnSubmit') === '1',
           });
+          applyConnectionUrls(saved || {});
           setStatus('Settings saved.');
           window.location.href = '/seo-qa?ok=saved';
         } catch (err) {
@@ -361,7 +363,7 @@
       rotateBtn.addEventListener('click', async function () {
         if (!window.confirm('Rotate the publish token? Update your website feed URL after.')) return;
         try {
-          await postJson('/seo-qa/settings', {
+          var rotated = await postJson('/seo-qa/settings', {
             pageTitle: settingsForm.pageTitle.value,
             businessName: settingsForm.businessName.value,
             categories: settingsForm.categories.value,
@@ -369,6 +371,7 @@
             notifyOnSubmit: settingsForm.notifyOnSubmit && settingsForm.notifyOnSubmit.checked,
             rotate_token: true,
           });
+          applyConnectionUrls(rotated || {});
           window.location.href = '/seo-qa?ok=saved';
         } catch (err) {
           setStatus(err.message || 'Rotate failed', true);
@@ -615,21 +618,75 @@
       }
     }
 
+    var connectionUrlAttempts = 0;
+    var connectionUrlMax = 16;
+    function showConnectionUrlRetry(msg) {
+      var feedEl = document.getElementById('sqaFeedUrl');
+      var submitEl = document.getElementById('sqaSubmitUrl');
+      var placeholder = 'Creating connection URL…';
+      var stillBusy = connectionUrlText('sqaFeedUrl') === '' && connectionUrlText('sqaSubmitUrl') === '';
+      if (!stillBusy) return;
+      if (feedEl && (!feedEl.textContent || feedEl.textContent.indexOf('http') !== 0)) {
+        feedEl.textContent = msg || placeholder;
+      }
+      if (submitEl && (!submitEl.textContent || submitEl.textContent.indexOf('http') !== 0)) {
+        submitEl.textContent = msg || placeholder;
+      }
+      setStatus(msg || 'Still creating connection URLs…', true);
+    }
     function loadConnectionUrls(attempt) {
       var tries = attempt || 1;
-      fetch('/seo-qa/connection.json', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+      connectionUrlAttempts = tries;
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+      }, 8000);
+      if (tries > 1) showConnectionUrlRetry('Still creating connection URLs…');
+      fetch('/seo-qa/connection.json', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        signal: ctrl ? ctrl.signal : undefined
+      })
+        .then(function (res) {
+          return res.json().then(function (data) {
+            return { ok: res.ok, status: res.status, data: data };
+          }).catch(function () {
+            return { ok: false, status: res.status, data: null };
+          });
+        })
         .then(function (parsed) {
-          if (parsed.data && parsed.data.pending && tries < 6) {
-            setTimeout(function () { loadConnectionUrls(tries + 1); }, 400);
+          clearTimeout(timer);
+          var pending = !!(parsed.data && parsed.data.pending) || parsed.status === 503;
+          if (pending && tries < connectionUrlMax) {
+            showConnectionUrlRetry((parsed.data && parsed.data.error) || 'Connection URLs busy — retrying…');
+            setTimeout(function () { loadConnectionUrls(tries + 1); }, Math.min(2000, 300 * tries));
             return;
           }
-          if (!parsed.ok || !parsed.data || !parsed.data.success) return;
+          if (!parsed.ok || !parsed.data || !parsed.data.success || !parsed.data.feedUrl) {
+            if (tries < connectionUrlMax) {
+              showConnectionUrlRetry('Still creating connection URLs…');
+              setTimeout(function () { loadConnectionUrls(tries + 1); }, Math.min(2000, 300 * tries));
+              return;
+            }
+            showConnectionUrlRetry('Could not create connection URLs. Tap Save settings, then refresh.');
+            return;
+          }
           applyConnectionUrls(parsed.data);
           applySettingsForm({ pageUrl: parsed.data.pageUrl });
+          setStatus('');
         })
-        .catch(function () {
-          if (tries < 6) setTimeout(function () { loadConnectionUrls(tries + 1); }, 400);
+        .catch(function (e) {
+          clearTimeout(timer);
+          if (tries < connectionUrlMax) {
+            showConnectionUrlRetry(
+              (e && e.name === 'AbortError')
+                ? 'Connection URLs are taking too long…'
+                : 'Still creating connection URLs…'
+            );
+            setTimeout(function () { loadConnectionUrls(tries + 1); }, Math.min(2000, 300 * tries));
+            return;
+          }
+          showConnectionUrlRetry('Could not create connection URLs. Tap Save settings, then refresh.');
         });
     }
     loadConnectionUrls(1);

@@ -149,7 +149,11 @@ async function rememberPageUrl(workspaceId, pageUrl) {
   const url = assertPageUrl(pageUrl);
   const bundle = await seoQaStore.load(workspaceId);
   await seoQaStore.save(workspaceId, {
-    settings: { ...bundle.settings, pageUrl: url },
+    settings: {
+      ...bundle.settings,
+      pageUrl: url,
+      publicToken: bundle.settings.publicToken || seoQaStore.newPublicToken(),
+    },
     questions: bundle.questions,
   });
   return url;

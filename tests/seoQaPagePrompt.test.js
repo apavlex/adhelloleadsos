@@ -89,10 +89,13 @@ describe('SEO Q&A page-builder prompt', () => {
     assert.match(view, /runHydrate/);
     assert.match(view, /hydrateMax = 8/);
     assert.match(view, /showHydrateRetry/);
+    assert.match(view, /connectionUrlMax = 16/);
+    assert.match(view, /showConnectionUrlRetry/);
     assert.match(view, /applySettingsForm/);
     assert.match(view, /adhello:inbox-hydrated/);
     assert.match(route, /pending:\s*true/);
     assert.doesNotMatch(route, /countLeadsListInflight/);
     assert.match(route, /Shell-first always/);
+    assert.match(route, /Never ensurePublicToken on inbox hydrate/);
   });
 });

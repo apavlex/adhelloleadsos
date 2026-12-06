@@ -204,10 +204,14 @@ async function withWorkspace(req, res, next) {
     // Also prefer warm/stale workspace cache (same as light HTML): after a scrape
     // save invalidates nothing useful if we re-read under deferred lead writes —
     // cold failFast then 503-loops and the shell stays on "Loading…".
+    // Reviews/Q&A inbox + Q&A connection URL mint share failFast/preferCache so a
+    // contended Directory scrape returns 503 pending instead of hanging paint.
     const inboxHydrateFailFast =
       appJsonFastPath &&
       (/\/(?:seo-qa|business-reviews)\/inbox\.json/.test(original) ||
-        /\/(?:seo-qa|business-reviews)\/inbox\.json/.test(path));
+        /\/(?:seo-qa|business-reviews)\/inbox\.json/.test(path) ||
+        /\/seo-qa\/connection\.json/.test(original) ||
+        /\/seo-qa\/connection\.json/.test(path));
     // Light HTML shells: use warm/stale workspace cache so Directory scrape writes
     // cannot strand the nav spinner (no fake stub workspace — real cached doc only).
     const lightHtmlPreferCache = htmlNavFastPath && isLightInboxHop(original);

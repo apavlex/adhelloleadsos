@@ -118,10 +118,14 @@ async function load(workspaceId, opts = {}) {
   };
 }
 
-async function save(workspaceId, patch) {
+async function save(workspaceId, patch, opts = {}) {
   const wid = String(workspaceId || '').trim();
-  const prev = await load(wid);
-  const ws = prev.workspace || (await dbService.getWorkspace(wid)) || { id: wid };
+  const failFast = !!(opts && opts.failFast);
+  const prev = await load(wid, { failFast });
+  const ws =
+    prev.workspace ||
+    (await dbService.getWorkspace(wid, failFast ? { failFast: true } : {})) ||
+    { id: wid };
   const nextSettings = {
     ...prev.settings,
     ...((patch && patch.settings) || {}),
@@ -168,15 +172,26 @@ async function indexPublicToken(workspaceId, token, prevToken) {
 }
 
 async function ensurePublicToken(workspaceId, opts = {}) {
-  const bundle = await load(workspaceId, {
+  const failFast = !!opts.failFast;
+  let bundle = await load(workspaceId, {
     workspace: opts.workspace,
     normalize: false,
-    failFast: !!opts.failFast,
+    failFast,
   });
   if (bundle.settings.publicToken) return bundle;
-  return save(workspaceId, {
-    settings: { ...bundle.settings, publicToken: newPublicToken() },
-  });
+  // Warm/stale req.workspace can omit a token that already exists on disk.
+  // Re-read before minting so we do not rewrite a live publish URL.
+  if (opts.workspace) {
+    bundle = await load(workspaceId, { normalize: false, failFast });
+    if (bundle.settings.publicToken) return bundle;
+  }
+  return save(
+    workspaceId,
+    {
+      settings: { ...bundle.settings, publicToken: newPublicToken() },
+    },
+    { failFast }
+  );
 }
 
 async function resolveWorkspaceIdByToken(token) {

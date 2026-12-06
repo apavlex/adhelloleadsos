@@ -17,7 +17,21 @@
 ### Do not
 - Invalidate workspace cache immediately before a burst of lead KV writes.
 - Make inbox.json cold-only while HTML is cache-warm.
->>>>>>> a8b8def6 (Unstick Reviews/Q&A hydrate after Directory scrape (1.0.782))
+
+## 2026-12-05 — Q&A connection URLs stuck on “Creating…” (1.0.904)
+
+### Symptom
+- Website secrets stayed on **Creating connection URL…**; KPIs often stayed on **…**.
+
+### Cause
+- Shell paints without a token; `/connection.json` minted via `ensurePublicToken`, but warm `req.workspace` without a token skipped a fresh DB read, and `save()` ignored `failFast` so mint hung under Directory scrape.
+- Inbox hydrate also minted (double write). Client gave up after 6 silent retries.
+
+### Fix
+- Mint only on `/connection.json` / Save / import; fresh failFast read before mint; propagate failFast through save; longer client retries with status text; cache prime after mint.
+
+### Key files
+- `routes/seoQa.js`, `services/seoQaStore.js`, `services/seoQaImport.js`, `views/seo_qa.ejs`, `middleware/withWorkspace.js`
 
 ## 2026-11-19 — Dual sidebar locals fix (1.0.807)
 

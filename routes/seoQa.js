@@ -9,6 +9,7 @@ const seoQaImport = require('../services/seoQaImport');
 const { buildSeoQaPagePrompt, targetFromPageUrl, defaultQaPageUrl } = require('../services/seoQaPagePrompt');
 const { wantsJsonResponse } = require('../lib/httpRequest');
 const { isSqliteBusyError } = require('../lib/isSqliteBusyError');
+const withWorkspace = require('../middleware/withWorkspace');
 
 function baseUrlFromReq(req) {
   const proto = req.get('x-forwarded-proto') || req.protocol || 'http';
@@ -92,7 +93,8 @@ async function pageLocals(req, { inboxLimit = null, shell = false, failFast = fa
   }
 
   // Reuse req.workspace + skip full normalize on read (writes still normalize).
-  // Never ensurePublicToken on GET/hydrate — that rewrote the workspace and stalled inbox.json.
+  // Never ensurePublicToken on inbox hydrate — that rewrote the workspace and stalled
+  // inbox.json under Directory scrape. Mint only via /connection.json or Save settings.
   // failFast: inbox.json must not sit on busy_timeout while Directory scrape holds the writer.
   const bundle = await seoQaStore.load(req.workspaceId, {
     workspace: ws,
@@ -107,17 +109,7 @@ async function pageLocals(req, { inboxLimit = null, shell = false, failFast = fa
   };
   if (!String(settings.pageUrl || '').trim()) settings.pageUrl = defaultQaPageUrl(ws);
   const summary = seoQaStore.inboxSummary(bundle);
-  let token = settings.publicToken;
-  // Mint once on inbox hydrate when the workspace has no token yet.
-  // HTML first paint stays read-only. A saved token is not rewritten.
-  if (!token) {
-    const minted = await seoQaStore.ensurePublicToken(req.workspaceId, {
-      workspace: bundle.workspace || ws,
-      failFast,
-    });
-    token = minted.settings && minted.settings.publicToken;
-    if (token) settings.publicToken = token;
-  }
+  const token = settings.publicToken;
   const urls = connectionUrls(origin, token);
   const feedUrl = urls.feedUrl;
   const submitUrl = urls.submitUrl;
@@ -199,12 +191,47 @@ router.get('/page-prompt.txt', async (req, res, next) => {
 
 router.get('/connection.json', async (req, res, next) => {
   try {
-    const ws = req.workspace || (await dbService.getWorkspace(req.workspaceId, { failFast: true })) || { id: req.workspaceId };
-    const minted = await seoQaStore.ensurePublicToken(req.workspaceId, { workspace: ws, failFast: true });
+    const cached = req.workspace && typeof req.workspace === 'object' ? req.workspace : null;
+    const cachedToken =
+      cached &&
+      cached.seoQa &&
+      cached.seoQa.settings &&
+      String(cached.seoQa.settings.publicToken || '').trim();
+    // Prefer a live token already on the request — no SQLite write.
+    let ws = cached;
+    let minted = null;
+    if (cachedToken) {
+      minted = await seoQaStore.load(req.workspaceId, {
+        workspace: cached,
+        normalize: false,
+        failFast: true,
+      });
+    } else {
+      // Warm cache may omit the token. Fresh failFast read before minting.
+      ws =
+        (await dbService.getWorkspace(req.workspaceId, { failFast: true })) ||
+        cached ||
+        { id: req.workspaceId };
+      minted = await seoQaStore.ensurePublicToken(req.workspaceId, {
+        workspace: ws,
+        failFast: true,
+      });
+      if (minted && minted.workspace) {
+        withWorkspace.invalidateWorkspaceDocCache(req.workspaceId);
+        withWorkspace.primeWorkspaceDocCache(req.workspaceId, minted.workspace);
+      }
+    }
     const token = minted.settings && minted.settings.publicToken;
+    if (!token) {
+      return res.status(503).json({
+        success: false,
+        pending: true,
+        error: 'Connection URLs are still creating — retrying…',
+      });
+    }
     const urls = connectionUrls(baseUrlFromReq(req), token);
-    const pageUrl = defaultQaPageUrl({ ...ws, seoQa: minted });
-    return res.json({ success: true, ...urls, pageUrl });
+    const pageUrl = defaultQaPageUrl({ ...(ws || {}), seoQa: minted });
+    return res.json({ success: true, ...urls, pageUrl, publicToken: token });
   } catch (e) {
     if (isSqliteBusyError(e)) {
       return res.status(503).json({ success: false, pending: true, error: 'Connection URLs are busy — retrying…' });
@@ -269,8 +296,13 @@ router.post('/settings', async (req, res, next) => {
       },
       questions: bundle.questions,
     });
+    if (saved && saved.workspace) {
+      withWorkspace.invalidateWorkspaceDocCache(req.workspaceId);
+      withWorkspace.primeWorkspaceDocCache(req.workspaceId, saved.workspace);
+    }
+    const urls = connectionUrls(baseUrlFromReq(req), saved.settings && saved.settings.publicToken);
     if (wantsJsonResponse(req)) {
-      return res.json({ success: true, settings: saved.settings });
+      return res.json({ success: true, settings: saved.settings, ...urls });
     }
     return res.redirect('/seo-qa?ok=saved');
   } catch (e) {
@@ -285,13 +317,30 @@ router.post('/import', async (req, res, next) => {
     const result = await seoQaImport.importFromUrl(req.workspaceId, pageUrl, {
       publishImported: body.publish !== '0' && body.publish !== false,
     });
-    if (wantsJsonResponse(req)) return res.json({ success: true, ...result });
+    const bundle = await seoQaStore.load(req.workspaceId);
+    if (bundle && bundle.workspace) {
+      withWorkspace.invalidateWorkspaceDocCache(req.workspaceId);
+      withWorkspace.primeWorkspaceDocCache(req.workspaceId, bundle.workspace);
+    }
+    const urls = connectionUrls(baseUrlFromReq(req), bundle.settings && bundle.settings.publicToken);
+    if (wantsJsonResponse(req)) return res.json({ success: true, ...result, ...urls });
     const note = result.warning ? `&note=${encodeURIComponent(result.warning)}` : '';
     return res.redirect(
       `/seo-qa?ok=imported&added=${result.added}&updated=${result.updated}${note}`
     );
   } catch (e) {
     if (e && e.pageUrlSaved && wantsJsonResponse(req)) {
+      let urls = { feedUrl: '', submitUrl: '' };
+      try {
+        const bundle = await seoQaStore.load(req.workspaceId);
+        if (bundle && bundle.workspace) {
+          withWorkspace.invalidateWorkspaceDocCache(req.workspaceId);
+          withWorkspace.primeWorkspaceDocCache(req.workspaceId, bundle.workspace);
+        }
+        urls = connectionUrls(baseUrlFromReq(req), bundle.settings && bundle.settings.publicToken);
+      } catch (_) {
+        /* ignore */
+      }
       return res.json({
         success: true,
         saved: true,
@@ -300,6 +349,7 @@ router.post('/import', async (req, res, next) => {
         updated: 0,
         pageUrl,
         warning: `Page URL saved. ${e.message || 'The page could not be read.'}`,
+        ...urls,
       });
     }
     if (wantsJsonResponse(req)) {
