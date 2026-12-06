@@ -35,15 +35,31 @@
         </div>
       </dl>
 
+      <% if (sop.steps && sop.steps.length) { %>
       <h2 class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-3">Steps</h2>
       <ol class="space-y-3 mb-8">
-        <% (sop.steps || []).forEach(function (step, i) { %>
+        <% sop.steps.forEach(function (step, i) { %>
         <li class="flex gap-3 items-start">
           <span class="shrink-0 w-7 h-7 rounded-full bg-brand-yellow/90 text-brand-dark text-xs font-black flex items-center justify-center"><%= i + 1 %></span>
           <p class="text-sm font-semibold text-brand-dark dark:text-white leading-relaxed pt-1"><%= step %></p>
         </li>
         <% }) %>
       </ol>
+      <% } %>
+
+      <% if (sop.article) { %>
+      <h2 class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-3">Full article</h2>
+      <div class="mb-8 rounded-2xl border border-brand-border/40 dark:border-white/10 bg-white/60 dark:bg-slate-800/40 px-4 py-4 md:px-5 md:py-5">
+        <div class="text-sm font-medium text-brand-dark dark:text-white leading-relaxed whitespace-pre-wrap"><%= sop.article %></div>
+      </div>
+      <% } %>
+
+      <% if (sop.notes) { %>
+      <h2 class="text-[10px] font-black uppercase tracking-widest text-brand-muted mb-3">Notes</h2>
+      <div class="mb-8 rounded-2xl border border-amber-400/40 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-4">
+        <div class="text-sm font-medium text-brand-dark dark:text-amber-50 leading-relaxed whitespace-pre-wrap"><%= sop.notes %></div>
+      </div>
+      <% } %>
 
       <% if (sop.successMeasure) { %>
       <div class="rounded-2xl border border-brand-border/40 dark:border-white/10 bg-brand-cream/30 dark:bg-slate-800/50 px-4 py-4 mb-8">

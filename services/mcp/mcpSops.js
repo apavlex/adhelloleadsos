@@ -31,6 +31,8 @@ async function requireEditor(ctx) {
 
 function presentSop(sop, { full = false } = {}) {
   if (!sop) return null;
+  const article = String(sop.article || '');
+  const notes = String(sop.notes || '');
   const base = {
     id: sop.id,
     title: sop.title || '',
@@ -40,16 +42,22 @@ function presentSop(sop, { full = false } = {}) {
     success_measure: sop.successMeasure || '',
     builtin: !!sop.builtin,
     updated_at: sop.updatedAt || null,
+    has_article: !!article.trim(),
+    has_notes: !!notes.trim(),
   };
   if (!full) {
     return {
       ...base,
       steps_count: Array.isArray(sop.steps) ? sop.steps.length : 0,
+      article_chars: article.length,
+      notes_chars: notes.length,
     };
   }
   return {
     ...base,
     steps: Array.isArray(sop.steps) ? sop.steps : [],
+    article,
+    notes,
     related_paths: Array.isArray(sop.relatedPaths) ? sop.relatedPaths : [],
   };
 }
@@ -68,18 +76,21 @@ async function getSop(ctx, input) {
 
 async function saveSop(ctx, input) {
   await requireEditor(ctx);
-  const fields = {
-    title: input.title,
-    purpose: input.purpose,
-    owner: input.owner,
-    trigger: input.trigger,
-    successMeasure: input.success_measure,
-    steps: input.steps,
-    relatedPaths: (input.related_paths || []).map((p) => ({
+  const fields = {};
+  if (input.title !== undefined) fields.title = input.title;
+  if (input.purpose !== undefined) fields.purpose = input.purpose;
+  if (input.owner !== undefined) fields.owner = input.owner;
+  if (input.trigger !== undefined) fields.trigger = input.trigger;
+  if (input.success_measure !== undefined) fields.successMeasure = input.success_measure;
+  if (input.steps !== undefined) fields.steps = input.steps;
+  if (input.article !== undefined) fields.article = input.article;
+  if (input.notes !== undefined) fields.notes = input.notes;
+  if (input.related_paths !== undefined) {
+    fields.relatedPaths = (input.related_paths || []).map((p) => ({
       label: p.label,
       href: p.href,
-    })),
-  };
+    }));
+  }
   const by = ctx.userEmail || 'AI assistant';
   let sop;
   if (input.sop_id) {
@@ -120,14 +131,14 @@ const SOP_TOOLS = [
   },
   {
     name: 'get_sop',
-    description: 'Get one SOP with full steps and related app links.',
+    description: 'Get one SOP with full steps, article, notes, and related app links.',
     schema: z.object({ sop_id: z.string().min(1) }),
     run: getSop,
   },
   {
     name: 'save_sop',
     description:
-      'Create a SOP, or update an existing one when sop_id is set. Pass steps as an array of strings. Viewers cannot edit.',
+      'Create a SOP, or update an existing one when sop_id is set. Pass steps and/or a full article (at least one required), plus optional notes. Viewers cannot edit.',
     schema: z.object({
       sop_id: z.string().optional().describe('Existing SOP id to update; omit to create.'),
       title: z.string().max(160).optional(),
@@ -136,6 +147,16 @@ const SOP_TOOLS = [
       trigger: z.string().max(300).optional(),
       success_measure: z.string().max(300).optional(),
       steps: z.array(z.string().min(1).max(500)).max(40).optional(),
+      article: z
+        .string()
+        .max(80000)
+        .optional()
+        .describe('Long-form article, course script, or write-up body.'),
+      notes: z
+        .string()
+        .max(20000)
+        .optional()
+        .describe('Internal coaching notes, caveats, or reminders.'),
       related_paths: z.array(RELATED).max(12).optional(),
     }),
     run: saveSop,

@@ -42,8 +42,16 @@
           </div>
         </div>
         <div>
-          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1.5" for="sopSteps">Steps <span class="font-semibold normal-case tracking-normal text-brand-muted">(one per line)</span></label>
-          <textarea id="sopSteps" name="stepsText" required rows="10" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white/70 dark:bg-slate-800/70 px-4 py-3 text-sm text-brand-dark dark:text-white resize-y font-medium leading-relaxed"><%= stepsText || '' %></textarea>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1.5" for="sopSteps">Steps <span class="font-semibold normal-case tracking-normal text-brand-muted">(one per line — optional if you paste a full article)</span></label>
+          <textarea id="sopSteps" name="stepsText" rows="10" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white/70 dark:bg-slate-800/70 px-4 py-3 text-sm text-brand-dark dark:text-white resize-y font-medium leading-relaxed"><%= stepsText || '' %></textarea>
+        </div>
+        <div>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1.5" for="sopArticle">Full article <span class="font-semibold normal-case tracking-normal text-brand-muted">(optional — long-form body, course script, or write-up)</span></label>
+          <textarea id="sopArticle" name="article" rows="14" maxlength="80000" placeholder="Paste or write the full article, lesson, or playbook body…" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white/70 dark:bg-slate-800/70 px-4 py-3 text-sm text-brand-dark dark:text-white resize-y font-medium leading-relaxed whitespace-pre-wrap"><%= sop.article || '' %></textarea>
+        </div>
+        <div>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1.5" for="sopNotes">Notes <span class="font-semibold normal-case tracking-normal text-brand-muted">(optional — coaching tips, caveats, internal reminders)</span></label>
+          <textarea id="sopNotes" name="notes" rows="5" maxlength="20000" placeholder="Internal notes for the team…" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white/70 dark:bg-slate-800/70 px-4 py-3 text-sm text-brand-dark dark:text-white resize-y font-medium leading-relaxed whitespace-pre-wrap"><%= sop.notes || '' %></textarea>
         </div>
         <div>
           <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1.5" for="sopSuccess">Success measure</label>

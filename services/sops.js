@@ -82,6 +82,8 @@ async function deleteSop(workspaceId, sopId) {
       successMeasure: '',
       relatedPaths: [],
       steps: ['(Removed)'],
+      article: '',
+      notes: '',
       builtin: true,
       deleted: true,
       createdAt: (prev && prev.createdAt) || builtin.createdAt,

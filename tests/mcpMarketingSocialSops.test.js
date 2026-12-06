@@ -155,14 +155,29 @@ describe('Marketing Studio + Social/FB + SOP MCP tools', () => {
       owner: 'Manager',
       trigger: 'Every Monday morning',
       steps: ['Open pipeline', 'Move stale deals', 'Assign follow-ups'],
+      article: 'Full review write-up for the team.',
+      notes: 'Skip closed-won deals.',
     });
     assert.equal(created.success, true, created.error);
     assert.equal(created.sop.title, 'Monday pipeline review');
     assert.equal(created.sop.steps.length, 3);
+    assert.match(created.sop.article, /Full review/);
+    assert.match(created.sop.notes, /Skip closed-won/);
 
     const got = await executeCrmTool(owner, 'get_sop', { sop_id: created.sop.id });
     assert.equal(got.success, true);
     assert.equal(got.sop.steps.length, 3);
+    assert.equal(got.sop.article, created.sop.article);
+    assert.equal(got.sop.notes, created.sop.notes);
+
+    const patched = await executeCrmTool(owner, 'save_sop', {
+      sop_id: created.sop.id,
+      notes: 'Updated coaching note.',
+    });
+    assert.equal(patched.success, true, patched.error);
+    assert.equal(patched.sop.steps.length, 3);
+    assert.equal(patched.sop.article, created.sop.article);
+    assert.equal(patched.sop.notes, 'Updated coaching note.');
 
     const noConfirm = await executeCrmTool(owner, 'delete_sop', { sop_id: created.sop.id });
     assert.equal(noConfirm.success, false);
