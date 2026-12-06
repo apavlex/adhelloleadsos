@@ -32,6 +32,8 @@ function bodyToSopFields(body) {
     trigger: body && body.trigger,
     successMeasure: body && body.successMeasure,
     steps: parseStepsField(body && body.stepsText),
+    article: body && body.article,
+    notes: body && body.notes,
     relatedPaths: parseRelatedPathsField(body && body.relatedPathsText),
   };
 }
@@ -70,6 +72,8 @@ router.get('/new', (req, res) => {
       trigger: '',
       successMeasure: '',
       steps: [''],
+      article: '',
+      notes: '',
       relatedPaths: [],
     },
     stepsText: '',
@@ -78,7 +82,7 @@ router.get('/new', (req, res) => {
   });
 });
 
-router.post('/', express.urlencoded({ extended: false }), async (req, res, next) => {
+router.post('/', express.urlencoded({ extended: false, limit: '256kb' }), async (req, res, next) => {
   try {
     const email = userEmail(req);
     const sop = await sopsService.createSop(req.workspaceId, bodyToSopFields(req.body), email);
@@ -129,7 +133,7 @@ router.get('/:id/edit', async (req, res, next) => {
   }
 });
 
-router.post('/:id', express.urlencoded({ extended: false }), async (req, res, next) => {
+router.post('/:id', express.urlencoded({ extended: false, limit: '256kb' }), async (req, res, next) => {
   try {
     if (String((req.body && req.body._method) || '').toUpperCase() === 'DELETE') {
       await sopsService.deleteSop(req.workspaceId, req.params.id);

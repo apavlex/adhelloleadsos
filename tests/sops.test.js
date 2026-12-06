@@ -13,9 +13,16 @@ describe('sops normalize', () => {
     assert.deepEqual(steps, ['Call the lead', 'Send email', 'Log CRM']);
   });
 
-  it('requires title and steps', () => {
+  it('requires title and either steps or a full article', () => {
     assert.throws(() => normalizeSop({ title: '', steps: ['x'] }), /Title/);
-    assert.throws(() => normalizeSop({ title: 'Test', steps: '' }), /step/i);
+    assert.throws(() => normalizeSop({ title: 'Test', steps: '' }), /step|article/i);
+    const articleOnly = normalizeSop({
+      title: 'Cold calling course',
+      article: 'Full lesson body with scripts and examples.',
+    });
+    assert.equal(articleOnly.steps.length, 0);
+    assert.match(articleOnly.article, /Full lesson/);
+    assert.equal(articleOnly.notes, '');
   });
 
   it('keeps a stable id when provided', () => {
@@ -26,6 +33,18 @@ describe('sops normalize', () => {
     });
     assert.equal(sop.id, 'inbound-new-leads');
     assert.equal(sop.steps.length, 1);
+  });
+
+  it('persists full article and notes with steps', () => {
+    const sop = normalizeSop({
+      title: 'How To Master Cold Calling',
+      steps: ['The 30 day launch plan', 'Why cold calling works'],
+      article: 'Chapter 1\n\nDial with intent…',
+      notes: 'Coach new SDRs on openers first.',
+    });
+    assert.equal(sop.steps.length, 2);
+    assert.equal(sop.article, 'Chapter 1\n\nDial with intent…');
+    assert.equal(sop.notes, 'Coach new SDRs on openers first.');
   });
 });
 

@@ -98,6 +98,16 @@ function normalizeSteps(raw) {
   return lines.filter(Boolean).slice(0, 40);
 }
 
+const ARTICLE_MAX = 80000;
+const NOTES_MAX = 20000;
+
+function normalizeLongText(raw, max) {
+  return String(raw == null ? '' : raw)
+    .replace(/\r\n/g, '\n')
+    .trim()
+    .slice(0, max);
+}
+
 function normalizeSop(input, opts) {
   opts = opts || {};
   const now = new Date().toISOString();
@@ -113,7 +123,11 @@ function normalizeSop(input, opts) {
     .slice(0, 64);
   if (!id) id = newSopId(title);
   const steps = normalizeSteps(input && input.steps);
-  if (!steps.length) throw new Error('Add at least one step.');
+  const article = normalizeLongText(input && input.article, ARTICLE_MAX);
+  const notes = normalizeLongText(input && input.notes, NOTES_MAX);
+  if (!steps.length && !article) {
+    throw new Error('Add at least one step or a full article.');
+  }
   return {
     id,
     title,
@@ -131,6 +145,8 @@ function normalizeSop(input, opts) {
       .slice(0, 400),
     relatedPaths: normalizeRelatedPaths(input && input.relatedPaths),
     steps,
+    article,
+    notes,
     builtin: !!(input && input.builtin),
     createdAt: (input && input.createdAt) || now,
     updatedAt: now,
@@ -156,6 +172,9 @@ module.exports = {
   getBuiltinSopById,
   normalizeSop,
   normalizeSteps,
+  normalizeLongText,
+  ARTICLE_MAX,
+  NOTES_MAX,
   newSopId,
   slugifySopId,
 };
