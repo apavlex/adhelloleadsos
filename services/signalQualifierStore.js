@@ -6,7 +6,6 @@ const dbService = require('./database');
 const {
   CRITERIA,
   normalizeCriteria,
-  emptyCell,
   cellFromStoredLead,
   enabledCriteriaIds,
   websiteUrl,
