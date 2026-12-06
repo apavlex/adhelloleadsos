@@ -29,6 +29,73 @@ async function loadLead(workspaceId, key) {
   return lead;
 }
 
+async function markStopped(wid) {
+  const board = await loadBoard(wid);
+  board.job = {
+    ...(board.job || emptyJob()),
+    active: false,
+    label: 'Stopped',
+    finishedAt: new Date().toISOString(),
+  };
+  await saveBoard(wid, board);
+  return board;
+}
+
+/** Save fill progress only while still running; re-assert Stopped if cancel raced the write. */
+async function saveProgress(wid, handle, board) {
+  if (handle.cancelled) return false;
+  await saveBoard(wid, board);
+  if (handle.cancelled) {
+    await markStopped(wid);
+    return false;
+  }
+  return true;
+}
+
+function isRunning(workspaceId) {
+  return jobs.has(String(workspaceId || '').trim());
+}
+
+/** Clear active/Stopping flags left behind after deploy or a dead worker. */
+function healStaleJob(board, workspaceId) {
+  if (!board || typeof board !== 'object') return board;
+  const job = board.job && typeof board.job === 'object' ? board.job : emptyJob();
+  if (!job.active || isRunning(workspaceId)) {
+    board.job = job;
+    return board;
+  }
+  const wasStopping = /stopp/i.test(String(job.label || ''));
+  board.job = {
+    ...job,
+    active: false,
+    label: wasStopping ? 'Stopped' : String(job.label || 'Stopped').trim() || 'Stopped',
+    finishedAt: job.finishedAt || new Date().toISOString(),
+  };
+  return board;
+}
+
+async function loadBoardLive(workspaceId) {
+  const board = healStaleJob(await loadBoard(workspaceId), workspaceId);
+  if (
+    board.job &&
+    !board.job.active &&
+    /stopp/i.test(String(board.job.label || '')) &&
+    !isRunning(workspaceId)
+  ) {
+    // Persist healed Stopped so clients stop polling "Stopping…".
+    if (!board.job.finishedAt || board.job.label === 'Stopping…') {
+      board.job.label = 'Stopped';
+      board.job.finishedAt = board.job.finishedAt || new Date().toISOString();
+      try {
+        await saveBoard(workspaceId, board);
+      } catch (_) {
+        /* ignore */
+      }
+    }
+  }
+  return board;
+}
+
 async function runFill(workspaceId, { fetchImpl } = {}) {
   const wid = String(workspaceId || '').trim();
   if (!wid) throw new Error('Workspace required.');
@@ -36,7 +103,7 @@ async function runFill(workspaceId, { fetchImpl } = {}) {
     return { started: false, reason: 'already_running' };
   }
 
-  const board = await loadBoard(wid);
+  const board = healStaleJob(await loadBoard(wid), wid);
   const keys = (board.leadKeys || []).slice(0, MAX_LEADS);
   const enabled = enabledCriteriaIds(board.criteria);
   if (!keys.length) {
@@ -70,6 +137,7 @@ async function runFill(workspaceId, { fetchImpl } = {}) {
         if (handle.cancelled) break;
         const key = keys[i];
         const live = await loadBoard(wid);
+        if (handle.cancelled) break;
         live.job = {
           ...(live.job || emptyJob()),
           active: true,
@@ -78,9 +146,10 @@ async function runFill(workspaceId, { fetchImpl } = {}) {
           label: `Checking lead ${i + 1} of ${keys.length}…`,
           error: '',
         };
-        await saveBoard(wid, live);
+        if (!(await saveProgress(wid, handle, live))) break;
 
         const lead = await loadLead(wid, key);
+        if (handle.cancelled) break;
         if (!lead) {
           live.cells = {
             ...(live.cells || {}),
@@ -88,7 +157,14 @@ async function runFill(workspaceId, { fetchImpl } = {}) {
               enabled.map((id) => [id, { status: 'error', label: 'Missing', detail: 'Lead not found.', at: new Date().toISOString() }]),
             ),
           };
-          await saveBoard(wid, live);
+          live.job = {
+            ...(live.job || emptyJob()),
+            active: true,
+            index: i + 1,
+            total: keys.length,
+            label: `Checked ${i + 1} of ${keys.length}`,
+          };
+          if (!(await saveProgress(wid, handle, live))) break;
           await sleep(PACE_MS);
           continue;
         }
@@ -98,10 +174,12 @@ async function runFill(workspaceId, { fetchImpl } = {}) {
             integrationEnv,
             fetchImpl,
           });
+          if (handle.cancelled) break;
           if (filled.patch && Object.keys(filled.patch).length) {
             const full = storageKey(lead.key || key);
             await dbService.updateLead(full, filled.patch, wid);
           }
+          if (handle.cancelled) break;
           live.cells = { ...(live.cells || {}), [key]: { ...(live.cells[key] || {}), ...filled.cells } };
           live.job = {
             ...(live.job || emptyJob()),
@@ -110,8 +188,9 @@ async function runFill(workspaceId, { fetchImpl } = {}) {
             total: keys.length,
             label: `Checked ${i + 1} of ${keys.length}`,
           };
-          await saveBoard(wid, live);
+          if (!(await saveProgress(wid, handle, live))) break;
         } catch (err) {
+          if (handle.cancelled) break;
           live.cells = {
             ...(live.cells || {}),
             [key]: Object.fromEntries(
@@ -134,21 +213,26 @@ async function runFill(workspaceId, { fetchImpl } = {}) {
             label: `Checked ${i + 1} of ${keys.length}`,
             error: err && err.message ? err.message : 'Fill failed',
           };
-          await saveBoard(wid, live);
+          if (!(await saveProgress(wid, handle, live))) break;
         }
+        if (handle.cancelled) break;
         await sleep(PACE_MS);
       }
 
-      const done = await loadBoard(wid);
-      done.job = {
-        ...(done.job || emptyJob()),
-        active: false,
-        index: keys.length,
-        total: keys.length,
-        label: handle.cancelled ? 'Stopped' : 'Done',
-        finishedAt: new Date().toISOString(),
-      };
-      await saveBoard(wid, done);
+      if (handle.cancelled) {
+        await markStopped(wid);
+      } else {
+        const done = await loadBoard(wid);
+        done.job = {
+          ...(done.job || emptyJob()),
+          active: false,
+          index: keys.length,
+          total: keys.length,
+          label: 'Done',
+          finishedAt: new Date().toISOString(),
+        };
+        await saveBoard(wid, done);
+      }
     } catch (err) {
       try {
         const failed = await loadBoard(wid);
@@ -176,12 +260,19 @@ function cancelFill(workspaceId) {
   return true;
 }
 
-function isRunning(workspaceId) {
-  return jobs.has(String(workspaceId || '').trim());
+/**
+ * Request stop and clear the board lock immediately so Fill is usable again.
+ * In-memory workers finish the current lead, then write Stopped.
+ */
+async function stopFill(workspaceId) {
+  const wid = String(workspaceId || '').trim();
+  const hadWorker = cancelFill(wid);
+  const board = await markStopped(wid);
+  return { board, hadWorker };
 }
 
 async function setCriteria(workspaceId, criteria) {
-  const board = await loadBoard(workspaceId);
+  const board = healStaleJob(await loadBoard(workspaceId), workspaceId);
   board.criteria = normalizeCriteria(criteria);
   return saveBoard(workspaceId, board);
 }
@@ -204,7 +295,7 @@ async function loadFolderLeads(workspaceId, folderKey) {
 }
 
 async function setFolder(workspaceId, folderKey) {
-  const board = await loadBoard(workspaceId);
+  const board = healStaleJob(await loadBoard(workspaceId), workspaceId);
   const { leads, folderName } = await loadFolderLeads(workspaceId, folderKey);
   board.folderKey = String(folderKey || '').trim();
   board.folderName = folderName;
@@ -217,7 +308,10 @@ async function setFolder(workspaceId, folderKey) {
 module.exports = {
   runFill,
   cancelFill,
+  stopFill,
   isRunning,
+  healStaleJob,
+  loadBoardLive,
   setCriteria,
   setFolder,
   loadFolderLeads,

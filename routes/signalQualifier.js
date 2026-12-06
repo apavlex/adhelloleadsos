@@ -9,13 +9,15 @@ const { CRITERIA } = require('../services/signalQualifier');
 const { loadBoard, presentBoard, MAX_LEADS } = require('../services/signalQualifierStore');
 const {
   runFill,
-  cancelFill,
+  stopFill,
   isRunning,
+  healStaleJob,
   setCriteria,
   setFolder,
   loadFolderLeads,
 } = require('../services/signalQualifierJob');
 const { ensurePipelineFolders } = require('../services/pipelineFolders');
+const { saveBoard } = require('../services/signalQualifierStore');
 
 async function leadsMapForBoard(workspaceId, board) {
   const map = new Map();
@@ -38,7 +40,16 @@ async function leadsMapForBoard(workspaceId, board) {
 }
 
 async function boardPayload(workspaceId) {
-  const board = await loadBoard(workspaceId);
+  let board = await loadBoard(workspaceId);
+  const before = board.job && board.job.active;
+  board = healStaleJob(board, workspaceId);
+  if (before && board.job && !board.job.active) {
+    try {
+      await saveBoard(workspaceId, board);
+    } catch (_) {
+      /* ignore */
+    }
+  }
   const leadsByKey = await leadsMapForBoard(workspaceId, board);
   return presentBoard(board, leadsByKey);
 }
@@ -118,14 +129,8 @@ router.post('/fill', express.json(), async (req, res, next) => {
 
 router.post('/stop', express.json(), async (req, res, next) => {
   try {
-    cancelFill(req.workspaceId);
-    const board = await loadBoard(req.workspaceId);
-    if (board.job && board.job.active) {
-      board.job.label = 'Stopping…';
-      const { saveBoard } = require('../services/signalQualifierStore');
-      await saveBoard(req.workspaceId, board);
-    }
-    res.json({ success: true, board: await boardPayload(req.workspaceId) });
+    await stopFill(req.workspaceId);
+    res.json({ success: true, board: await boardPayload(req.workspaceId), running: false });
   } catch (err) {
     next(err);
   }
