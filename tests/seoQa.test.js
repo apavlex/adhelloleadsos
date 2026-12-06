@@ -230,4 +230,47 @@ describe('SEO Q&A Pages', () => {
   it('rejects invalid public tokens', async () => {
     await assert.rejects(() => seoQaPublic.getPublicFeed('sqa_notreal'), /Invalid|unknown/i);
   });
+
+  it('keeps an existing publish token when warm cache omits it', async () => {
+    const minted = await seoQaStore.ensurePublicToken(WID);
+    const live = minted.settings.publicToken;
+    assert.ok(live && live.startsWith('sqa_'));
+    const stale = {
+      id: WID,
+      name: 'Stale cache',
+      seoQa: {
+        settings: { pageUrl: 'https://homeelk.com/qa-hub', publicToken: '' },
+        questions: {},
+      },
+    };
+    const again = await seoQaStore.ensurePublicToken(WID, { workspace: stale, failFast: true });
+    assert.equal(again.settings.publicToken, live);
+  });
+
+  it('mints a publish token when remembering the page URL', async () => {
+    const emptyWid = 'ws_seo_qa_remember';
+    await dbService.saveWorkspace(emptyWid, {
+      id: emptyWid,
+      name: 'Remember Token Co',
+      members: { 'owner@test.com': { role: 'owner' } },
+    });
+    const before = await seoQaStore.load(emptyWid);
+    assert.equal(String(before.settings.publicToken || ''), '');
+    await seoQaImport.rememberPageUrl(emptyWid, 'https://homeelk.com/qa-hub');
+    const after = await seoQaStore.load(emptyWid);
+    assert.equal(after.settings.pageUrl, 'https://homeelk.com/qa-hub');
+    assert.ok(String(after.settings.publicToken || '').startsWith('sqa_'));
+  });
+
+  it('mints connection URLs on their own route, not inbox hydrate', () => {
+    const route = fs.readFileSync(path.join(__dirname, '../routes/seoQa.js'), 'utf8');
+    const view = fs.readFileSync(path.join(__dirname, '../views/seo_qa.ejs'), 'utf8');
+    const mw = fs.readFileSync(path.join(__dirname, '../middleware/withWorkspace.js'), 'utf8');
+    assert.match(route, /router\.get\('\/connection\.json'/);
+    assert.match(route, /Never ensurePublicToken on inbox hydrate/);
+    assert.match(route, /Fresh failFast read before minting/);
+    assert.match(view, /connectionUrlMax = 16/);
+    assert.match(view, /showConnectionUrlRetry/);
+    assert.match(mw, /seo-qa\\\/connection\\.json/);
+  });
 });
