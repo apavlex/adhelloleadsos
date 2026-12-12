@@ -40,12 +40,8 @@ function parseDomainTarget(raw, scopeId) {
     throw error;
   }
   const path = (url.pathname || '/').replace(/\/+$/, '') || '/';
-  if ((scope.id === 'exact' || scope.id === 'subfolder') && path === '/') {
-    const error = new Error(
-      scope.id === 'exact'
-        ? 'Paste the full page URL for an exact page.'
-        : 'Paste a URL with the folder path, such as example.com/blog.'
-    );
+  if (scope.id === 'subfolder' && path === '/') {
+    const error = new Error('Paste a URL with the folder path, such as example.com/blog.');
     error.code = 'NO_PATH';
     throw error;
   }
@@ -54,7 +50,9 @@ function parseDomainTarget(raw, scopeId) {
     ? ['ranked_serp_element.serp_item.relative_url', 'like', `${path}%`]
     : null;
   const pageFilter = scope.id === 'exact'
-    ? ['page_address', 'regex', `${escapeRegExp(pageUrl)}/?$`]
+    ? ['page_address', 'regex', path === '/'
+      ? `^https?://(www\\.)?${escapeRegExp(domain)}/?$`
+      : `${escapeRegExp(pageUrl)}/?$`]
     : scope.id === 'subfolder'
       ? ['page_address', 'regex', escapeRegExp(`${domain}${path}`)]
       : null;
