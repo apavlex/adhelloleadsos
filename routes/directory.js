@@ -18,6 +18,7 @@ const workspaceIntegrations = require('../services/workspaceIntegrations');
 const outscraper = require('../services/outscraperClient');
 const networkStore = require('../services/networkStore');
 const directoryMemberLink = require('../services/directoryMemberLink');
+const directoryGhlSync = require('../services/directoryGhlSync');
 const networkNotify = require('../services/networkNotify');
 
 /** Cap per request — Outscraper is ~$0.08/business after free tier. */
@@ -388,6 +389,10 @@ function slimListingForInbox(row) {
     address: row.address || '',
     postalCode: row.postalCode || '',
     phone: row.phone || '',
+    email: row.email || '',
+    contactName: row.contactName || '',
+    ghlContactId: row.ghlContactId || '',
+    ghlSyncedAt: row.ghlSyncedAt || null,
     website: row.website || '',
     rating: Number.isFinite(ratingRaw) ? ratingRaw : null,
     reviewCount: Number.isFinite(countRaw) ? Math.max(0, Math.floor(countRaw)) : null,
@@ -671,6 +676,34 @@ router.post('/listings/publish-bulk', async (req, res) => {
 });
 
 /**
+ * Push selected directory listings to GoHighLevel with listing details and contacts.
+ * Registered before /listings/:id so "sync-ghl" is not captured as an id.
+ */
+router.post('/listings/sync-ghl', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const body = req.body || {};
+    const listingIds = Array.isArray(body.listingIds)
+      ? body.listingIds
+      : String(body.listingIds || body.ids || '')
+          .split(/[\n,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+    const result = await directoryGhlSync.syncListingsToGhl(req.workspaceId, { listingIds });
+    return res.json({
+      success: result.synced > 0 || result.failed === 0,
+      synced: result.synced,
+      failed: result.failed,
+      results: result.results,
+      errors: result.errors,
+    });
+  } catch (e) {
+    const status = e.code === 'GHL_NOT_CONFIGURED' ? 400 : e.code === 'BAD_REQUEST' ? 400 : 400;
+    return res.status(status).json({ success: false, error: e.message || 'GHL sync failed' });
+  }
+});
+
+/**
  * Remove the checked listings from this directory in one save.
  * Registered before /listings/:id so "remove-bulk" is not captured as an id.
  * Does not delete the pipeline leads.
@@ -815,6 +848,9 @@ router.post('/listings/:id', async (req, res, next) => {
       state: body.state,
       address: body.address,
       phone: body.phone,
+      email: body.email,
+      contactName: body.contactName,
+      contacts: body.contacts,
       website: body.website,
       rating: body.rating === '' || body.rating == null ? null : body.rating,
       reviewCount: body.reviewCount === '' || body.reviewCount == null ? null : body.reviewCount,
@@ -926,6 +962,31 @@ router.get('/listings/:id.json', async (req, res, next) => {
     return res.json({ success: true, listing: row });
   } catch (e) {
     next(e);
+  }
+});
+
+router.post('/listings/:id/sync-ghl', async (req, res) => {
+  try {
+    const result = await directoryGhlSync.syncListingsToGhl(req.workspaceId, {
+      listingIds: [String(req.params.id || '').trim()],
+    });
+    if (!result.synced) {
+      return res.status(400).json({
+        success: false,
+        error: (result.errors[0] && result.errors[0].error) || 'GHL sync failed',
+        errors: result.errors,
+      });
+    }
+    const bundle = await directoryStore.load(req.workspaceId);
+    const listing = bundle.listings[String(req.params.id || '')] || null;
+    return res.json({
+      success: true,
+      synced: result.synced,
+      result: result.results[0],
+      listing,
+    });
+  } catch (e) {
+    return res.status(400).json({ success: false, error: e.message || 'GHL sync failed' });
   }
 });
 

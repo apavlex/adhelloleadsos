@@ -250,6 +250,66 @@ function leadPublicFields(lead) {
   };
 }
 
+function normalizeListingContact(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = clean(raw.name, 120);
+  const title = clean(raw.title || raw.role, 80);
+  let email = clean(raw.email, 160).toLowerCase();
+  if (email === 'n/a') email = '';
+  let phone = clean(raw.phone, 40);
+  if (!phone || phone.toUpperCase() === 'N/A') phone = '';
+  const linkedin = clean(raw.linkedin || raw.linkedIn, 240);
+  if (!name && !email && !phone) return null;
+  return { name, title, email, phone, linkedin };
+}
+
+function normalizeListingContacts(list) {
+  const src = Array.isArray(list) ? list : [];
+  const out = [];
+  const seen = new Set();
+  for (const item of src) {
+    const row = normalizeListingContact(item);
+    if (!row) continue;
+    const key = [row.email, row.phone.replace(/\D/g, ''), row.name.toLowerCase()].filter(Boolean).join('|');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+    if (out.length >= 25) break;
+  }
+  return out;
+}
+
+/** One contact per line: Name | Title | email | phone */
+function parseListingContactsText(value) {
+  if (Array.isArray(value)) return normalizeListingContacts(value);
+  const lines = String(value || '')
+    .split(/\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return normalizeListingContacts(
+    lines.map((line) => {
+      const parts = line.split(/\s*[|·]\s*/).map((s) => s.trim()).filter(Boolean);
+      const row = { name: '', title: '', email: '', phone: '' };
+      const leftover = [];
+      for (const part of parts) {
+        if (!row.email && part.includes('@')) row.email = part;
+        else if (!row.phone && part.replace(/\D/g, '').length >= 7) row.phone = part;
+        else leftover.push(part);
+      }
+      row.name = leftover[0] || '';
+      row.title = leftover.slice(1).join(' ');
+      if (!row.name && !row.email && !row.phone && line.includes('@')) row.email = line;
+      return row;
+    }),
+  );
+}
+
+function formatListingContactsText(list) {
+  return normalizeListingContacts(list)
+    .map((c) => [c.name, c.title, c.email, c.phone].filter(Boolean).join(' | '))
+    .join('\n');
+}
+
 function normalizeListing(raw, fallbackId) {
   const row = raw && typeof raw === 'object' ? raw : {};
   const id = clean(row.id || fallbackId || newListingId(), 80) || newListingId();
@@ -285,6 +345,9 @@ function normalizeListing(raw, fallbackId) {
     address: clean(row.address, 240),
     postalCode: postalCodeOf(row),
     phone: clean(row.phone, 40),
+    email: clean(row.email, 160).toLowerCase() === 'n/a' ? '' : clean(row.email, 160),
+    contactName: clean(row.contactName, 120),
+    contacts: normalizeListingContacts(row.contacts),
     website: clean(row.website, 400),
     rating: Number.isFinite(rating) ? rating : null,
     reviewCount,
@@ -297,6 +360,8 @@ function normalizeListing(raw, fallbackId) {
     licenseNumber: clean(row.licenseNumber, 80),
     licenseLabel: clean(row.licenseLabel, 40),
     published: row.published === true,
+    ghlContactId: clean(row.ghlContactId, 80),
+    ghlSyncedAt: clean(row.ghlSyncedAt, 40) || null,
     createdAt: row.createdAt || new Date().toISOString(),
     publishedAt: row.publishedAt || (row.published === true ? new Date().toISOString() : null),
     updatedAt: row.updatedAt || new Date().toISOString(),
@@ -432,6 +497,8 @@ function lightListing(raw, fallbackId) {
     address: clean(row.address, 240),
     postalCode: postalCodeOf(row),
     phone: clean(row.phone, 40),
+    email: clean(row.email, 160),
+    contactName: clean(row.contactName, 120),
     website: clean(row.website, 400),
     rating: Number.isFinite(ratingRaw) ? ratingRaw : null,
     reviewCount: Number.isFinite(countRaw) ? Math.max(0, Math.floor(countRaw)) : null,
@@ -441,6 +508,8 @@ function lightListing(raw, fallbackId) {
     licenseNumber: clean(row.licenseNumber, 80),
     licenseLabel: clean(row.licenseLabel, 40),
     published: row.published === true,
+    ghlContactId: clean(row.ghlContactId, 80),
+    ghlSyncedAt: clean(row.ghlSyncedAt, 40) || null,
     createdAt: row.createdAt || null,
     publishedAt: row.publishedAt || null,
     updatedAt: row.updatedAt || null,
@@ -728,6 +797,15 @@ async function updateListing(workspaceId, listingId, patch = {}) {
   if (Object.prototype.hasOwnProperty.call(patch, 'category')) {
     nextPatch.category = isJobTypeCategorySlug(patch.category) ? '' : clean(patch.category, 120);
   }
+  if (Object.prototype.hasOwnProperty.call(patch, 'contacts')) {
+    nextPatch.contacts = parseListingContactsText(patch.contacts);
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'email')) {
+    nextPatch.email = clean(patch.email, 160);
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'contactName')) {
+    nextPatch.contactName = clean(patch.contactName, 120);
+  }
   bundle.listings[id] = normalizeListing(
     {
       ...prev,
@@ -879,6 +957,10 @@ module.exports = {
   humanizeListingName,
   leadPublicFields,
   leadCategoryLabel,
+  normalizeListing,
+  normalizeListingContacts,
+  parseListingContactsText,
+  formatListingContactsText,
   isJobTypeCategorySlug,
   emptyBundle,
   load,

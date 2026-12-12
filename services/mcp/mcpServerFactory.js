@@ -212,6 +212,7 @@ const OPEN_WORLD_TOOLS = new Set([
   'find_leads',
   'enrich_lead',
   'sync_leads_to_ghl',
+  'sync_directory_listings_to_ghl',
   ...networkTools.OPEN_WORLD_NETWORK_TOOLS,
   ...messagingTools.SEND_MESSAGING_TOOLS,
   ...workspaceTools.OPEN_WORLD_WORKSPACE_TOOLS,
