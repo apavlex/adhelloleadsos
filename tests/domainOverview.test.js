@@ -15,7 +15,14 @@ test('domain scope accepts a host, a folder, and one page', () => {
   assert.equal(folder.rankedTarget, 'homeelk.com');
   const page = parseDomainTarget('https://homeelk.com/bath', 'exact');
   assert.equal(page.rankedTarget, 'https://homeelk.com/bath');
-  assert.throws(() => parseDomainTarget('homeelk.com', 'exact'), (err) => err.code === 'NO_PATH');
+  const home = parseDomainTarget('https://homeelk.com/', 'exact');
+  assert.equal(home.scope, 'exact');
+  assert.equal(home.path, '/');
+  assert.equal(home.rankedTarget, 'https://homeelk.com/');
+  assert.equal(home.pageFilter[2], '^https?://(www\\.)?homeelk\\.com/?$');
+  const bareHome = parseDomainTarget('homeelk.com', 'exact');
+  assert.equal(bareHome.rankedTarget, 'https://homeelk.com/');
+  assert.throws(() => parseDomainTarget('homeelk.com', 'subfolder'), (err) => err.code === 'NO_PATH');
 });
 
 test('parsers read traffic, keywords, and pages', () => {
