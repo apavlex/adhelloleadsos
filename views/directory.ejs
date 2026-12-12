@@ -164,8 +164,8 @@
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; max 25 per run), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; max 25 per run), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -1405,7 +1405,9 @@
       var banner = document.getElementById('dirGhlSyncBanner');
       if (banner) {
         banner.textContent = label;
+        banner.className = 'mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200';
         banner.classList.remove('hidden');
+        if (typeof banner.scrollIntoView === 'function') banner.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
       var drawerStatus = document.getElementById('dirEditGhlSyncStatus');
       if (drawerStatus) {
@@ -1421,9 +1423,16 @@
         var rowBtn = document.querySelector('.js-dir-sync-ghl[data-id="' + String(id).replace(/"/g, '') + '"]');
         setGhlButtonSyncing(rowBtn, true);
       });
-      if (statusEl && typeof statusEl.scrollIntoView === 'function') {
-        statusEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    function showGhlNotice(message) {
+      var banner = document.getElementById('dirGhlSyncBanner');
+      if (banner) {
+        banner.textContent = message || '';
+        banner.className = 'mx-5 sm:mx-6 mt-3 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-700 dark:text-rose-300';
+        banner.classList.remove('hidden');
+        if (typeof banner.scrollIntoView === 'function') banner.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
+      say(message, false);
     }
     function finishGhlSyncing(listingIds, message, ok) {
       var banner = document.getElementById('dirGhlSyncBanner');
@@ -1433,6 +1442,7 @@
         banner.className = 'mx-5 sm:mx-6 mt-3 rounded-xl border px-3 py-2 text-sm font-semibold ' + (ok === false
           ? 'border-rose-400/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
           : 'border-emerald-400/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200') + (message ? '' : ' hidden');
+        if (message && typeof banner.scrollIntoView === 'function') banner.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
       var drawerStatus = document.getElementById('dirEditGhlSyncStatus');
       if (drawerStatus) {
@@ -1475,11 +1485,11 @@
     function runSyncGhl(ids) {
       var listingIds = (ids || []).filter(Boolean);
       if (!listingIds.length) {
-        say('Select at least one listing.', false);
+        showGhlNotice('Select at least one listing, then click Sync to GHL.');
         return Promise.resolve();
       }
       if (listingIds.length > 25) {
-        say('Select at most 25 listings per GHL sync.', false);
+        showGhlNotice('Select at most 25 listings per GHL sync.');
         return Promise.resolve();
       }
       if (ghlSyncBusy) return Promise.resolve();

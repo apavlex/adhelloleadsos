@@ -244,6 +244,8 @@ describe('directory listing GHL sync', () => {
     assert.match(view, /showGhlSyncing/);
     assert.match(view, /js-dir-ghl-status/);
     assert.match(view, /dirEditGhlSyncStatus/);
+    assert.match(view, /Select at least one listing, then click Sync to GHL/);
+    assert.match(view, /showGhlNotice/);
   });
 
   it('rejects a sync when GHL is not connected', async () => {
