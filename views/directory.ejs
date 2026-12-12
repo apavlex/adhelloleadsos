@@ -165,7 +165,7 @@
         </div>
       </div>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; max 25 per run), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -1482,31 +1482,61 @@
       }
       return { msg: msg, ok: n > 0 && !failed };
     }
+    function setGhlSyncProgress(done, total) {
+      var label = total === 1
+        ? 'Syncing to GHL…'
+        : 'Syncing ' + done + ' of ' + total + ' listings to GHL…';
+      var banner = document.getElementById('dirGhlSyncBanner');
+      if (banner) {
+        banner.textContent = label;
+        banner.classList.remove('hidden');
+      }
+      say(label);
+    }
     function runSyncGhl(ids) {
       var listingIds = (ids || []).filter(Boolean);
       if (!listingIds.length) {
         showGhlNotice('Select at least one listing, then click Sync to GHL.');
         return Promise.resolve();
       }
-      if (listingIds.length > 25) {
-        showGhlNotice('Select at most 25 listings per GHL sync.');
-        return Promise.resolve();
-      }
       if (ghlSyncBusy) return Promise.resolve();
       ghlSyncBusy = true;
       var btn = document.getElementById('dirSyncGhlBtn');
       showGhlSyncing(listingIds, btn);
+      var synced = 0;
+      var failed = 0;
+      var firstError = '';
+      var batchSize = 25;
+      function syncNext(offset) {
+        if (offset >= listingIds.length) return Promise.resolve();
+        var batch = listingIds.slice(offset, offset + batchSize);
+        setGhlSyncProgress(offset, listingIds.length);
+        return postJson('/directory/listings/sync-ghl', { listingIds: batch }).then(function (data) {
+          synced += data && data.synced != null ? data.synced : 0;
+          failed += data && data.failed != null ? data.failed : 0;
+          if (!firstError && data && data.errors && data.errors[0] && data.errors[0].error) {
+            firstError = data.errors[0].error;
+          }
+          setGhlSyncProgress(Math.min(listingIds.length, offset + batch.length), listingIds.length);
+          return syncNext(offset + batchSize);
+        });
+      }
       return paintThen(function () {
-        return postJson('/directory/listings/sync-ghl', { listingIds: listingIds });
+        return syncNext(0);
       })
-        .then(function (data) {
-          var summary = syncSummary(data);
+        .then(function () {
+          var msg = 'Synced ' + synced + ' listing' + (synced === 1 ? '' : 's') + ' to GHL with listing details and contacts.';
+          if (failed) msg += ' ' + failed + ' failed' + (firstError ? ': ' + firstError : '') + '.';
           return refreshInboxAfterBulk().then(function () {
-            finishGhlSyncing(listingIds, summary.msg, summary.ok);
+            finishGhlSyncing(listingIds, msg, synced > 0 && !failed);
           });
         })
         .catch(function (err) {
-          finishGhlSyncing(listingIds, err.message || 'GHL sync failed', false);
+          var msg = err.message || 'GHL sync failed';
+          if (synced || failed) {
+            msg = 'Synced ' + synced + ' listing' + (synced === 1 ? '' : 's') + ' before stopping. ' + msg;
+          }
+          finishGhlSyncing(listingIds, msg, false);
         });
     }
     var syncGhlBtn = document.getElementById('dirSyncGhlBtn');
