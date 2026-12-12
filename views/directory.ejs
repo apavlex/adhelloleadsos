@@ -160,10 +160,11 @@
           <button type="button" id="dirUnpublishSelectedBtn" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Unpublish the checked listings">Unpublish</button>
           <button type="button" id="dirUnpublishOthersBtn" class="btn-pill border border-amber-400/50 text-amber-900 dark:text-amber-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Keep the checked listings published; unpublish every other listing in this directory">Unpublish others</button>
           <button type="button" id="dirRemoveSelectedBtn" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Remove the checked listings from this directory. Pipeline leads stay.">Remove</button>
+          <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts">Sync to GHL</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; max 25 per run), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -263,6 +264,21 @@
       </label>
       <div class="grid grid-cols-2 gap-3">
         <label class="block">
+          <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Contact name</span>
+          <input type="text" name="contactName" class="mt-1 w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" />
+        </label>
+        <label class="block">
+          <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Email</span>
+          <input type="email" name="email" class="mt-1 w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" />
+        </label>
+      </div>
+      <label class="block">
+        <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Contacts (one per line: Name | Title | email | phone)</span>
+        <textarea name="contacts" rows="4" class="mt-1 w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" placeholder="Dana Lee | Office Manager | dana@example.com | 360-555-0100"></textarea>
+      </label>
+      <p id="dirEditGhl" class="text-[11px] text-brand-muted"></p>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">
           <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Phone</span>
           <input type="text" name="phone" class="mt-1 w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" />
         </label>
@@ -332,6 +348,7 @@
     <div class="shrink-0 border-t border-brand-border/50 dark:border-white/10 p-4 flex flex-wrap gap-2">
       <button type="submit" form="dirEditForm" class="btn-pill btn-primary px-5 py-2.5 text-[10px] font-black uppercase tracking-widest">Save listing</button>
       <button type="button" id="dirEditRefresh" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest">Refresh from lead</button>
+      <button type="button" id="dirEditSyncGhl" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest">Sync to GHL</button>
     </div>
   </aside>
 
@@ -435,7 +452,7 @@
     function fillEditForm(row) {
       if (!editForm || !row) return;
       editForm.querySelector('[name="id"]').value = row.id || '';
-      ['name', 'slug', 'category', 'city', 'state', 'address', 'phone', 'website', 'licenseLabel', 'licenseNumber', 'description', 'blurb', 'reviewSummary', 'imageUrl'].forEach(function (name) {
+      ['name', 'slug', 'category', 'city', 'state', 'address', 'phone', 'email', 'contactName', 'website', 'licenseLabel', 'licenseNumber', 'description', 'blurb', 'reviewSummary', 'imageUrl'].forEach(function (name) {
         var input = editForm.querySelector('[name="' + name + '"]');
         if (input) input.value = row[name] != null ? String(row[name]) : '';
       });
@@ -448,6 +465,20 @@
       var snippets = editForm.querySelector('[name="reviewSnippets"]');
       if (snippets) {
         snippets.value = Array.isArray(row.reviewSnippets) ? row.reviewSnippets.join('\n') : (row.reviewSnippets || '');
+      }
+      var contacts = editForm.querySelector('[name="contacts"]');
+      if (contacts) {
+        contacts.value = Array.isArray(row.contacts)
+          ? row.contacts.map(function (c) {
+              return [c.name, c.title, c.email, c.phone].filter(Boolean).join(' | ');
+            }).join('\n')
+          : (row.contacts || '');
+      }
+      var ghlEl = document.getElementById('dirEditGhl');
+      if (ghlEl) {
+        ghlEl.textContent = row.ghlContactId
+          ? ('In GHL' + (row.ghlSyncedAt ? ' · synced ' + row.ghlSyncedAt : ''))
+          : 'Not synced to GHL yet';
       }
       var published = editForm.querySelector('[name="published"]');
       if (published) published.checked = !!row.published;
@@ -601,6 +632,11 @@
           + (row.memberId
             ? ' · <span class="font-semibold text-emerald-700 dark:text-emerald-300">Reviews app linked</span>'
             : '')
+          + (row.ghlContactId
+            ? ' · <span class="font-semibold text-orange-700 dark:text-orange-300">In GHL</span>'
+            : '')
+          + (row.email ? ' · ' + esc(row.email) : '')
+          + (row.contactName ? ' · ' + esc(row.contactName) : '')
           + (row.licenseNumber
             ? ' · ' + esc((row.licenseLabel || 'License') + ' ' + row.licenseNumber)
             : '')
@@ -621,6 +657,7 @@
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-scrape" data-id="' + esc(row.id) + '" title="Pull Google reviews for this business">Reviews</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-publish" data-id="' + esc(row.id) + '" data-published="' + (row.published ? '0' : '1') + '">' + (row.published ? 'Unpublish' : 'Publish') + '</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-refresh" data-id="' + esc(row.id) + '">Refresh</button>'
+          + '<button type="button" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-sync-ghl" data-id="' + esc(row.id) + '">Sync GHL</button>'
           + '<button type="button" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-remove" data-id="' + esc(row.id) + '">Remove</button>'
           + '</div></li>';
       } catch (err) {
@@ -1330,6 +1367,97 @@
         .finally(function () {
           if (btn) btn.disabled = false;
         });
+    }
+    function syncSummary(data) {
+      var n = data && data.synced != null ? data.synced : 0;
+      var failed = data && data.failed != null ? data.failed : 0;
+      var msg = 'Synced ' + n + ' listing' + (n === 1 ? '' : 's') + ' to GHL with listing details and contacts.';
+      if (failed) {
+        var first = data.errors && data.errors[0] && data.errors[0].error;
+        msg += ' ' + failed + ' failed' + (first ? ': ' + first : '') + '.';
+      }
+      return { msg: msg, ok: n > 0 && !failed };
+    }
+    function runSyncGhl(ids) {
+      var listingIds = (ids || []).filter(Boolean);
+      if (!listingIds.length) {
+        say('Select at least one listing.', false);
+        return Promise.resolve();
+      }
+      if (listingIds.length > 25) {
+        say('Select at most 25 listings per GHL sync.', false);
+        return Promise.resolve();
+      }
+      say('Syncing ' + listingIds.length + ' listing' + (listingIds.length === 1 ? '' : 's') + ' to GHL…');
+      var btn = document.getElementById('dirSyncGhlBtn');
+      if (btn) btn.disabled = true;
+      return postJson('/directory/listings/sync-ghl', { listingIds: listingIds })
+        .then(function (data) {
+          var summary = syncSummary(data);
+          say(summary.msg, summary.ok);
+          return refreshInboxAfterBulk();
+        })
+        .catch(function (err) {
+          say(err.message || 'GHL sync failed', false);
+        })
+        .finally(function () {
+          if (btn) btn.disabled = false;
+        });
+    }
+    var syncGhlBtn = document.getElementById('dirSyncGhlBtn');
+    if (syncGhlBtn) {
+      syncGhlBtn.addEventListener('click', function () {
+        void runSyncGhl(selectedListingIds());
+      });
+    }
+    var editSyncGhl = document.getElementById('dirEditSyncGhl');
+    if (editSyncGhl) {
+      editSyncGhl.addEventListener('click', function () {
+        var id = editForm && editForm.querySelector('[name="id"]') ? editForm.querySelector('[name="id"]').value : editOpenId;
+        if (!id) return;
+        editSyncGhl.disabled = true;
+        say('Syncing listing to GHL…');
+        postJson('/directory/listings/' + encodeURIComponent(id) + '/sync-ghl', {})
+          .then(function (data) {
+            var result = data && data.result ? data.result : {};
+            say('Synced ' + (result.name || 'listing') + ' to GHL with listing details and contacts.', true);
+            if (data && data.listing) {
+              listingsById[id] = data.listing;
+              fillEditForm(data.listing);
+            }
+            return refreshInboxAfterBulk();
+          })
+          .catch(function (err) {
+            say(err.message || 'GHL sync failed', false);
+          })
+          .finally(function () {
+            editSyncGhl.disabled = false;
+          });
+      });
+    }
+    var dirList = document.getElementById('dirList');
+    if (dirList) {
+      dirList.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.js-dir-sync-ghl') : null;
+        if (!btn) return;
+        ev.preventDefault();
+        var id = btn.getAttribute('data-id');
+        if (!id) return;
+        btn.disabled = true;
+        say('Syncing listing to GHL…');
+        postJson('/directory/listings/' + encodeURIComponent(id) + '/sync-ghl', {})
+          .then(function (data) {
+            var result = data && data.result ? data.result : {};
+            say('Synced ' + (result.name || 'listing') + ' to GHL with listing details and contacts.', true);
+            return refreshInboxAfterBulk();
+          })
+          .catch(function (err) {
+            say(err.message || 'GHL sync failed', false);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
     }
     var pullBtn = document.getElementById('dirPullReviewsBtn');
     if (pullBtn) {

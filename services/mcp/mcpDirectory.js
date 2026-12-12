@@ -5,6 +5,8 @@
 const { z } = require('zod/v3');
 const { zodToJsonSchema } = require('zod-to-json-schema');
 const directoryStore = require('../directoryStore');
+const directoryGhlSync = require('../directoryGhlSync');
+const workspaceIntegrations = require('../workspaceIntegrations');
 
 function toolError(message, code = 'DIRECTORY_ERROR') {
   const err = new Error(message);
@@ -43,6 +45,11 @@ function listingPayload(row) {
     license_number: r.licenseNumber || '',
     license_label: r.licenseLabel || '',
     member_id: r.memberId || '',
+    email: r.email || '',
+    contact_name: r.contactName || '',
+    contacts: Array.isArray(r.contacts) ? r.contacts : [],
+    ghl_contact_id: r.ghlContactId || '',
+    ghl_synced_at: r.ghlSyncedAt || null,
     published: r.published === true,
     updated_at: r.updatedAt || null,
   };
@@ -301,10 +308,68 @@ const DIRECTORY_TOOLS = [
   },
 ];
 
+async function syncDirectoryListingsToGhl(ctx, input) {
+  const wid = workspaceId(ctx);
+  let listingIds = [
+    ...new Set(
+      [...(Array.isArray(input.listing_ids) ? input.listing_ids : []), input.listing_id]
+        .map((id) => String(id || '').trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!listingIds.length && (input.slug || input.name || input.listing_id)) {
+    const bundle = await directoryStore.load(wid);
+    listingIds = [findListing(bundle, input).id];
+  }
+  if (!listingIds.length && input.all === true) {
+    const bundle = await directoryStore.load(wid);
+    listingIds = directoryStore
+      .listListings(bundle, { light: true })
+      .map((r) => r.id)
+      .slice(0, directoryGhlSync.SYNC_MAX);
+  }
+  if (!listingIds.length) {
+    throw toolError('Pass listing_id, listing_ids, slug, name, or all: true.', 'INVALID_ARGUMENTS');
+  }
+  const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(wid);
+  try {
+    const result = await directoryGhlSync.syncListingsToGhl(wid, { listingIds, integrationEnv });
+    return {
+      synced: result.synced,
+      failed: result.failed,
+      results: result.results,
+      errors: result.errors,
+      page: '/directory',
+    };
+  } catch (e) {
+    throw toolError(e.message || 'GHL sync failed', e.code || 'DIRECTORY_ERROR');
+  }
+}
+
+const DIRECTORY_TOOLS_SYNC = {
+  name: 'sync_directory_listings_to_ghl',
+  description:
+    'Sync Directory listings to GoHighLevel. Each listing becomes one GHL contact with the listing details (name, category, address, phone, website, reviews, license, description) and every email, phone, and named contact from the listing, its pipeline lead, and the linked Reviews member. Existing GHL emails and phones are merged back onto the listing. Max 25 listings per call.',
+  schema: z.object({
+    listing_id: z.string().optional().describe('One Directory listing id.'),
+    listing_ids: z.array(z.string()).max(25).optional().describe('Listing ids, up to 25.'),
+    slug: z.string().optional().describe('Public slug when listing_id is unknown.'),
+    name: z.string().optional().describe('Exact business name when listing_id is unknown.'),
+    all: z.boolean().optional().describe('Sync up to 25 listings in this directory when no ids are passed.'),
+  }),
+  run: syncDirectoryListingsToGhl,
+};
+
+DIRECTORY_TOOLS.push(DIRECTORY_TOOLS_SYNC);
+
 const BY_NAME = Object.fromEntries(DIRECTORY_TOOLS.map((t) => [t.name, t]));
 const DIRECTORY_TOOL_NAMES = DIRECTORY_TOOLS.map((t) => t.name);
 const READ_ONLY_DIRECTORY_TOOLS = ['list_directory_listings', 'get_directory_listing'];
-const DESTRUCTIVE_DIRECTORY_TOOLS = ['update_directory_listing', 'refresh_directory_listing'];
+const DESTRUCTIVE_DIRECTORY_TOOLS = [
+  'update_directory_listing',
+  'refresh_directory_listing',
+  'sync_directory_listings_to_ghl',
+];
 
 async function executeDirectoryTool(ctx, name, input) {
   const tool = BY_NAME[name];
