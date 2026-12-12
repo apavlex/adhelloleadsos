@@ -236,6 +236,16 @@ describe('directory listing GHL sync', () => {
     assert.equal(Object.keys(mock.state.contacts).length, 1);
   });
 
+  it('shows a syncing state on the Directory page while GHL sync runs', () => {
+    const view = fs.readFileSync(path.join(__dirname, '../views/directory.ejs'), 'utf8');
+    assert.match(view, /id="dirGhlSyncBanner"/);
+    assert.match(view, /Syncing to GHL/);
+    assert.match(view, /Syncing…/);
+    assert.match(view, /showGhlSyncing/);
+    assert.match(view, /js-dir-ghl-status/);
+    assert.match(view, /dirEditGhlSyncStatus/);
+  });
+
   it('rejects a sync when GHL is not connected', async () => {
     await assert.rejects(
       () => syncListingsToGhl(WID, { listingIds: [listingId], integrationEnv: {} }),

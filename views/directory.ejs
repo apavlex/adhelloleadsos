@@ -160,11 +160,12 @@
           <button type="button" id="dirUnpublishSelectedBtn" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Unpublish the checked listings">Unpublish</button>
           <button type="button" id="dirUnpublishOthersBtn" class="btn-pill border border-amber-400/50 text-amber-900 dark:text-amber-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Keep the checked listings published; unpublish every other listing in this directory">Unpublish others</button>
           <button type="button" id="dirRemoveSelectedBtn" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Remove the checked listings from this directory. Pipeline leads stay.">Remove</button>
-          <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts">Sync to GHL</button>
+          <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts" data-idle-label="Sync to GHL">Sync to GHL</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
       <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; max 25 per run), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -348,7 +349,8 @@
     <div class="shrink-0 border-t border-brand-border/50 dark:border-white/10 p-4 flex flex-wrap gap-2">
       <button type="submit" form="dirEditForm" class="btn-pill btn-primary px-5 py-2.5 text-[10px] font-black uppercase tracking-widest">Save listing</button>
       <button type="button" id="dirEditRefresh" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest">Refresh from lead</button>
-      <button type="button" id="dirEditSyncGhl" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest">Sync to GHL</button>
+      <button type="button" id="dirEditSyncGhl" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Sync to GHL">Sync to GHL</button>
+      <p id="dirEditGhlSyncStatus" class="hidden w-full text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
     </div>
   </aside>
 
@@ -651,13 +653,14 @@
             ? ('<p class="text-xs text-brand-dark/80 dark:text-slate-300 mt-1.5 leading-relaxed line-clamp-3">' + esc(summary) + '</p>')
             : '<p class="text-[11px] text-brand-muted mt-1.5 italic">No review summary yet - use Pull reviews</p>')
           + '<p class="js-dir-scrape-status hidden mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
+          + '<p class="js-dir-ghl-status hidden mt-2 text-[11px] font-semibold text-orange-800 dark:text-orange-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
           + '</div></div>'
           + '<div class="flex flex-wrap gap-2 shrink-0">'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-open" data-id="' + esc(row.id) + '">Edit</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-scrape" data-id="' + esc(row.id) + '" title="Pull Google reviews for this business">Reviews</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-publish" data-id="' + esc(row.id) + '" data-published="' + (row.published ? '0' : '1') + '">' + (row.published ? 'Unpublish' : 'Publish') + '</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-refresh" data-id="' + esc(row.id) + '">Refresh</button>'
-          + '<button type="button" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-sync-ghl" data-id="' + esc(row.id) + '">Sync GHL</button>'
+          + '<button type="button" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-sync-ghl" data-id="' + esc(row.id) + '" data-idle-label="Sync GHL">Sync GHL</button>'
           + '<button type="button" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-remove" data-id="' + esc(row.id) + '">Remove</button>'
           + '</div></li>';
       } catch (err) {
@@ -1368,6 +1371,97 @@
           if (btn) btn.disabled = false;
         });
     }
+    var ghlSyncBusy = false;
+    function setGhlButtonSyncing(btn, syncing) {
+      if (!btn) return;
+      var idle = btn.getAttribute('data-idle-label') || btn.textContent || 'Sync to GHL';
+      btn.disabled = !!syncing;
+      btn.setAttribute('aria-busy', syncing ? 'true' : 'false');
+      btn.textContent = syncing ? 'Syncing…' : idle;
+    }
+    function setRowGhlStatus(id, text, tone) {
+      var nodes = document.querySelectorAll('.js-dir-ghl-status');
+      Array.prototype.forEach.call(nodes, function (el) {
+        if (String(el.getAttribute('data-id') || '') !== String(id || '')) return;
+        if (!text) {
+          el.textContent = '';
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = text;
+        el.classList.remove('hidden');
+        el.className = 'js-dir-ghl-status mt-2 text-[11px] font-semibold ' + (tone === 'error'
+          ? 'text-rose-600 dark:text-rose-300'
+          : tone === 'ok'
+            ? 'text-emerald-700 dark:text-emerald-300'
+            : 'text-orange-800 dark:text-orange-200');
+      });
+    }
+    function showGhlSyncing(listingIds, button) {
+      var ids = listingIds || [];
+      var label = ids.length === 1
+        ? 'Syncing to GHL…'
+        : 'Syncing ' + ids.length + ' listings to GHL…';
+      var banner = document.getElementById('dirGhlSyncBanner');
+      if (banner) {
+        banner.textContent = label;
+        banner.classList.remove('hidden');
+      }
+      var drawerStatus = document.getElementById('dirEditGhlSyncStatus');
+      if (drawerStatus) {
+        drawerStatus.textContent = label;
+        drawerStatus.classList.remove('hidden');
+      }
+      say(label);
+      setGhlButtonSyncing(button, true);
+      setGhlButtonSyncing(document.getElementById('dirSyncGhlBtn'), true);
+      setGhlButtonSyncing(document.getElementById('dirEditSyncGhl'), true);
+      ids.forEach(function (id) {
+        setRowGhlStatus(id, 'Syncing to GHL…');
+        var rowBtn = document.querySelector('.js-dir-sync-ghl[data-id="' + String(id).replace(/"/g, '') + '"]');
+        setGhlButtonSyncing(rowBtn, true);
+      });
+      if (statusEl && typeof statusEl.scrollIntoView === 'function') {
+        statusEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+    function finishGhlSyncing(listingIds, message, ok) {
+      var banner = document.getElementById('dirGhlSyncBanner');
+      if (banner) {
+        banner.textContent = message || '';
+        banner.classList.toggle('hidden', !message);
+        banner.className = 'mx-5 sm:mx-6 mt-3 rounded-xl border px-3 py-2 text-sm font-semibold ' + (ok === false
+          ? 'border-rose-400/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+          : 'border-emerald-400/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200') + (message ? '' : ' hidden');
+      }
+      var drawerStatus = document.getElementById('dirEditGhlSyncStatus');
+      if (drawerStatus) {
+        drawerStatus.textContent = message || '';
+        drawerStatus.classList.toggle('hidden', !message);
+        drawerStatus.className = 'w-full text-sm font-semibold ' + (ok === false
+          ? 'text-rose-600 dark:text-rose-300'
+          : 'text-emerald-700 dark:text-emerald-300') + (message ? '' : ' hidden');
+      }
+      say(message, ok);
+      setGhlButtonSyncing(document.getElementById('dirSyncGhlBtn'), false);
+      setGhlButtonSyncing(document.getElementById('dirEditSyncGhl'), false);
+      (listingIds || []).forEach(function (id) {
+        setRowGhlStatus(id, message, ok === false ? 'error' : 'ok');
+        var rowBtn = document.querySelector('.js-dir-sync-ghl[data-id="' + String(id).replace(/"/g, '') + '"]');
+        setGhlButtonSyncing(rowBtn, false);
+      });
+      ghlSyncBusy = false;
+    }
+    function paintThen(fn) {
+      return new Promise(function (resolve) {
+        var run = function () { resolve(fn()); };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(function () { requestAnimationFrame(run); });
+        } else {
+          setTimeout(run, 0);
+        }
+      });
+    }
     function syncSummary(data) {
       var n = data && data.synced != null ? data.synced : 0;
       var failed = data && data.failed != null ? data.failed : 0;
@@ -1388,20 +1482,21 @@
         say('Select at most 25 listings per GHL sync.', false);
         return Promise.resolve();
       }
-      say('Syncing ' + listingIds.length + ' listing' + (listingIds.length === 1 ? '' : 's') + ' to GHL…');
+      if (ghlSyncBusy) return Promise.resolve();
+      ghlSyncBusy = true;
       var btn = document.getElementById('dirSyncGhlBtn');
-      if (btn) btn.disabled = true;
-      return postJson('/directory/listings/sync-ghl', { listingIds: listingIds })
+      showGhlSyncing(listingIds, btn);
+      return paintThen(function () {
+        return postJson('/directory/listings/sync-ghl', { listingIds: listingIds });
+      })
         .then(function (data) {
           var summary = syncSummary(data);
-          say(summary.msg, summary.ok);
-          return refreshInboxAfterBulk();
+          return refreshInboxAfterBulk().then(function () {
+            finishGhlSyncing(listingIds, summary.msg, summary.ok);
+          });
         })
         .catch(function (err) {
-          say(err.message || 'GHL sync failed', false);
-        })
-        .finally(function () {
-          if (btn) btn.disabled = false;
+          finishGhlSyncing(listingIds, err.message || 'GHL sync failed', false);
         });
     }
     var syncGhlBtn = document.getElementById('dirSyncGhlBtn');
@@ -1414,24 +1509,23 @@
     if (editSyncGhl) {
       editSyncGhl.addEventListener('click', function () {
         var id = editForm && editForm.querySelector('[name="id"]') ? editForm.querySelector('[name="id"]').value : editOpenId;
-        if (!id) return;
-        editSyncGhl.disabled = true;
-        say('Syncing listing to GHL…');
-        postJson('/directory/listings/' + encodeURIComponent(id) + '/sync-ghl', {})
+        if (!id || ghlSyncBusy) return;
+        ghlSyncBusy = true;
+        showGhlSyncing([id], editSyncGhl);
+        paintThen(function () {
+          return postJson('/directory/listings/' + encodeURIComponent(id) + '/sync-ghl', {});
+        })
           .then(function (data) {
             var result = data && data.result ? data.result : {};
-            say('Synced ' + (result.name || 'listing') + ' to GHL with listing details and contacts.', true);
-            if (data && data.listing) {
-              listingsById[id] = data.listing;
-              fillEditForm(data.listing);
-            }
-            return refreshInboxAfterBulk();
+            var message = 'Synced ' + (result.name || 'listing') + ' to GHL with listing details and contacts.';
+            if (data && data.listing) listingsById[id] = data.listing;
+            return refreshInboxAfterBulk().then(function () {
+              if (data && data.listing) fillEditForm(data.listing);
+              finishGhlSyncing([id], message, true);
+            });
           })
           .catch(function (err) {
-            say(err.message || 'GHL sync failed', false);
-          })
-          .finally(function () {
-            editSyncGhl.disabled = false;
+            finishGhlSyncing([id], err.message || 'GHL sync failed', false);
           });
       });
     }
@@ -1442,20 +1536,21 @@
         if (!btn) return;
         ev.preventDefault();
         var id = btn.getAttribute('data-id');
-        if (!id) return;
-        btn.disabled = true;
-        say('Syncing listing to GHL…');
-        postJson('/directory/listings/' + encodeURIComponent(id) + '/sync-ghl', {})
+        if (!id || ghlSyncBusy) return;
+        ghlSyncBusy = true;
+        showGhlSyncing([id], btn);
+        paintThen(function () {
+          return postJson('/directory/listings/' + encodeURIComponent(id) + '/sync-ghl', {});
+        })
           .then(function (data) {
             var result = data && data.result ? data.result : {};
-            say('Synced ' + (result.name || 'listing') + ' to GHL with listing details and contacts.', true);
-            return refreshInboxAfterBulk();
+            var message = 'Synced ' + (result.name || 'listing') + ' to GHL with listing details and contacts.';
+            return refreshInboxAfterBulk().then(function () {
+              finishGhlSyncing([id], message, true);
+            });
           })
           .catch(function (err) {
-            say(err.message || 'GHL sync failed', false);
-          })
-          .finally(function () {
-            btn.disabled = false;
+            finishGhlSyncing([id], err.message || 'GHL sync failed', false);
           });
       });
     }
