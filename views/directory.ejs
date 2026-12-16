@@ -335,13 +335,17 @@
       #dirListTable td.dir-sticky-check,
       #dirListTable th.dir-sticky-business,
       #dirListTable td.dir-sticky-business {
-        background: var(--brand-card-bg, #fff);
+        background-color: var(--brand-card-bg, #fff);
       }
+      html.dark #dirListTable th.dir-sticky-check,
+      html.dark #dirListTable td.dir-sticky-check,
+      html.dark #dirListTable th.dir-sticky-business,
+      html.dark #dirListTable td.dir-sticky-business,
       .dark #dirListTable th.dir-sticky-check,
       .dark #dirListTable td.dir-sticky-check,
       .dark #dirListTable th.dir-sticky-business,
       .dark #dirListTable td.dir-sticky-business {
-        background: var(--brand-card-bg, #0f172a);
+        background-color: var(--brand-card-bg, #0f172a);
       }
       #dirListTable td.dir-sticky-business,
       #dirListTable th.dir-sticky-business {
@@ -420,16 +424,52 @@
         color: #111827;
       }
       #dirListTable [data-dir-col].dir-col-hidden { display: none !important; }
-      #dirListTable tbody tr:nth-child(odd) td { background: rgba(250, 247, 237, 0.35); }
-      .dark #dirListTable tbody tr:nth-child(odd) td { background: rgba(30, 41, 59, 0.45); }
-      #dirListTable tbody tr:hover td { background: rgba(148, 163, 184, 0.08); }
-      #dirListTable tbody tr.bulk-selected td,
-      #dirListTable tbody tr.bulk-selected:hover td {
-        background: rgba(245, 197, 24, 0.12);
+      /* Keep Directory rows off Pipeline .result-row white selection fills */
+      #dirListTable tbody tr.dir-result-row {
+        background-color: transparent !important;
+        box-shadow: none !important;
+        transform: none !important;
+        border-radius: 0 !important;
       }
-      .dark #dirListTable tbody tr.bulk-selected td,
-      .dark #dirListTable tbody tr.bulk-selected:hover td {
-        background: rgba(245, 197, 24, 0.16);
+      #dirListTable tbody tr.dir-result-row > td {
+        background-image: none !important;
+      }
+      #dirListTable tbody tr:nth-child(odd) > td {
+        background-color: rgba(250, 247, 237, 0.35) !important;
+      }
+      html.dark #dirListTable tbody tr:nth-child(odd) > td,
+      .dark #dirListTable tbody tr:nth-child(odd) > td {
+        background-color: rgba(30, 41, 59, 0.45) !important;
+      }
+      #dirListTable tbody tr:nth-child(even) > td {
+        background-color: transparent !important;
+      }
+      html.dark #dirListTable tbody tr:nth-child(even) > td,
+      .dark #dirListTable tbody tr:nth-child(even) > td {
+        background-color: transparent !important;
+      }
+      #dirListTable tbody tr:hover > td {
+        background-color: rgba(148, 163, 184, 0.1) !important;
+      }
+      html.dark #dirListTable tbody tr:hover > td,
+      .dark #dirListTable tbody tr:hover > td {
+        background-color: rgba(148, 163, 184, 0.12) !important;
+      }
+      #dirListTable tbody tr.bulk-selected > td,
+      #dirListTable tbody tr.bulk-selected:hover > td {
+        background-color: rgba(245, 197, 24, 0.14) !important;
+        background-image: none !important;
+      }
+      html.dark #dirListTable tbody tr.bulk-selected > td,
+      html.dark #dirListTable tbody tr.bulk-selected:hover > td,
+      .dark #dirListTable tbody tr.bulk-selected > td,
+      .dark #dirListTable tbody tr.bulk-selected:hover > td {
+        background-color: rgba(245, 197, 24, 0.18) !important;
+        background-image: none !important;
+      }
+      #dirListTable tbody tr.bulk-selected > td.dir-sticky-check,
+      #dirListTable tbody tr.bulk-selected > td.dir-sticky-business {
+        box-shadow: inset 3px 0 0 var(--brand-yellow, #f5c518);
       }
       #dirListTable .dir-sort-btn {
         background: transparent;
@@ -445,10 +485,20 @@
       .dark #dirListTable .dir-sort-btn.is-active { color: #fff; }
       #dirListTable .dir-sort-indicator { opacity: 0.35; min-width: 0.75rem; }
       #dirListTable .dir-sort-btn.is-active .dir-sort-indicator { opacity: 1; color: var(--brand-yellow, #f5c518); }
-      /* Review stars — brand yellow when lit */
+      /* Review stars — force yellow fill (not workspace accent / green) */
+      #dirListTable .row-stars svg.dir-review-star--lit,
       #dirListTable .row-stars svg.text-brand-yellow,
       #dirListTable .row-stars svg.text-amber-400 {
-        color: var(--brand-yellow, #f5c518) !important;
+        color: #FFD644 !important;
+        fill: #FFD644 !important;
+      }
+      #dirListTable .row-stars svg.dir-review-star:not(.dir-review-star--lit) {
+        color: #64748b !important;
+        fill: currentColor !important;
+      }
+      html.dark #dirListTable .row-stars svg.dir-review-star:not(.dir-review-star--lit),
+      .dark #dirListTable .row-stars svg.dir-review-star:not(.dir-review-star--lit) {
+        color: #475569 !important;
       }
       #dirListTable .dir-contact-phone-btn {
         display: inline-flex;
@@ -1194,9 +1244,11 @@
       for (var i = 0; i < 5; i += 1) {
         var lit = i < full || (i === full && hasHalf);
         out +=
-          '<svg class="w-3.5 h-3.5 shrink-0 ' +
-          (lit ? 'text-brand-yellow' : 'text-slate-300 dark:text-slate-600') +
-          '" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="' +
+          '<svg class="w-3.5 h-3.5 shrink-0 dir-review-star' +
+          (lit ? ' dir-review-star--lit' : '') +
+          '" viewBox="0 0 20 20" fill="' +
+          (lit ? '#FFD644' : 'currentColor') +
+          '" aria-hidden="true"><path d="' +
           DIR_STAR_PATH +
           '"/></svg>';
       }
@@ -1720,7 +1772,7 @@
           )
           : '<span class="w-6 h-6 shrink-0 inline-flex" aria-hidden="true"></span>';
         return (
-          '<tr class="dir-result-row result-row group/row" data-listing-id="' + esc(row.id) + '" data-lead-key="' + esc(leadKey) + '" data-bookmarked="' + (bookmarked ? '1' : '0') + '" aria-selected="false">' +
+          '<tr class="dir-result-row group/row" data-listing-id="' + esc(row.id) + '" data-lead-key="' + esc(leadKey) + '" data-bookmarked="' + (bookmarked ? '1' : '0') + '" aria-selected="false">' +
           '<td data-dir-col="check" class="dir-sticky-check sticky left-0 z-[1] pl-3 pr-1 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
           '<div class="flex items-center gap-1">' +
           '<input type="checkbox" class="dir-select w-4 h-4 rounded-md border-brand-border dark:border-slate-500 text-brand-yellow focus:ring-brand-yellow cursor-pointer" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '" />' +
