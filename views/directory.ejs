@@ -249,7 +249,7 @@
       <div id="dirListEmpty" class="px-6 py-12 text-center text-sm text-brand-muted<%= (!_listings.length && !(_inboxPending || _inboxHydrate)) ? '' : ' hidden' %>">No listings yet. Add a Pipeline lead key above.</div>
       <div id="dirFilterEmpty" class="hidden px-6 py-12 text-center text-sm text-brand-muted">No listings match that search.</div>
       <div id="dirListWrap" class="overflow-x-auto<%= _listings.length ? '' : ' hidden' %>" data-dir-density="compact" style="--dir-check-sticky-w: 3.75rem;">
-        <table class="w-full text-left border-separate border-spacing-0 min-w-[48rem] dir-listings-table prospect-leads-table prospect-leads-table--compact" id="dirListTable" style="table-layout: fixed;">
+        <table class="text-left border-separate border-spacing-0 dir-listings-table prospect-leads-table prospect-leads-table--compact" id="dirListTable" style="table-layout: fixed; width: max-content; min-width: 100%;">
           <thead>
             <tr class="border-b border-brand-border/40 dark:border-white/10">
               <th data-dir-col="check" class="dir-th-wrap dir-sticky-check sticky left-0 z-[2] pl-3 pr-1 py-3.5 align-middle" style="width:3.75rem;min-width:3.75rem;max-width:3.75rem;" scope="col">
@@ -283,17 +283,17 @@
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="state" title="Sort by state">State <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
                 <span class="dir-col-resize" data-dir-resize="state" title="Resize column" aria-hidden="true"></span>
               </th>
-              <th data-dir-col="reviews" class="dir-th-wrap px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap" style="width:8rem;min-width:6rem;" scope="col">
+              <th data-dir-col="reviews" class="dir-th-wrap px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap" style="width:10.5rem;min-width:8.75rem;" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="reviews" title="Sort by review rating">Reviews <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
-                <span class="dir-col-resize" data-dir-resize="reviews" title="Resize column" aria-hidden="true"></span>
+                <span class="dir-col-resize" data-dir-resize="reviews" title="Drag to resize column" role="separator" aria-orientation="vertical"></span>
               </th>
               <th data-dir-col="contactGroup" class="dir-th-wrap dir-col-contact-group px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 align-middle" style="width:12rem;min-width:10rem;" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="phone" title="Sort by phone — filled first">Contacts <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
                 <span class="dir-col-resize" data-dir-resize="contactGroup" title="Resize column" aria-hidden="true"></span>
               </th>
-              <th data-dir-col="phone" class="dir-th-wrap dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap" style="width:9rem;min-width:7rem;" scope="col">
+              <th data-dir-col="phone" class="dir-th-wrap dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap" style="width:10.5rem;min-width:7.5rem;" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="phone" title="Sort by phone — filled first">Phone <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
-                <span class="dir-col-resize" data-dir-resize="phone" title="Resize column" aria-hidden="true"></span>
+                <span class="dir-col-resize" data-dir-resize="phone" title="Drag to resize column" role="separator" aria-orientation="vertical"></span>
               </th>
               <th data-dir-col="email" class="dir-th-wrap dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400" style="width:11rem;min-width:8rem;" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="email" title="Sort by email — listings with email first">Email <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
@@ -353,21 +353,62 @@
       }
       #dirListTable .dir-th-wrap {
         position: relative;
+        overflow: visible;
+      }
+      #dirListTable thead th,
+      #dirListTable tbody td {
+        overflow: hidden;
+        box-sizing: border-box;
+      }
+      /* Keep resize grip clickable above overflow:hidden cells */
+      #dirListTable thead th.dir-th-wrap {
+        overflow: visible;
       }
       #dirListTable .dir-col-resize {
         position: absolute;
-        right: 0;
+        right: -5px;
         top: 0;
         bottom: 0;
-        width: 6px;
+        width: 12px;
         cursor: col-resize;
-        z-index: 50;
+        z-index: 60;
         user-select: none;
         touch-action: none;
+        pointer-events: auto;
+      }
+      #dirListTable .dir-col-resize::after {
+        content: '';
+        position: absolute;
+        top: 22%;
+        bottom: 22%;
+        left: 50%;
+        width: 2px;
+        transform: translateX(-50%);
+        border-radius: 1px;
+        background: rgba(148, 163, 184, 0.55);
+        pointer-events: none;
       }
       #dirListTable .dir-col-resize:hover,
       #dirListTable .dir-col-resize.dir-col-resize--active {
-        background: rgba(232, 188, 26, 0.35);
+        background: rgba(232, 188, 26, 0.28);
+      }
+      #dirListTable .dir-col-resize:hover::after,
+      #dirListTable .dir-col-resize.dir-col-resize--active::after {
+        background: rgba(232, 188, 26, 0.95);
+        width: 3px;
+      }
+      #dirListTable td[data-dir-col="reviews"] .dir-reviews-cell,
+      #dirListTable td[data-dir-col="phone"] .dir-contact-phone-btn,
+      #dirListTable td[data-dir-col="email"],
+      #dirListTable td[data-dir-col="domain"] {
+        max-width: 100%;
+        min-width: 0;
+      }
+      #dirListTable td[data-dir-col="phone"] .dir-contact-phone-btn span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
       }
       #dirListTable td.dir-sticky-check {
         pointer-events: none;
@@ -395,7 +436,7 @@
         color: var(--brand-dark, #0f172a);
       }
       #dirListWrap[data-dir-density="compact"] #dirListTable {
-        min-width: 42rem;
+        min-width: max(100%, 56rem);
       }
       #dirListWrap[data-dir-density="compact"] #dirListTable tbody td {
         padding-top: 0.5rem;
@@ -407,7 +448,7 @@
       }
       #dirListWrap[data-dir-density="compact"] .dir-row-detail { display: none !important; }
       #dirListWrap[data-dir-density="comfortable"] #dirListTable {
-        min-width: 64rem;
+        min-width: max(100%, 96rem);
       }
       #dirListWrap[data-dir-density="comfortable"] #dirListTable tbody td {
         padding-top: 1.15rem;
@@ -480,6 +521,7 @@
         font: inherit;
         letter-spacing: inherit;
         text-transform: inherit;
+        max-width: calc(100% - 10px);
       }
       #dirListTable .dir-sort-btn.is-active { color: var(--brand-dark, #0f172a); }
       .dark #dirListTable .dir-sort-btn.is-active { color: #fff; }
@@ -1260,10 +1302,10 @@
       if (summary === '[object Object]' || /^paragraph\s*text\.?$/i.test(summary)) summary = '';
       if (!meta.ok) {
         return (
-          '<div class="lead-reviews-inner py-0.5 flex flex-col items-start gap-1">' +
+          '<div class="dir-reviews-cell lead-reviews-inner py-0.5 flex flex-col items-start gap-1 min-w-0 max-w-full overflow-hidden">' +
           '<span class="text-sm font-semibold text-rose-600 dark:text-rose-300">No reviews</span>' +
           (summary
-            ? '<span class="dir-row-detail block text-[10px] text-brand-muted max-w-[12rem] truncate" title="' +
+            ? '<span class="dir-row-detail block text-[10px] text-brand-muted max-w-full truncate" title="' +
               esc(summary) +
               '">' +
               esc(summary) +
@@ -1273,10 +1315,10 @@
         );
       }
       return (
-        '<div class="lead-reviews-inner py-0.5 flex flex-col items-start gap-1" data-rating="' +
+        '<div class="dir-reviews-cell lead-reviews-inner py-0.5 flex flex-col items-start gap-1 min-w-0 max-w-full overflow-hidden" data-rating="' +
         esc(String(meta.rating)) +
         '">' +
-        '<div class="flex items-center gap-1.5">' +
+        '<div class="flex items-center gap-1.5 min-w-0 max-w-full overflow-hidden">' +
         '<div class="row-stars flex items-center gap-0.5 shrink-0" data-rating="' +
         esc(String(meta.rating)) +
         '" data-star-size="w-3.5 h-3.5" aria-label="' +
@@ -1284,7 +1326,7 @@
         ' out of 5 stars">' +
         dirYellowStarsHtml(meta.rating) +
         '</div>' +
-        '<span class="lead-reviews-line text-sm font-bold tabular-nums text-brand-dark dark:text-slate-100" title="' +
+        '<span class="lead-reviews-line text-sm font-bold tabular-nums text-brand-dark dark:text-slate-100 truncate" title="' +
         esc(meta.rating.toFixed(1)) +
         ' stars, ' +
         esc(String(meta.count)) +
@@ -1295,7 +1337,7 @@
         ')</span></span>' +
         '</div>' +
         (summary
-          ? '<span class="dir-row-detail block text-[10px] text-brand-muted max-w-[12rem] truncate" title="' +
+          ? '<span class="dir-row-detail block text-[10px] text-brand-muted max-w-full truncate" title="' +
             esc(summary) +
             '">' +
             esc(summary) +
@@ -1325,7 +1367,7 @@
       actions: 1,
     };
     var DIR_COLS_KEY = 'adhello.directory.visibleColumns.v1';
-    var DIR_WIDTHS_KEY = 'adhello.directory.columnWidths.v1';
+    var DIR_WIDTHS_KEY = 'adhello.directory.columnWidths.v2';
     var DIR_DENSITY_KEY = 'adhello.directory.density.v1';
     var DIR_MIN_WIDTH = {
       check: 52,
@@ -1334,13 +1376,13 @@
       category: 88,
       city: 72,
       state: 44,
-      reviews: 96,
+      reviews: 140,
       contactGroup: 140,
-      phone: 100,
+      phone: 120,
       email: 120,
       domain: 110,
       google: 56,
-      actions: 140,
+      actions: 160,
     };
     var DIR_DEFAULT_WIDTH = {
       check: 60,
@@ -1349,13 +1391,13 @@
       category: 128,
       city: 128,
       state: 64,
-      reviews: 128,
-      contactGroup: 192,
-      phone: 144,
+      reviews: 168,
+      contactGroup: 200,
+      phone: 168,
       email: 176,
       domain: 160,
       google: 80,
-      actions: 224,
+      actions: 260,
     };
     /** Contact-like columns: first click puts filled values first (email with addresses on top). */
     var DIR_PRESENCE_SORT = { email: 1, phone: 1, domain: 1, google: 1 };
@@ -1553,6 +1595,7 @@
         var key = el.getAttribute('data-dir-col');
         el.classList.toggle('dir-col-hidden', !dirColumnDisplayed(key, m));
       });
+      syncDirTableWidth(dirResolvedWidthMap());
       scheduleSyncDirStickyOffsets();
     }
     function loadDirWidthMap() {
@@ -1568,11 +1611,34 @@
     function saveDirWidthMap(map) {
       try { localStorage.setItem(DIR_WIDTHS_KEY, JSON.stringify(map || {})); } catch (_) { /* ignore */ }
     }
+    function dirResolvedWidthMap(extra) {
+      return Object.assign({}, DIR_DEFAULT_WIDTH, loadDirWidthMap(), extra && typeof extra === 'object' ? extra : {});
+    }
+    function syncDirTableWidth(widthMap) {
+      var table = document.getElementById('dirListTable');
+      if (!table) return;
+      var map = loadDirColumnMap();
+      var widths = widthMap || dirResolvedWidthMap();
+      var total = 0;
+      table.querySelectorAll('thead th[data-dir-col]').forEach(function (th) {
+        if (th.classList.contains('dir-col-hidden')) return;
+        var id = th.getAttribute('data-dir-col');
+        if (!dirColumnDisplayed(id, map)) return;
+        var px = Number(widths[id]);
+        if (!Number.isFinite(px)) px = DIR_DEFAULT_WIDTH[id] || 80;
+        total += Math.max(DIR_MIN_WIDTH[id] || 48, px);
+      });
+      if (total > 0) {
+        table.style.width = total + 'px';
+        table.style.minWidth = total + 'px';
+      }
+    }
     function applyDirWidths(obj) {
       var table = document.getElementById('dirListTable');
       if (!table || !obj || typeof obj !== 'object') return;
-      Object.keys(obj).forEach(function (id) {
-        var px = Number(obj[id]);
+      var merged = dirResolvedWidthMap(obj);
+      Object.keys(merged).forEach(function (id) {
+        var px = Number(merged[id]);
         var floor = DIR_MIN_WIDTH[id] || 48;
         if (!Number.isFinite(px)) return;
         px = Math.max(floor, px);
@@ -1582,6 +1648,7 @@
           el.style.maxWidth = px + 'px';
         });
       });
+      syncDirTableWidth(merged);
       scheduleSyncDirStickyOffsets();
     }
     function clearDirWidths() {
@@ -1593,13 +1660,14 @@
         if (def) {
           el.style.width = def + 'px';
           el.style.minWidth = def + 'px';
-          el.style.maxWidth = key === 'check' ? def + 'px' : '';
+          el.style.maxWidth = def + 'px';
         } else {
           el.style.width = '';
           el.style.minWidth = '';
           el.style.maxWidth = '';
         }
       });
+      syncDirTableWidth(DIR_DEFAULT_WIDTH);
       scheduleSyncDirStickyOffsets();
     }
     function syncDirStickyColumnOffsets() {
@@ -1646,7 +1714,7 @@
           dragId = id;
           dragStartX = e.clientX;
           dragStartW = th.getBoundingClientRect().width;
-          dragWidths = loadDirWidthMap();
+          dragWidths = dirResolvedWidthMap();
           h.classList.add('dir-col-resize--active');
           document.body.style.cursor = 'col-resize';
           document.body.style.userSelect = 'none';
@@ -1658,7 +1726,7 @@
         e.preventDefault();
         var floor = DIR_MIN_WIDTH[dragId] || 48;
         var next = Math.max(floor, dragStartW + (e.clientX - dragStartX));
-        if (!dragWidths) dragWidths = {};
+        if (!dragWidths) dragWidths = dirResolvedWidthMap();
         dragWidths[dragId] = next;
         if (dragRaf) return;
         dragRaf = requestAnimationFrame(function () {
@@ -1673,8 +1741,15 @@
           dragRaf = null;
         }
         if (dragWidths) {
-          saveDirWidthMap(dragWidths);
-          applyDirWidths(dragWidths);
+          // Persist only custom overrides (skip unchanged defaults)
+          var toSave = {};
+          Object.keys(dragWidths).forEach(function (key) {
+            var px = Number(dragWidths[key]);
+            if (!Number.isFinite(px)) return;
+            toSave[key] = Math.max(DIR_MIN_WIDTH[key] || 48, px);
+          });
+          saveDirWidthMap(toSave);
+          applyDirWidths(toSave);
         }
         dragId = null;
         dragWidths = null;
