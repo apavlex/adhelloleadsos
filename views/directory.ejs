@@ -1083,7 +1083,12 @@
       if (glanceAddr) glanceAddr.textContent = addr || '—';
       setGlanceLink(document.getElementById('dirEditGlancePhone'), phone ? ('tel:' + digPhone(phone)) : '', phone, '—');
       setGlanceLink(document.getElementById('dirEditGlanceWebsite'), web.href, web.label, '—');
-      setGlanceLink(document.getElementById('dirEditGlanceEmail'), email ? ('mailto:' + email) : '', email || '—', '—');
+      setGlanceLink(
+        document.getElementById('dirEditGlanceEmail'),
+        dirLooksLikeEmail(email) ? ('mailto:' + email) : '',
+        dirLooksLikeEmail(email) ? email : '—',
+        '—'
+      );
       setGlanceHref(document.getElementById('dirEditPlacesAvatar'), placesHref, { setText: false });
       setGlanceHref(document.getElementById('dirEditRatingLink'), placesHref, { setText: false });
       setGlanceLink(document.getElementById('dirEditPlacesChip'), placesHref, 'Open Google Places', 'Google Places unavailable');
@@ -1247,15 +1252,24 @@
         '</span></a>'
       );
     }
+    function dirLooksLikeEmail(value) {
+      var s = String(value == null ? '' : value).trim();
+      if (!s) return false;
+      var lower = s.toLowerCase();
+      if (lower === 'n/a' || lower === '—' || lower === '-' || lower === '[object object]') return false;
+      // Require a real address — contact/business names often land in listing.email without "@".
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+    }
     function emailCellHtml(email, withIcon) {
       var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
-      var body = email
+      var real = dirLooksLikeEmail(email) ? String(email).trim() : '';
+      var body = real
         ? ('<a class="text-brand-yellow hover:underline font-bold text-xs truncate block min-w-0" href="mailto:' +
-          esc(email) +
+          esc(real) +
           '" title="' +
-          esc(email) +
+          esc(real) +
           '">' +
-          esc(email) +
+          esc(real) +
           '</a>')
         : dash;
       if (!withIcon) return body;
@@ -1399,7 +1413,7 @@
       google: 80,
       actions: 260,
     };
-    /** Contact-like columns: first click puts filled values first (email with addresses on top). */
+    /** Contact-like columns: first click puts filled values first (real emails with "@" on top). */
     var DIR_PRESENCE_SORT = { email: 1, phone: 1, domain: 1, google: 1 };
     var dirSort = { key: '', dir: 'desc' };
     var dirBookmarkedTop = false;
@@ -1409,6 +1423,16 @@
       var lower = s.toLowerCase();
       return lower !== 'n/a' && lower !== '—' && lower !== '-' && lower !== '[object object]';
     }
+    function dirHasPhoneValue(v) {
+      var s = String(v == null ? '' : v).trim();
+      if (!dirHasValue(s)) return false;
+      return (s.replace(/\D/g, '').length >= 7);
+    }
+    function dirPresenceHasValue(key, v) {
+      if (key === 'email') return dirLooksLikeEmail(v);
+      if (key === 'phone') return dirHasPhoneValue(v);
+      return dirHasValue(v);
+    }
     function dirSortValue(row, key) {
       if (!row) return '';
       if (key === 'business') return String(row.name || '');
@@ -1416,8 +1440,14 @@
       if (key === 'category') return String(row.category || '');
       if (key === 'city') return String(row.city || '');
       if (key === 'state') return String(row.state || '');
-      if (key === 'phone') return String(row.phone || '');
-      if (key === 'email') return String(row.email || '');
+      if (key === 'phone') {
+        var phone = String(row.phone || '').trim();
+        return dirHasPhoneValue(phone) ? phone : '';
+      }
+      if (key === 'email') {
+        var email = String(row.email || '').trim();
+        return dirLooksLikeEmail(email) ? email : '';
+      }
       if (key === 'domain') return domainLabel(row.website) || String(row.website || '');
       if (key === 'google') return String(row.googlePlacesUrl || '');
       if (key === 'reviews') {
@@ -1431,10 +1461,10 @@
       var av = dirSortValue(a, key);
       var bv = dirSortValue(b, key);
       if (presenceFirst) {
-        var ah = dirHasValue(av);
-        var bh = dirHasValue(bv);
+        var ah = dirPresenceHasValue(key, av);
+        var bh = dirPresenceHasValue(key, bv);
         if (ah !== bh) {
-          // desc = filled first; asc = empty first
+          // desc = filled first; asc = empty / missing first
           if (dir === 'desc') return ah ? -1 : 1;
           return ah ? 1 : -1;
         }
@@ -1551,9 +1581,11 @@
       var rows = Object.keys(listingsById).map(function (id) { return listingsById[id]; }).filter(Boolean);
       paintDirectoryRows(rows);
       var summary = document.getElementById('dirFilterSummary');
-      if (summary && DIR_PRESENCE_SORT[key] && dirSort.dir === 'desc') {
+      if (summary && DIR_PRESENCE_SORT[key]) {
         var label = key === 'email' ? 'email' : key === 'phone' ? 'phone' : key === 'domain' ? 'website' : 'Google Places';
-        summary.textContent = 'Sorted by ' + label + ' — listings with a ' + label + ' first.';
+        summary.textContent = dirSort.dir === 'desc'
+          ? ('Sorted by ' + label + ' — listings with a real ' + label + ' first.')
+          : ('Sorted by ' + label + ' — listings missing a ' + label + ' first.');
       }
     }
     function loadDirColumnMap() {
@@ -1816,6 +1848,12 @@
         if (phone === '[object Object]') phone = '';
         var email = String(row.email || '').trim();
         if (email === '[object Object]' || email.toLowerCase() === 'n/a') email = '';
+        var contactLabel = String(row.contactName || '').trim();
+        if (contactLabel === '[object Object]') contactLabel = '';
+        // Non-email junk in listing.email (person/business name) → show under the dash, not as mailto.
+        if (!dirLooksLikeEmail(email) && email && !contactLabel) {
+          contactLabel = email;
+        }
         var web = webParts(row.website);
         var domain = domainLabel(row.website);
         var placesHref = String(row.googlePlacesUrl || '').trim();
@@ -1887,7 +1925,7 @@
           '</td>' +
           '<td data-dir-col="email" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
           emailCellHtml(email, true) +
-          (row.contactName ? '<span class="dir-row-detail text-[10px] text-brand-muted block mt-0.5 truncate">' + esc(row.contactName) + '</span>' : '') +
+          (contactLabel ? '<span class="dir-row-detail text-[10px] text-brand-muted block mt-0.5 truncate" title="' + esc(contactLabel) + '">' + esc(contactLabel) + '</span>' : '') +
           '</td>' +
           '<td data-dir-col="domain" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
           domainCellHtml(web, domain, true) +
