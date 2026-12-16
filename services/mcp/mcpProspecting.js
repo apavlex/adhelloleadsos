@@ -14,6 +14,9 @@ const { enrollLeadsBulk } = require('../prospectingEnroll');
 const customCadences = require('../customCadences');
 const sequenceEngine = require('../sequenceEngine');
 const { filterTemplatesForWorkspace } = require('../auditCadenceGuard');
+const workspaceService = require('../workspaceService');
+const workspaceCadenceSettings = require('../workspaceCadenceSettings');
+const notify = require('../networkNotify');
 const contactFinder = require('../contactFinder');
 const ghlClient = require('../ghlClient');
 const { scoreLeadRecord } = require('../opportunityScore');
@@ -192,12 +195,89 @@ async function stopCadence(ctx, input) {
   return { stopped: results.filter((r) => r.stopped).length, results, ...(errors.length ? { errors } : {}) };
 }
 
+async function requireSequenceManager(ctx) {
+  if (ctx && ctx.canManage === true) return;
+  const ws = await dbService.getWorkspace(ctx.workspaceId);
+  const role = workspaceService.roleForEmail(ws, ctx.userEmail || '');
+  if (!workspaceService.canManageTeam(role)) {
+    throw toolError('Only workspace owners and admins can pause or resume all sequences for a workspace.', 'FORBIDDEN');
+  }
+}
+
+function cadenceSettingsPageUrl(ctx) {
+  const base = (ctx && ctx.baseUrl) || notify.baseUrlFromReq(null) || '';
+  return `${String(base).replace(/\/+$/, '')}/workspace/cadences`;
+}
+
+async function workspaceSequenceStatus(ctx) {
+  const ws = await dbService.getWorkspace(ctx.workspaceId);
+  const settings = workspaceCadenceSettings.settingsFromWorkspace(ws);
+  const leads = await dbService.getAllLeads(ctx.workspaceId);
+  let active = 0;
+  let paused = 0;
+  for (const lead of leads || []) {
+    const st = lead && lead.sequenceState;
+    if (!st || !st.status) continue;
+    if (st.status === 'active') active += 1;
+    else if (st.status === 'paused') paused += 1;
+  }
+  return {
+    action: 'workspace_status',
+    sequences_paused: settings.sequencesPaused,
+    auto_attach_on_lead_create: settings.autoAttachOnLeadCreate,
+    active_sequences: active,
+    paused_sequences: paused,
+    settings_page: cadenceSettingsPageUrl(ctx),
+    message: settings.sequencesPaused
+      ? 'All in-app sequence sends are paused for this workspace (scheduler skips this workspace).'
+      : 'Workspace sequence sends are running (subject to each lead’s active cadence).',
+  };
+}
+
+async function setWorkspaceSequencesPaused(ctx, paused) {
+  await requireSequenceManager(ctx);
+  const wid = ctx.workspaceId;
+  const ws = (await dbService.getWorkspace(wid)) || { id: wid, members: {} };
+  const next = workspaceCadenceSettings.normalizeSettings(
+    { sequencesPaused: !!paused },
+    ws.cadenceSettings,
+  );
+  await dbService.saveWorkspace(wid, {
+    ...ws,
+    cadenceSettings: next,
+    cadenceSettingsUpdatedAt: new Date().toISOString(),
+  });
+  workspaceCadenceSettings.clearPausedWorkspaceCache();
+  return {
+    action: paused ? 'pause_workspace' : 'resume_workspace',
+    sequences_paused: next.sequencesPaused,
+    auto_attach_on_lead_create: next.autoAttachOnLeadCreate,
+    settings_page: cadenceSettingsPageUrl(ctx),
+    message: paused
+      ? 'Paused all in-app sequence sends for this workspace. Open cadences are unchanged; the scheduler will skip them within one cycle (~15 min).'
+      : 'Resumed in-app sequence sends for this workspace. Active lead cadences can send again on the next scheduler cycle.',
+  };
+}
+
 async function manageSequence(ctx, input) {
   const ws = await dbService.getWorkspace(ctx.workspaceId);
   if (input.action === 'list_templates') {
     return { templates: filterTemplatesForWorkspace(sequenceEngine.listTemplates(), ws) };
   }
+  if (input.action === 'workspace_status') {
+    return workspaceSequenceStatus(ctx);
+  }
+  if (input.action === 'pause_workspace') {
+    return setWorkspaceSequencesPaused(ctx, true);
+  }
+  if (input.action === 'resume_workspace') {
+    return setWorkspaceSequencesPaused(ctx, false);
+  }
+
   const { found, errors } = await resolveMany(ctx, idsFrom(input, MAX_SEQUENCE_LEADS));
+  if (!found.length && !errors.length) {
+    throw toolError('lead_ids is required for start, pause, resume, and snooze.', 'INVALID_ARGUMENTS');
+  }
   const templateId = input.template_id || 'audit_local_14';
   if (input.action === 'start') {
     const allowed = filterTemplatesForWorkspace(sequenceEngine.listTemplates(), ws).map((t) => t.id);
@@ -210,9 +290,14 @@ async function manageSequence(ctx, input) {
       if (input.action === 'start') {
         // eslint-disable-next-line no-await-in-loop
         await sequenceEngine.startSequence(fullKey, templateId);
+      } else if (input.action === 'resume') {
+        // eslint-disable-next-line no-await-in-loop
+        const ok = await sequenceEngine.resumeSequence(fullKey);
+        if (!ok) throw new Error('No cadence on this lead to resume');
       } else {
         // eslint-disable-next-line no-await-in-loop
-        await sequenceEngine.pauseSequence(fullKey);
+        const ok = await sequenceEngine.pauseSequence(fullKey);
+        if (!ok) throw new Error('No cadence on this lead to pause');
         if (input.action === 'snooze') {
           const until = new Date(Date.now() + days * 86400000).toISOString();
           const now = new Date().toISOString();
@@ -505,11 +590,21 @@ const PROSPECTING_TOOLS = [
   {
     name: 'manage_sequence',
     description:
-      'Built-in follow-up sequences: list_templates, start a template on leads, pause it, or snooze (pause and re-engage after N days). ' +
+      'Built-in follow-up sequences. Per lead: list_templates, start, pause, resume, or snooze (pause and re-engage after N days). ' +
+      'Workspace-wide (owners/admins): workspace_status, pause_workspace, resume_workspace — pauses/resumes the scheduler for every lead without deleting Today tasks or changing each lead’s sequence status. ' +
       'A lead on a custom GHL cadence must be stopped first (stop_cadence).',
     schema: z.object({
-      action: z.enum(['list_templates', 'start', 'pause', 'snooze']),
-      lead_ids: LEAD_IDS(MAX_SEQUENCE_LEADS).optional(),
+      action: z.enum([
+        'list_templates',
+        'start',
+        'pause',
+        'resume',
+        'snooze',
+        'workspace_status',
+        'pause_workspace',
+        'resume_workspace',
+      ]),
+      lead_ids: LEAD_IDS(MAX_SEQUENCE_LEADS).optional().describe('Required for start, pause, resume, snooze.'),
       template_id: z.string().min(1).optional().describe('For start (see list_templates). Default audit_local_14.'),
       days: z.number().int().min(7).max(540).optional().describe('For snooze (default 90).'),
       note: z.string().max(500).optional().describe('For snooze.'),

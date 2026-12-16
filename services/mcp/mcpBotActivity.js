@@ -139,9 +139,23 @@ const DESCRIBE = {
     return { category: 'outreach', action: 'ghl_cadence_stop', summary: `Stopped the cadence on ${count(n, 'lead')}`, leadKeys: list(i.lead_ids) };
   },
   manage_sequence(i, r) {
+    if (i.action === 'list_templates' || i.action === 'workspace_status') return null;
+    if (i.action === 'pause_workspace' || i.action === 'resume_workspace') {
+      return {
+        category: 'outreach',
+        action: `sequence_${i.action}`,
+        summary: i.action === 'pause_workspace' ? 'Paused all workspace sequence sends' : 'Resumed workspace sequence sends',
+      };
+    }
     const n = (r && r.done) || 0;
-    if (i.action === 'list_templates' || !n) return null;
-    const what = { start: `Started sequence ${text(r.template_id, 40)} on`, pause: 'Paused the sequence on', snooze: `Snoozed the sequence ${r.days}d on` }[i.action];
+    if (!n) return null;
+    const what = {
+      start: `Started sequence ${text(r.template_id, 40)} on`,
+      pause: 'Paused the sequence on',
+      resume: 'Resumed the sequence on',
+      snooze: `Snoozed the sequence ${r.days}d on`,
+    }[i.action];
+    if (!what) return null;
     return { category: 'outreach', action: `sequence_${i.action}`, summary: `${what} ${count(n, 'lead')}`, leadKeys: list(i.lead_ids) };
   },
   find_contacts(i) {
