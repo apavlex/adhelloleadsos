@@ -7,6 +7,7 @@
  */
 
 const instantlyClient = require('./instantlyClient');
+const { toSyncDisplayName } = require('../utils/nameCleaner');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LEADS = 2000;
@@ -127,11 +128,17 @@ function payloadFrom(lead, { email, contact, requireEmail }) {
   if (!email && requireEmail) return null;
   if (!email && !name.first_name && !name.last_name && !company) return null;
   const phone = phoneOf(lead, contact);
+  const syncFirst = toSyncDisplayName(
+    name.first_name || (!email && !name.last_name && company ? company : ''),
+    80,
+  );
+  const syncLast = toSyncDisplayName(name.last_name || '', 120);
+  const syncCompany = toSyncDisplayName(company || '', 160);
   const row = {
     email: email || null,
-    first_name: name.first_name || (!email && !name.last_name && company ? company : '') || null,
-    last_name: name.last_name || null,
-    company_name: company || null,
+    first_name: syncFirst || null,
+    last_name: syncLast || null,
+    company_name: syncCompany || null,
     job_title: jobTitleOf(lead, contact) || null,
     personalization: personalizationOf(lead) || null,
     phone: phone || null,
