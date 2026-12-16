@@ -20,7 +20,8 @@ const WEBSITE_ENRICH_FIELDS = [
 ];
 
 const QUEUE_TTL_MS = 24 * 60 * 60 * 1000;
-const MAX_QUEUE_KEYS = 150;
+/** Chrome opens ~8 tabs at a time; queue can hold a full Directory run. */
+const MAX_QUEUE_KEYS = 2000;
 
 function queueStorageKey(workspaceId) {
   const wid = String(workspaceId || 'default').trim() || 'default';

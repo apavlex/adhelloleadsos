@@ -1109,15 +1109,16 @@ async function runWebsiteEnrichQueue() {
 
     const res = await chrome.runtime.sendMessage({
       type: 'PARALLEL_WEBSITE_ENRICH_QUEUE',
-      limit: 150,
+      limit: 2000,
       workspaceId: getSelectedWorkspaceId(),
+      clearWhenDone: true,
     });
     if (!res?.ok) throw new Error(res?.error || 'Website enrich failed');
 
     const data = res.data || {};
     if (data.empty) {
       setBulkStatus(
-        'No pipeline website queue. In AdHello, select leads with websites → Enrich leads, then try again.',
+        'No website queue. In AdHello Directory, select listings → Scrape websites (or Pipeline → Enrich leads), then open Bulk here or click Scrape websites again.',
         'success',
       );
       if (bulkProgressEl) bulkProgressEl.textContent = '';
@@ -1149,7 +1150,7 @@ async function refreshWebsiteQueueHint(opts) {
   try {
     const res = await chrome.runtime.sendMessage({
       type: 'GET_WEBSITE_ENRICH_QUEUE',
-      limit: 150,
+      limit: 2000,
       workspaceId: getSelectedWorkspaceId(),
     });
     const count = res?.ok ? Number(res.data?.count || 0) : 0;

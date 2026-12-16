@@ -45,7 +45,7 @@
     chrome.runtime
       .sendMessage({
         type: 'PARALLEL_WEBSITE_ENRICH_QUEUE',
-        limit: Math.min(Math.max(parseInt(data.limit, 10) || 150, 1), 150),
+        limit: Math.min(Math.max(parseInt(data.limit, 10) || 2000, 1), 2000),
         workspaceId: workspaceId || undefined,
         clearWhenDone: true,
       })

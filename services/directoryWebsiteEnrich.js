@@ -187,7 +187,7 @@ async function queueListingsForWebsiteEnrich(workspaceId, listingIds, opts = {})
     results,
     message: `Queued ${uniqueKeys.length} site${uniqueKeys.length === 1 ? '' : 's'} for Chrome scrape.`,
     hint:
-      'AdHello Chrome extension opens their websites automatically (~8 at a time) and checks Contact/About/Team pages. Reload the unpacked extension (v1.9.17+) if nothing starts.',
+      'AdHello Chrome extension opens their websites automatically (~8 at a time) and checks Contact/About/Team pages. Reload the unpacked extension (v1.9.18+) if nothing starts — or open extension → Bulk → Process website queue.',
   };
 }
 

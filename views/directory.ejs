@@ -174,14 +174,14 @@
           <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts" data-idle-label="Sync to GHL">Sync to GHL</button>
           <button type="button" id="dirSyncInstantlyBtn" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Choose or create an Instantly campaign and/or list, then push selected listings — or all if none are checked" data-idle-label="Send to Instantly">Send to Instantly</button>
           <button type="button" id="dirEnrichContactsBtn" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Hunt emails and phones on linked pipeline leads via Outscraper / BetterContact / MoltSets (up to 2000). Skips listings that already have contacts." data-idle-label="Enrich contacts">Enrich contacts</button>
-          <button type="button" id="dirScrapeWebsitesBtn" class="btn-pill border border-emerald-500/50 text-emerald-800 dark:text-emerald-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Chrome extension opens each business website (~8 tabs at a time), checks Contact/About/Team pages, and fills missing emails/phones. Needs the AdHello Chrome extension. Max 150 per run." data-idle-label="Scrape websites">Scrape websites</button>
+          <button type="button" id="dirScrapeWebsitesBtn" class="btn-pill border border-emerald-500/50 text-emerald-800 dark:text-emerald-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Chrome extension opens each selected business website (~8 tabs at a time), checks Contact/About/Team pages, and fills missing emails/phones. Needs AdHello Chrome extension v1.9.18+. Up to 2000 selected." data-idle-label="Scrape websites">Scrape websites</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirInstantlyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
       <p id="dirEnrichBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-800 dark:text-violet-200" role="status" aria-live="assertive"></p>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (finds existing contacts by email/phone — fills missing fields only, never duplicates), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (skips leads already in the campaign/list and fills blank Instantly fields), <strong class="text-brand-dark dark:text-white">Enrich contacts</strong> (paid hunt APIs on linked leads, up to 2000), <strong class="text-brand-dark dark:text-white">Scrape websites</strong> (Chrome opens ~8 sites at a time and checks Contact/About/Team pages — max 150; free, needs the AdHello extension), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (finds existing contacts by email/phone — fills missing fields only, never duplicates), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (skips leads already in the campaign/list and fills blank Instantly fields), <strong class="text-brand-dark dark:text-white">Enrich contacts</strong> (paid hunt APIs on linked leads, up to 2000), <strong class="text-brand-dark dark:text-white">Scrape websites</strong> (click this — Chrome opens each selected business site ~8 at a time for emails/phones, up to 2000; free; needs AdHello extension v1.9.18+ — do not use the extension Save popup on this page), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -1475,8 +1475,18 @@
 
     var websiteScrapeBusy = false;
     var websiteScrapeListingIds = [];
+    var websiteScrapeExtTimer = null;
+    var websiteScrapeHeardExt = false;
+    var WEBSITE_SCRAPE_MAX = 2000;
+    function clearWebsiteScrapeExtTimer() {
+      if (websiteScrapeExtTimer) {
+        clearTimeout(websiteScrapeExtTimer);
+        websiteScrapeExtTimer = null;
+      }
+    }
     function setWebsiteScrapeBusy(busy, label) {
       websiteScrapeBusy = !!busy;
+      if (!busy) clearWebsiteScrapeExtTimer();
       var btns = [
         document.getElementById('dirScrapeWebsitesBtn'),
         document.getElementById('dirEditScrapeWebsites'),
@@ -1494,6 +1504,8 @@
       var data = event.data;
       if (!data || data.source !== 'adhello-extension') return;
       if (data.type === 'WEBSITE_ENRICH_PROGRESS') {
+        websiteScrapeHeardExt = true;
+        clearWebsiteScrapeExtTimer();
         var cur = Number(data.current) || 0;
         var tot = Number(data.total) || websiteScrapeListingIds.length || 0;
         setEnrichBanner('Chrome scraping websites… ' + cur + ' of ' + tot + ' (~8 tabs at a time)');
@@ -1502,13 +1514,15 @@
         return;
       }
       if (data.type !== 'WEBSITE_ENRICH_DONE') return;
+      websiteScrapeHeardExt = true;
+      clearWebsiteScrapeExtTimer();
       var doneIds = websiteScrapeListingIds.slice();
       websiteScrapeListingIds = [];
       if (!data.ok) {
         markRowsEnriching(doneIds, 'error', data.error || 'Website scrape failed');
         setEnrichBanner(
           (data.error || 'Website scrape failed') +
-            ' — install/reload AdHello Chrome extension (v1.9.17+) from Workspace → Integrations.',
+            ' — download/reload AdHello Chrome extension (v1.9.18+) from Workspace → Integrations, then try Scrape websites again.',
           false,
         );
         setWebsiteScrapeBusy(false);
@@ -1559,21 +1573,27 @@
         setEnrichBanner('Select at least one listing with a website.', false);
         return Promise.resolve();
       }
-      if (listingIds.length > 150) {
-        setEnrichBanner('Select at most 150 listings per Chrome website scrape (opens tabs in your browser).', false);
-        return Promise.resolve();
+      if (listingIds.length > WEBSITE_SCRAPE_MAX) {
+        setEnrichBanner(
+          'Selected ' + listingIds.length + ' — starting the first ' + WEBSITE_SCRAPE_MAX +
+            '. Run Scrape websites again for the rest.',
+          true,
+        );
+        listingIds = listingIds.slice(0, WEBSITE_SCRAPE_MAX);
       }
       if (websiteScrapeBusy) {
-        setEnrichBanner('A website scrape is already running.', false);
+        setEnrichBanner('A website scrape is already running — watch for Chrome tabs opening.', false);
         return Promise.resolve();
       }
       websiteScrapeListingIds = listingIds.slice();
+      websiteScrapeHeardExt = false;
+      clearWebsiteScrapeExtTimer();
       setWebsiteScrapeBusy(true, 'Queuing…');
       markRowsEnriching(listingIds, 'starting', 'Queuing Chrome website scrape…');
       setEnrichBanner(
         listingIds.length === 1
           ? 'Queuing this site for Chrome scrape…'
-          : ('Queuing ' + listingIds.length + ' sites for Chrome scrape (~8 at a time)…'),
+          : ('Queuing ' + listingIds.length + ' sites for Chrome scrape (~8 tabs at a time)…'),
       );
       return postJson('/directory/listings/website-enrich-queue', {
         listingIds: listingIds,
@@ -1585,14 +1605,19 @@
           }
           if (data.empty || !data.queued) {
             markRowsEnriching(listingIds, 'done', data.message || 'Nothing to scrape');
-            setEnrichBanner(data.message || 'Nothing to scrape', true);
+            setEnrichBanner(
+              (data.message || 'Nothing to scrape') +
+                (data.skippedComplete
+                  ? ' Tip: open one listing → Scrape website to force a re-hunt, or use Enrich contacts for API hunt.'
+                  : ''),
+              true,
+            );
             websiteScrapeListingIds = [];
             setWebsiteScrapeBusy(false);
             return data;
           }
           setEnrichBanner(
-            (data.message || ('Queued ' + data.queued + ' sites')) +
-              ' — Chrome should open tabs now. If nothing happens, reload the AdHello extension (v1.9.17+).',
+            'Queued ' + data.queued + ' sites — waiting for AdHello Chrome extension to open tabs…',
           );
           setWebsiteScrapeBusy(true, 'Scraping… 0/' + data.queued);
           try {
@@ -1601,7 +1626,7 @@
                 source: 'adhello-app',
                 type: 'START_WEBSITE_ENRICH_QUEUE',
                 workspaceId: window.__ADHELLO_WORKSPACE_ID__ || undefined,
-                limit: 150,
+                limit: WEBSITE_SCRAPE_MAX,
                 queued: data.queued,
               },
               '*',
@@ -1609,10 +1634,18 @@
           } catch (err) {
             throw new Error('Could not talk to the Chrome extension. Is AdHello Leads installed?');
           }
+          websiteScrapeExtTimer = setTimeout(function () {
+            if (websiteScrapeHeardExt || !websiteScrapeBusy) return;
+            setEnrichBanner(
+              'Chrome did not start scraping. Close the extension popup, then: Workspace → Integrations → download AdHello extension zip → Chrome → Extensions → Load unpacked (or Reload) v1.9.18+. Keep this Directory tab open and click Scrape websites again — do not use Save in the popup.',
+              false,
+            );
+          }, 12000);
           return data;
         })
         .catch(function (err) {
           websiteScrapeListingIds = [];
+          clearWebsiteScrapeExtTimer();
           markRowsEnriching(listingIds, 'error', err.message || 'Website scrape failed');
           setEnrichBanner(err.message || 'Website scrape failed', false);
           setWebsiteScrapeBusy(false);
