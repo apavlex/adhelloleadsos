@@ -227,4 +227,7 @@ test('get_workspace_overview summarizes leads, replies, stages, pipelines and ta
   assert.ok(o.prospecting_stages.length >= 2);
   assert.ok(o.tags.some((t) => t.name === 'Warm' && t.lead_count === 1));
   assert.equal(o.members, 3);
+  assert.ok(Array.isArray(o.app_pages) && o.app_pages.length > 10);
+  assert.ok(o.app_pages.some((p) => p.id === 'directory' && p.path === '/directory'));
+  assert.ok(o.app_pages.some((p) => p.id === 'directory-seo' && p.path === '/directory-seo'));
 });

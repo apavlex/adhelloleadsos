@@ -130,7 +130,12 @@ describe('SEO / Local Rank MCP tools', () => {
     assert.ok(overview.seo.local_seo);
     assert.ok(overview.seo.pages && overview.seo.pages.local_seo === '/local-seo');
     assert.equal(overview.seo.pages.directory_seo, '/directory-seo');
+    assert.equal(overview.seo.pages.directory, '/directory');
+    assert.equal(overview.seo.pages.seo_qa, '/seo-qa');
     assert.ok(overview.seo.directory_seo);
+    assert.ok(Array.isArray(overview.app_pages));
+    assert.ok(overview.app_pages.some((p) => p.path === '/directory'));
+    assert.ok(overview.app_pages.some((p) => p.path === '/local-seo'));
   });
 
   it('get_seo_gap / get_backlinks / get_business_reviews_inbox handle empty state', async () => {

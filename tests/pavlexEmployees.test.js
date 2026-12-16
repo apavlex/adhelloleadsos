@@ -95,4 +95,13 @@ describe('pavlexEmployees', () => {
     assert.match(text, /User: Find designers/);
     assert.match(text, /Assistant: Started a search/);
   });
+
+  it('Grok handoff advertises full Directory + SEO MCP coverage', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../services/pavlex/pavlexGrokHandoff.js'), 'utf8');
+    assert.match(src, /full AdHello MCP tool surface/);
+    assert.match(src, /list_directory_listings/);
+    assert.match(src, /get_seo_overview/);
+    assert.match(src, /app_pages/);
+    assert.match(src, /\/directory/);
+  });
 });
