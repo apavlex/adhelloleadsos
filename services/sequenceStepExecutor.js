@@ -19,13 +19,28 @@ function subjectFromStepTitle(title) {
   return t.replace(/^Day\s+\d+\s*[—–-]\s*/i, '').slice(0, 160) || 'Follow-up';
 }
 
-function bodyFromStep(step, lead, baseUrl) {
-  const hint = expandCadenceText(step.hint || '', lead, { baseUrl });
-  const title = expandCadenceText(step.title || '', lead, { baseUrl });
-  if (hint && title && hint !== title) {
-    return `${title}\n\n${hint}`.trim();
+/**
+ * Real sendable copy lives on body / message / emailBody / smsBody.
+ * Title + hint are UI/task metadata only — never treat them as the email/SMS body.
+ */
+function rawStepBody(step) {
+  if (!step || typeof step !== 'object') return '';
+  const candidates = [step.body, step.message, step.emailBody, step.smsBody];
+  for (const c of candidates) {
+    const text = String(c || '').trim();
+    if (text) return text;
   }
-  return hint || title || '';
+  return '';
+}
+
+function bodyFromStep(step, lead, baseUrl) {
+  const raw = rawStepBody(step);
+  if (!raw) return '';
+  return expandCadenceText(raw, lead, { baseUrl }).trim();
+}
+
+function hasRealSendBody(step, lead, baseUrl) {
+  return !!bodyFromStep(step, lead, baseUrl);
 }
 
 /**
@@ -46,6 +61,12 @@ async function executeSequenceStep({ lead, step, workspaceId }) {
   let logBase = null;
   try {
     if (channel === 'email') {
+      if (!hasRealSendBody(step, lead, baseUrl)) {
+        console.warn(
+          `[sequenceStepExecutor] skip email — no real body (title/hint only) lead=${lead && lead.key} step=${step && step.title}`,
+        );
+        return { executed: false, reason: 'no_real_body', channel };
+      }
       if (!ghlMessaging.leadHasEmail(lead)) {
         return { executed: false, reason: 'no_email', channel };
       }
@@ -55,7 +76,7 @@ async function executeSequenceStep({ lead, step, workspaceId }) {
       }
       const title = expandCadenceText(step.title || '', lead, { baseUrl });
       const body = bodyFromStep(step, lead, baseUrl);
-      const subject = subjectFromStepTitle(title);
+      const subject = subjectFromStepTitle(title) || subjectFromStepTitle(step.subject || '') || 'Follow-up';
       logBase = { workspaceId: wid, channel: 'email', source: 'cadence', lead, subject, body };
       const sent = await ghlMessaging.sendEmailToLead({
         lead,
@@ -77,6 +98,12 @@ async function executeSequenceStep({ lead, step, workspaceId }) {
     }
 
     if (channel === 'sms') {
+      if (!hasRealSendBody(step, lead, baseUrl)) {
+        console.warn(
+          `[sequenceStepExecutor] skip sms — no real body (title/hint only) lead=${lead && lead.key} step=${step && step.title}`,
+        );
+        return { executed: false, reason: 'no_real_body', channel };
+      }
       if (!smsOutbound.leadHasPhone(lead)) {
         return { executed: false, reason: 'no_phone', channel };
       }
@@ -124,4 +151,6 @@ module.exports = {
   executeSequenceStep,
   subjectFromStepTitle,
   bodyFromStep,
+  hasRealSendBody,
+  rawStepBody,
 };

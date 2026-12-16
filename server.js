@@ -18,6 +18,7 @@ const scheduler = require('./services/scheduler');
 const nightlyPrepService = require('./services/nightlyPrep');
 const { migrateLegacyPipelineStages } = require('./services/pipelineMigration');
 const { runGlobalPipelineSeedOnce } = require('./services/pipelineStagesService');
+const { runHomeelkCadenceDefaultsOnce } = require('./services/workspaceCadenceSettings');
 const { logStartupPersistenceStatus } = require('./services/dataPersistence');
 
 const indexRoutes = require('./routes/index');
@@ -900,6 +901,7 @@ async function runStartupTasks() {
   await dbService.failOrphanedActiveJob();
   await migrateLegacyPipelineStages();
   runGlobalPipelineSeedOnce();
+  runHomeelkCadenceDefaultsOnce();
 }
 
 function boot() {

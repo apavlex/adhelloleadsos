@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const dbService = require('./database');
 const { getTemplate, dueAtIso } = require('./sequenceTemplates');
 const { createAuditReportToken } = require('./auditReportSign');
@@ -9,9 +10,56 @@ const {
   isAuditCadenceTemplate,
   workspaceAllowsAuditCadence,
 } = require('./auditCadenceGuard');
+const {
+  workspaceSequencesPaused,
+  clearPausedWorkspaceCache,
+} = require('./workspaceCadenceSettings');
+
+const SEND_CLAIM_TTL_MS = 10 * 60 * 1000;
 
 function fullLeadKey(key) {
   return key.startsWith('lead:') ? key : `lead:${key}`;
+}
+
+/**
+ * True when this lead already has an outbound cadence send for the same template + step.
+ */
+function cadenceStepAlreadySent(lead, templateId, stepIndex, channel) {
+  const tid = String(templateId || '');
+  const idx = Number(stepIndex);
+  const ch = String(channel || '').toLowerCase();
+  const wantType = ch === 'email' ? 'email_outbound' : ch === 'sms' ? 'sms_outbound' : '';
+  const updates = Array.isArray(lead && lead.updates) ? lead.updates : [];
+  for (const u of updates) {
+    if (!u || typeof u !== 'object') continue;
+    const uTid = String(u.templateId || (u.meta && u.meta.templateId) || '');
+    const uIdx = Number(
+      u.cadenceStep != null
+        ? u.cadenceStep
+        : u.meta && u.meta.stepIndex != null
+          ? u.meta.stepIndex
+          : NaN,
+    );
+    if (uTid !== tid || uIdx !== idx) continue;
+    if (wantType && u.type === wantType) return true;
+    if (
+      u.type === 'sequence_step' &&
+      u.meta &&
+      u.meta.send &&
+      u.meta.send.executed &&
+      String(u.meta.channel || '').toLowerCase() === ch
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasActiveSendClaim(st, stepIndex) {
+  if (!st || Number(st.sendClaimStep) !== Number(stepIndex)) return false;
+  const at = Date.parse(st.sendClaimAt || '');
+  if (!Number.isFinite(at)) return false;
+  return Date.now() - at < SEND_CLAIM_TTL_MS;
 }
 
 /**
@@ -121,12 +169,38 @@ function formatStepMessage(step, tplName, lead, baseUrl) {
   return `[${ch}] ${title}${hint ? ` — ${hint}` : ''}`;
 }
 
+function buildAdvancedSequenceState(st, tpl, idx) {
+  const nextIdx = idx + 1;
+  if (nextIdx >= tpl.steps.length) {
+    return {
+      templateId: st.templateId,
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+      anchorTime: st.anchorTime,
+    };
+  }
+  const next = {
+    ...st,
+    stepIndex: nextIdx,
+    nextDueAt: dueAtIso(st.anchorTime, tpl.steps[nextIdx].dayOffset),
+    status: 'active',
+  };
+  delete next.sendClaimId;
+  delete next.sendClaimStep;
+  delete next.sendClaimAt;
+  return next;
+}
+
 /**
  * Fire one due step and advance; called by scheduler.
  */
 async function processLeadSequence(lead) {
-  const st = lead.sequenceState;
+  let st = lead.sequenceState;
   if (!st || st.status !== 'active' || !st.nextDueAt) return false;
+
+  if (lead.workspaceId && (await workspaceSequencesPaused(lead.workspaceId))) {
+    return false;
+  }
 
   const tpl = getTemplate(st.templateId);
   if (!tpl || !tpl.steps.length) {
@@ -187,13 +261,71 @@ async function processLeadSequence(lead) {
     return true;
   }
 
+  // Re-read before claiming so concurrent scheduler ticks cannot double-send.
+  const fresh = await dbService.getLead(lead.key);
+  if (!fresh || !fresh.sequenceState || fresh.sequenceState.status !== 'active') return false;
+  st = fresh.sequenceState;
+  if (typeof st.stepIndex === 'number' && st.stepIndex !== idx) return false;
+  if (!st.nextDueAt || Date.parse(st.nextDueAt) > Date.now()) return false;
+  if (fresh.workspaceId && (await workspaceSequencesPaused(fresh.workspaceId))) return false;
+
   const step = tpl.steps[idx];
   const baseUrl = String(process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
-  const msg = formatStepMessage(step, tpl.name, lead, baseUrl);
+  const msg = formatStepMessage(step, tpl.name, fresh, baseUrl);
+  const { executeSequenceStep, isAutoChannel } = require('./sequenceStepExecutor');
+  const auto = isAutoChannel(step.channel);
+
+  if (auto && cadenceStepAlreadySent(fresh, st.templateId, idx, step.channel)) {
+    console.warn(
+      `[sequenceEngine] skip duplicate ${step.channel} step ${idx} for ${fresh.key} (${st.templateId})`,
+    );
+    await dbService.updateLead(fresh.key, {
+      sequenceState: buildAdvancedSequenceState(st, tpl, idx),
+      logs: [
+        {
+          type: 'sequence_step',
+          message: `${msg} · Send skipped (already_sent)`,
+          timestamp: new Date().toISOString(),
+          meta: {
+            templateId: st.templateId,
+            stepIndex: idx,
+            channel: step.channel,
+            send: { executed: false, reason: 'already_sent' },
+          },
+        },
+      ],
+    });
+    return true;
+  }
+
+  if (auto && hasActiveSendClaim(st, idx)) {
+    return false;
+  }
+
+  let claimId = null;
+  if (auto) {
+    claimId = crypto.randomBytes(8).toString('hex');
+    await dbService.updateLead(fresh.key, {
+      sequenceState: {
+        ...st,
+        sendClaimId: claimId,
+        sendClaimStep: idx,
+        sendClaimAt: new Date().toISOString(),
+      },
+    });
+    const claimed = await dbService.getLead(fresh.key);
+    const cst = claimed && claimed.sequenceState;
+    if (!cst || cst.sendClaimId !== claimId || Number(cst.sendClaimStep) !== idx) {
+      return false;
+    }
+    st = cst;
+    lead = claimed;
+  } else {
+    lead = fresh;
+  }
 
   let sendResult = null;
-  const { executeSequenceStep, isAutoChannel } = require('./sequenceStepExecutor');
-  if (isAutoChannel(step.channel)) {
+  if (auto) {
     try {
       sendResult = await executeSequenceStep({
         lead,
@@ -203,25 +335,27 @@ async function processLeadSequence(lead) {
     } catch (e) {
       sendResult = { executed: false, reason: 'send_failed', error: e && e.message };
     }
+    if (sendResult && sendResult.reason === 'no_real_body') {
+      console.warn(
+        `[sequenceEngine] skipped ${step.channel} step without real body lead=${lead.key} template=${st.templateId} step=${idx}`,
+      );
+    }
   }
 
-  const nextIdx = idx + 1;
-  let sequenceState;
-  if (nextIdx >= tpl.steps.length) {
-    sequenceState = {
-      templateId: st.templateId,
-      status: 'completed',
-      completedAt: new Date().toISOString(),
-      anchorTime: st.anchorTime,
-    };
-  } else {
-    sequenceState = {
-      ...st,
-      stepIndex: nextIdx,
-      nextDueAt: dueAtIso(st.anchorTime, tpl.steps[nextIdx].dayOffset),
-      status: 'active',
-    };
+  // Re-check after send in case another worker wrote an outbound for this step.
+  if (auto && sendResult && sendResult.executed) {
+    const afterSend = await dbService.getLead(lead.key);
+    if (afterSend && cadenceStepAlreadySent(afterSend, st.templateId, idx, step.channel)) {
+      // Another worker already recorded this send — drop our duplicate outbound log,
+      // but still advance if we still hold the claim.
+      sendResult = { executed: false, reason: 'already_sent', channel: step.channel };
+      console.warn(
+        `[sequenceEngine] suppressed duplicate outbound log for ${lead.key} step ${idx}`,
+      );
+    }
   }
+
+  const sequenceState = buildAdvancedSequenceState(st, tpl, idx);
 
   const logMeta = {
     templateId: st.templateId,
@@ -242,9 +376,14 @@ async function processLeadSequence(lead) {
     sendNote = ` · Sent via ${sendResult.provider || 'GHL'}`;
   } else if (sendResult && sendResult.reason === 'send_failed') {
     sendNote = ` · Send failed: ${(sendResult.error || 'unknown').slice(0, 80)}`;
-  } else if (sendResult && isAutoChannel(step.channel)) {
+  } else if (sendResult && sendResult.reason === 'no_real_body') {
+    sendNote = ' · Send skipped (no_real_body)';
+  } else if (sendResult && auto) {
     sendNote = ` · Send skipped (${sendResult.reason || 'not ready'})`;
   }
+
+  const latest = await dbService.getLead(lead.key);
+  const existingUpdates = Array.isArray(latest && latest.updates) ? latest.updates : Array.isArray(lead.updates) ? lead.updates : [];
 
   const stepUpdates = [
     {
@@ -255,21 +394,22 @@ async function processLeadSequence(lead) {
     },
   ];
   if (sendResult && sendResult.executed) {
-    stepUpdates.push({
-      type: sendResult.channel === 'email' ? 'email_outbound' : 'sms_outbound',
-      value:
-        sendResult.channel === 'email'
-          ? `Cadence email: ${msg.slice(0, 200)}`
-          : `Cadence SMS: ${msg.slice(0, 200)}`,
-      timestamp: new Date().toISOString(),
-      provider: sendResult.provider || 'ghl',
-      ghlMessageId: sendResult.messageId || '',
-      cadenceStep: idx,
-      templateId: st.templateId,
-    });
+    // Final guard: never append a second outbound for the same step.
+    if (!cadenceStepAlreadySent({ updates: existingUpdates }, st.templateId, idx, step.channel)) {
+      stepUpdates.push({
+        type: sendResult.channel === 'email' ? 'email_outbound' : 'sms_outbound',
+        value:
+          sendResult.channel === 'email'
+            ? `Cadence email: ${msg.slice(0, 200)}`
+            : `Cadence SMS: ${msg.slice(0, 200)}`,
+        timestamp: new Date().toISOString(),
+        provider: sendResult.provider || 'ghl',
+        ghlMessageId: sendResult.messageId || '',
+        cadenceStep: idx,
+        templateId: st.templateId,
+      });
+    }
   }
-
-  const existingUpdates = Array.isArray(lead.updates) ? lead.updates : [];
 
   await dbService.updateLead(lead.key, {
     sequenceState,
@@ -308,12 +448,14 @@ async function processLeadSequence(lead) {
 }
 
 async function runDueSequenceSteps() {
+  clearPausedWorkspaceCache();
   const leads = await dbService.getAllLeadsUnscoped();
   let n = 0;
   for (const lead of leads) {
     const st = lead.sequenceState;
     if (!st || st.status !== 'active' || lead.isDemo) continue;
     if (!st.nextDueAt || Date.parse(st.nextDueAt) > Date.now()) continue;
+    if (lead.workspaceId && (await workspaceSequencesPaused(lead.workspaceId))) continue;
     const ran = await processLeadSequence(lead);
     if (ran) n += 1;
   }
@@ -326,5 +468,7 @@ module.exports = {
   pauseActiveSequencesForWorkspace,
   processLeadSequence,
   runDueSequenceSteps,
+  cadenceStepAlreadySent,
+  clearPausedWorkspaceCache,
   listTemplates: require('./sequenceTemplates').listTemplates,
 };

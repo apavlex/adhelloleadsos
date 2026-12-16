@@ -2,6 +2,7 @@ const dbService = require('./database');
 const sequenceEngine = require('./sequenceEngine');
 const { isAgencySalesWorkspace } = require('./leadPanelWorkspace');
 const { isAuditCadenceTemplate } = require('./sequenceTemplates');
+const { isAutoAttachEnabled } = require('./workspaceCadenceSettings');
 
 function includesAny(haystack, needles) {
   const h = String(haystack || '').toLowerCase();
@@ -116,6 +117,10 @@ async function autoAttachCadenceIfNeeded({ leadKey, workspaceId }) {
   }
   const wid = String(workspaceId || lead.workspaceId || '').trim();
   const ws = wid ? await dbService.getWorkspace(wid) : null;
+  // Opt-in only — default OFF for every workspace (including agency).
+  if (!isAutoAttachEnabled(ws)) {
+    return { attached: false, reason: 'auto_attach_disabled' };
+  }
   const all = await dbService.getAllLeads(wid || workspaceId);
   const rec = recommendCadenceTemplate(lead, all, { workspace: ws });
   if (!rec || !rec.templateId) return { attached: false, reason: 'no_template' };

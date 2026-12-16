@@ -1,5 +1,6 @@
 /**
- * Parse a CSV/TSV export and upsert each row as a lead (dedupe-aware), then auto-attach cadences.
+ * Parse a CSV/TSV export and upsert each row as a lead (dedupe-aware).
+ * Cadence auto-attach runs only when the workspace opt-in setting is on.
  */
 const dbService = require('./database');
 const { parseImportFile } = require('./csvLeadImport');

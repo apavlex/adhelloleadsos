@@ -17,6 +17,7 @@ const ghlClient = require('../services/ghlClient');
 const ghlSync = require('../services/ghlSync');
 const { getWorkspaceGhlSyncDirection, normalizeGhlSyncDirection } = require('../services/ghlSyncDirection');
 const missedCallTextBack = require('../services/missedCallTextBack');
+const workspaceCadenceSettings = require('../services/workspaceCadenceSettings');
 const lobClient = require('../services/lobClient');
 const { listPlaybooks } = require('../services/directMailPlaybooks');
 const kieImageClient = require('../services/kieImageClient');
@@ -254,6 +255,7 @@ const WORKSPACE_SECTION_SLUGS = new Set([
   'voicemail',
   'routing',
   'revenue',
+  'cadences',
   'info-packs',
   'audit-page',
   'menu-links',
@@ -303,6 +305,11 @@ const WORKSPACE_SECTION_META = {
   revenue: {
     title: 'Revenue defaults',
     description: 'Fallback values for pipeline metrics and the morning brief.',
+  },
+  cadences: {
+    title: 'Cadences',
+    description:
+      'Control automatic sequence attachment on new leads and pause all in-app cadence sends for this workspace.',
   },
   'info-packs': {
     title: 'Info packs',
@@ -1951,6 +1958,17 @@ router.post('/settings', express.json(), async (req, res) => {
         autoPoolKickoffSettings = prospecting.autoPool;
       }
     }
+    if (
+      req.body &&
+      (Object.prototype.hasOwnProperty.call(req.body, 'autoAttachOnLeadCreate') ||
+        Object.prototype.hasOwnProperty.call(req.body, 'cadenceAutoAttachOnLeadCreate') ||
+        Object.prototype.hasOwnProperty.call(req.body, 'sequencesPaused') ||
+        Object.prototype.hasOwnProperty.call(req.body, 'cadenceSequencesPaused'))
+    ) {
+      ws.cadenceSettings = workspaceCadenceSettings.normalizeSettings(req.body, ws.cadenceSettings);
+      ws.cadenceSettingsUpdatedAt = new Date().toISOString();
+      workspaceCadenceSettings.clearPausedWorkspaceCache();
+    }
     await dbService.saveWorkspace(wid, ws);
     if (autoPoolKickoffSettings) {
       const { runAutoPool } = require('../services/prospectingAutoPool');
@@ -1960,7 +1978,11 @@ router.post('/settings', express.json(), async (req, res) => {
         });
       });
     }
-    res.json({ success: true, runStarted: !!autoPoolKickoffSettings });
+    res.json({
+      success: true,
+      runStarted: !!autoPoolKickoffSettings,
+      cadenceSettings: workspaceCadenceSettings.settingsFromWorkspace(ws),
+    });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message || 'Server error' });
   }
@@ -2803,7 +2825,7 @@ router.get('/:section', async (req, res, next) => {
     }
     const locals = await loadWorkspacePageLocals(req, { section });
     const ws = locals.workspace;
-    const managerSections = new Set(['phones', 'voicemail', 'revenue', 'info-packs', 'audit-page', 'menu-links', 'onboarding']);
+    const managerSections = new Set(['phones', 'voicemail', 'revenue', 'cadences', 'info-packs', 'audit-page', 'menu-links', 'onboarding']);
     if (managerSections.has(section) && !req.canManageWorkspace) {
       return res.redirect(302, '/workspace/team');
     }
