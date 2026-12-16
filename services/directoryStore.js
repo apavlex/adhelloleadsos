@@ -7,6 +7,7 @@ const { postalCodeOf } = require('../public/js/directory-list-filter');
 const dbService = require('./database');
 const { JOB_TYPES } = require('./scrapeJobTypes');
 const { toPublicReviewSummary, toPublicReviewSnippet } = require('./reviewIntel');
+const { toSyncDisplayName } = require('../utils/nameCleaner');
 const {
   resolveGoogleMapsSearchHref,
   isGoogleMapsListingUrl,
@@ -282,7 +283,7 @@ function leadPublicFields(lead) {
 
 function normalizeListingContact(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const name = clean(raw.name, 120);
+  const name = toSyncDisplayName(clean(raw.name, 120), 120);
   const title = clean(raw.title || raw.role, 80);
   let email = clean(raw.email, 160).toLowerCase();
   if (email === 'n/a') email = '';
@@ -344,7 +345,9 @@ function normalizeListing(raw, fallbackId) {
   const row = raw && typeof raw === 'object' ? raw : {};
   const id = clean(row.id || fallbackId || newListingId(), 80) || newListingId();
   const leadKey = clean(row.leadKey, 200);
-  const name = humanizeListingName(clean(row.name, 160) || 'Business') || 'Business';
+  const name =
+    toSyncDisplayName(humanizeListingName(clean(row.name, 160) || 'Business') || 'Business', 160) ||
+    'Business';
   const slug = slugify(row.slug || name);
   const rating =
     row.rating == null || row.rating === '' ? null : Number(row.rating);
@@ -376,7 +379,7 @@ function normalizeListing(raw, fallbackId) {
     postalCode: postalCodeOf(row),
     phone: clean(row.phone, 40),
     email: clean(row.email, 160).toLowerCase() === 'n/a' ? '' : clean(row.email, 160),
-    contactName: clean(row.contactName, 120),
+    contactName: toSyncDisplayName(clean(row.contactName, 120), 120),
     contacts: normalizeListingContacts(row.contacts),
     website: clean(row.website, 400),
     placeId: clean(row.placeId, 200),
@@ -535,7 +538,7 @@ function lightListing(raw, fallbackId) {
     postalCode: postalCodeOf(row),
     phone: clean(row.phone, 40),
     email: clean(row.email, 160),
-    contactName: clean(row.contactName, 120),
+    contactName: toSyncDisplayName(clean(row.contactName, 120), 120),
     website: clean(row.website, 400),
     placeId: clean(row.placeId, 200),
     googlePlacesUrl: clean(row.googlePlacesUrl, 500),
@@ -848,7 +851,7 @@ async function updateListing(workspaceId, listingId, patch = {}) {
     nextPatch.email = clean(patch.email, 160);
   }
   if (Object.prototype.hasOwnProperty.call(patch, 'contactName')) {
-    nextPatch.contactName = clean(patch.contactName, 120);
+    nextPatch.contactName = toSyncDisplayName(clean(patch.contactName, 120), 120);
   }
   bundle.listings[id] = normalizeListing(
     {

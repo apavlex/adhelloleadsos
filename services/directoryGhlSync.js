@@ -12,6 +12,7 @@ const workspaceIntegrations = require('./workspaceIntegrations');
 const ghlClient = require('./ghlClient');
 const { pushLeadContactDetails, buildPeopleLines } = require('./ghlContactDetails');
 const { findFieldInList } = require('./ghlPhoneLineFields');
+const { toSyncDisplayName } = require('../utils/nameCleaner');
 
 const SYNC_MAX = 25;
 
@@ -204,20 +205,31 @@ function buildLeadLike(listing, lead, contacts) {
     }
   });
 
+  const syncCompany = toSyncDisplayName(listing.name || '', 160) || 'Directory listing';
+  const syncPerson = toSyncDisplayName(contactName || '', 120);
   return {
-    title: contactName || listing.name || 'Directory listing',
-    companyName: listing.name || '',
+    title: syncPerson || syncCompany,
+    companyName: syncCompany,
     email: emails[0] || '',
     phone: phones[0] || '',
     website: listing.website || '',
     address: listing.address || '',
     city: listing.city || '',
     state: listing.state || '',
-    contacts: contactRows,
-    decisionMakerName: contactName || '',
-    decisionMakerTitle: (contacts.find((c) => c.name === contactName) || {}).title || '',
-    ghlSource: listing.name || 'Directory listing',
-    sourceLabel: listing.name || 'Directory listing',
+    contacts: contactRows.map((c) => ({
+      ...c,
+      name: toSyncDisplayName(c.name || '', 120),
+    })),
+    decisionMakerName: syncPerson || '',
+    decisionMakerTitle:
+      (
+        contacts.find(
+          (c) =>
+            String(c.name || '').trim().toLowerCase() === String(contactName || '').trim().toLowerCase(),
+        ) || {}
+      ).title || '',
+    ghlSource: syncCompany,
+    sourceLabel: syncCompany,
   };
 }
 

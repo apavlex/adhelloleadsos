@@ -1,4 +1,63 @@
 /**
+ * First name / last name / company for GHL, Instantly, and Directory sync.
+ * Normal Title Case (Yana, Alex) — never ALL CAPS dumps. Company acronyms
+ * like LLC / INC / SE are forced uppercase (Llc → LLC, Inc → INC).
+ */
+const SYNC_ACRONYMS = new Set([
+  'LLC',
+  'PLLC',
+  'INC',
+  'LTD',
+  'CORP',
+  'CO',
+  'SE',
+  'USA',
+  'US',
+  'UK',
+  'NW',
+  'NE',
+  'SW',
+  'PC',
+  'LP',
+  'LLP',
+]);
+
+function toSyncDisplayName(input, maxLen = 160) {
+  let s = String(input == null ? '' : input).replace(/\s+/g, ' ').trim();
+  if (!s || /^n\/?a$/i.test(s)) return '';
+  // Normalize dotted / mixed legal suffixes before title-casing.
+  s = s
+    .replace(/\bP\.?\s*L\.?\s*L\.?\s*C\.?\b/gi, 'PLLC')
+    .replace(/\bL\.?\s*L\.?\s*C\.?\b/gi, 'LLC')
+    .replace(/\bI\.?\s*N\.?\s*C\.?\b/gi, 'INC')
+    .replace(/\bL\.?\s*T\.?\s*D\.?\b/gi, 'LTD')
+    .replace(/\bC\.?\s*O\.?\s*R\.?\s*P\.?\b/gi, 'CORP')
+    .replace(/\b(LLC|INC|LTD|CORP|PLLC|SE)\./gi, '$1');
+
+  s = s
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => {
+      // Keep intentional short ALL-CAPS tokens (SE, NW) and legal suffixes.
+      const upper = word.toUpperCase().replace(/\.$/, '');
+      if (SYNC_ACRONYMS.has(upper)) return upper;
+      // Title Case: YANA → Yana, alex → Alex
+      const bare = word.replace(/\.$/, '');
+      const titled = bare.charAt(0).toUpperCase() + bare.slice(1).toLowerCase();
+      if (SYNC_ACRONYMS.has(titled.toUpperCase())) return titled.toUpperCase();
+      return titled;
+    })
+    .join(' ');
+
+  return s.slice(0, Math.max(1, Number(maxLen) || 160));
+}
+
+/** @deprecated Use toSyncDisplayName — kept as alias for in-progress callers. */
+function toSyncCapsName(input, maxLen = 160) {
+  return toSyncDisplayName(input, maxLen);
+}
+
+/**
  * Normalizes a domain or business name into a friendly, Title Case display name.
  * Example: 'pressocoffee.co' -> 'Presso Coffee'
  * Example: 'https://www.apple.com/shop' -> 'Apple'
@@ -61,4 +120,4 @@ function cleanBusinessName(input) {
   return name || 'New Lead';
 }
 
-module.exports = { cleanBusinessName };
+module.exports = { cleanBusinessName, toSyncDisplayName, toSyncCapsName };

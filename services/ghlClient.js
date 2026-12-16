@@ -11,6 +11,7 @@ const GHL_FETCH_TIMEOUT_MS = 20000;
 
 const { mergeTagLists, tagsToAdd, tagKey, parseGhlNotesResponse } = require('./ghlSyncHelpers');
 const { allEmails: allLeadEmails } = require('../public/js/contact-finder-cell');
+const { toSyncDisplayName } = require('../utils/nameCleaner');
 
 function ghlAbortSignal(ms) {
   const timeoutMs = typeof ms === 'number' && ms > 0 ? ms : GHL_FETCH_TIMEOUT_MS;
@@ -403,12 +404,19 @@ function leadToGhlContactPayload(lead, locationId, { includeTags = true } = {}) 
       ? lead.tags.map((t) => String(t).trim()).filter((t) => t && !t.startsWith('tag:'))
       : [];
 
+  const rawCompany =
+    lead.companyName != null ? String(lead.companyName).trim() : companyName || title;
+  const syncFirst = toSyncDisplayName(firstName || companyName || 'Lead', 80) || 'Lead';
+  const syncLast = toSyncDisplayName(lastName || '', 120);
+  const syncCompany = toSyncDisplayName(rawCompany || title || 'Lead', 160) || 'Lead';
+  const syncName = toSyncDisplayName(title || companyName || 'Lead', 160) || syncCompany;
+
   const payload = {
     locationId,
-    firstName: firstName || companyName || 'Lead',
-    lastName: lastName || '',
-    name: title || companyName || 'Lead',
-    companyName: lead.companyName != null ? String(lead.companyName).trim() : companyName || title,
+    firstName: syncFirst,
+    lastName: syncLast,
+    name: syncName,
+    companyName: syncCompany,
     email: email || undefined,
     phone: phone || undefined,
     address1: address || undefined,
