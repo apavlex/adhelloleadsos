@@ -185,7 +185,8 @@
       isContactHuntJobRunning() ||
       isGhlSyncJobRunning() ||
       isArtworkGenJobRunning() ||
-      isBulkOutreachJobRunning()
+      isBulkOutreachJobRunning() ||
+      hasDirectoryJobsRunning()
     );
   }
 
@@ -656,10 +657,143 @@
     );
   }
 
+  /** @type {Array<object>} */
+  let lastDirectoryJobs = [];
+
+  function hasDirectoryJobsRunning() {
+    return Array.isArray(lastDirectoryJobs) && lastDirectoryJobs.length > 0;
+  }
+
+  function directoryJobTone(kind) {
+    if (kind === 'ghl') {
+      return {
+        bg: 'bg-orange-500/5 dark:bg-orange-500/10',
+        icon: 'bg-orange-500/15 text-orange-600 dark:text-orange-300',
+        link: 'text-orange-700 dark:text-orange-300',
+      };
+    }
+    if (kind === 'instantly') {
+      return {
+        bg: 'bg-sky-500/5 dark:bg-sky-500/10',
+        icon: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+        link: 'text-sky-700 dark:text-sky-300',
+      };
+    }
+    return {
+      bg: 'bg-violet-500/5 dark:bg-violet-500/10',
+      icon: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+      link: 'text-violet-700 dark:text-violet-300',
+    };
+  }
+
+  function buildDirectoryJobsBellHtml(jobs) {
+    if (!Array.isArray(jobs) || !jobs.length) return '';
+    return jobs
+      .map(function (job) {
+        if (!job) return '';
+        var kind = String(job.kind || 'enrich');
+        var tone = directoryJobTone(kind);
+        var done = Number(job.done) || 0;
+        var total = Number(job.total) || 0;
+        var title = escapeBellHtml(job.label || 'Directory job');
+        var progress =
+          total > 0
+            ? done + ' of ' + total
+            : 'Running on the server';
+        var detail = '';
+        if (kind === 'enrich' && (job.enriched || job.failed)) {
+          detail =
+            (Number(job.enriched) || 0) +
+            ' enriched' +
+            (job.failed ? ', ' + job.failed + ' failed' : '');
+        } else if (kind === 'ghl' && (job.synced || job.failed)) {
+          detail =
+            (Number(job.synced) || 0) +
+            ' synced' +
+            (job.failed ? ', ' + job.failed + ' failed' : '');
+        } else if (kind === 'instantly' && (job.uploaded || job.failed)) {
+          detail =
+            (Number(job.uploaded) || 0) +
+            ' uploaded' +
+            (job.failed ? ', ' + job.failed + ' failed' : '');
+        }
+        var href = String(job.href || '/directory').replace(/'/g, '');
+        return (
+          '<div class="p-4 border-b border-brand-border/10 last:border-0 ' +
+          tone.bg +
+          ' cursor-pointer group/notif" data-bell-live="directory" onclick="window.location.href=\'' +
+          href +
+          '\'">' +
+          '<div class="flex items-start gap-3">' +
+          '<div class="w-8 h-8 rounded-full ' +
+          tone.icon +
+          ' flex items-center justify-center shrink-0">' +
+          '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>' +
+          '</div><div class="min-w-0">' +
+          '<div class="text-[11px] font-black text-brand-dark dark:text-white uppercase tracking-tight mb-0.5">' +
+          title +
+          ' in progress</div>' +
+          '<div class="text-[10px] font-bold text-brand-muted dark:text-slate-400 leading-tight">' +
+          escapeBellHtml(progress) +
+          (detail ? ' · ' + escapeBellHtml(detail) : '') +
+          '</div>' +
+          '<div class="mt-1 text-[9px] font-semibold text-brand-muted dark:text-slate-500">' +
+          'Safe to close this tab — work continues on the server.' +
+          '</div>' +
+          '<div class="mt-2 text-[9px] font-black uppercase ' +
+          tone.link +
+          ' group-hover/notif:translate-x-1 transition-transform">Open Directory →</div>' +
+          '</div></div></div>'
+        );
+      })
+      .join('');
+  }
+
+  function applyDirectoryJobsBellBadge(jobs) {
+    const el = document.getElementById('bulkEnhanceBellBadge');
+    if (!el) return;
+    if (
+      isBulkEnhanceJobRunning() ||
+      isGhlSyncJobRunning() ||
+      syncEnhanceSessionActive() ||
+      getIsSearching()
+    ) {
+      return;
+    }
+    if (Array.isArray(jobs) && jobs.length) {
+      var job = jobs[0];
+      var done = Number(job.done) || 0;
+      var total = Number(job.total) || 0;
+      el.textContent = total > 0 ? Math.min(done + (done < total ? 1 : 0), total) + '/' + total : 'LIVE';
+      el.classList.remove('hidden');
+      el.setAttribute(
+        'title',
+        (job.label || 'Directory job') +
+          (total > 0 ? ': ' + done + ' of ' + total : '') +
+          ' — running on the server. Safe to close this tab.',
+      );
+    } else if (el.textContent === 'LIVE' || /^\d+\/\d+$/.test(String(el.textContent || ''))) {
+      if (lastAutoOutreachSummary && lastAutoOutreachSummary.active) {
+        applyAutoOutreachBellBadge(lastAutoOutreachSummary);
+      } else {
+        el.textContent = '';
+        el.classList.add('hidden');
+        el.removeAttribute('title');
+      }
+    }
+  }
+
   function applyAutoOutreachBellBadge(summary) {
     const el = document.getElementById('bulkEnhanceBellBadge');
     if (!el) return;
-    if (isBulkEnhanceJobRunning() || isGhlSyncJobRunning() || syncEnhanceSessionActive()) return;
+    if (
+      isBulkEnhanceJobRunning() ||
+      isGhlSyncJobRunning() ||
+      syncEnhanceSessionActive() ||
+      hasDirectoryJobsRunning()
+    ) {
+      return;
+    }
     if (getIsSearching()) return;
     if (summary && summary.active) {
       el.textContent = 'LIVE';
@@ -707,13 +841,15 @@
     const bulk = isBulkEnhanceJobRunning();
     const ghl = isGhlSyncJobRunning();
     const outreach = typeof isBulkOutreachJobRunning === 'function' && isBulkOutreachJobRunning();
+    const directory = hasDirectoryJobsRunning();
     if (
       activeProcessingCount > 0 ||
       getIsSearching() ||
       bulk ||
       ghl ||
       isArtworkGenJobRunning() ||
-      outreach
+      outreach ||
+      directory
     ) {
       processingIndicator.classList.add('processing-active');
       if (bulk) {
@@ -726,6 +862,8 @@
         updateBulkOutreachBellBadge(readBulkOutreachJob());
       } else if (isArtworkGenJobRunning()) {
         updateArtworkGenBellBadge(readArtworkGenJob());
+      } else if (directory) {
+        applyDirectoryJobsBellBadge(lastDirectoryJobs);
       }
     } else {
       processingIndicator.classList.remove('processing-active');
@@ -2840,10 +2978,20 @@
 
         lastAutoOutreachSummary =
           data.autoOutreach && data.autoOutreach.active ? data.autoOutreach : null;
+        lastDirectoryJobs = Array.isArray(data.directoryJobs) ? data.directoryJobs : [];
         applyAutoOutreachBellBadge(lastAutoOutreachSummary);
+        applyDirectoryJobsBellBadge(lastDirectoryJobs);
+        if (hasDirectoryJobsRunning()) applyProcessingRing();
         const autoOutreachHtml = buildAutoOutreachBellHtml(lastAutoOutreachSummary);
+        const directoryJobsHtml = buildDirectoryJobsBellHtml(lastDirectoryJobs);
 
-        if (data.notification && !data.notification.isRead) {
+        if (directoryJobsHtml && notificationList) {
+          notificationList.innerHTML = directoryJobsHtml + autoOutreachHtml;
+          if (notificationPing) {
+            notificationPing.classList.remove('hidden');
+            notificationPing.classList.add('animate-ping');
+          }
+        } else if (data.notification && !data.notification.isRead) {
           maybeDesktopNotify(data);
           if (notificationPing) {
             notificationPing.classList.remove('hidden');
@@ -2897,6 +3045,7 @@
                   encodeURIComponent(String(n.targetFolderKey).trim())
                 : '/history';
             notificationList.innerHTML =
+              directoryJobsHtml +
               autoOutreachHtml +
               '<div class="p-4 hover:bg-brand-cream/30 dark:hover:bg-white/5 transition-colors cursor-pointer group/notif" data-bell-live="search" onclick="window.location.href=\'' +
               notifHref +
@@ -2917,33 +3066,40 @@
               '</div></div></div></div>';
           }
         } else if (renderClientBellNotifications(notificationList, notificationPing)) {
-          if (autoOutreachHtml && notificationList) {
-            notificationList.innerHTML = autoOutreachHtml + notificationList.innerHTML;
+          if ((directoryJobsHtml || autoOutreachHtml) && notificationList) {
+            notificationList.innerHTML =
+              directoryJobsHtml + autoOutreachHtml + notificationList.innerHTML;
           }
         } else if (isBulkOutreachJobRunning() && notificationList) {
           notificationList.innerHTML =
-            autoOutreachHtml + buildBulkOutreachProgressBellHtml(readBulkOutreachJob());
+            directoryJobsHtml +
+            autoOutreachHtml +
+            buildBulkOutreachProgressBellHtml(readBulkOutreachJob());
           if (notificationPing) {
             notificationPing.classList.remove('hidden');
             notificationPing.classList.add('animate-ping');
           }
         } else if (isArtworkGenJobRunning() && notificationList) {
           notificationList.innerHTML =
-            autoOutreachHtml + buildArtworkGenProgressBellHtml(readArtworkGenJob());
+            directoryJobsHtml +
+            autoOutreachHtml +
+            buildArtworkGenProgressBellHtml(readArtworkGenJob());
           if (notificationPing) {
             notificationPing.classList.remove('hidden');
             notificationPing.classList.add('animate-ping');
           }
         } else if (isGhlSyncJobRunning() && notificationList) {
           notificationList.innerHTML =
-            autoOutreachHtml + buildGhlSyncProgressBellHtml(readGhlSyncJob());
+            directoryJobsHtml +
+            autoOutreachHtml +
+            buildGhlSyncProgressBellHtml(readGhlSyncJob());
           if (notificationPing) {
             notificationPing.classList.remove('hidden');
             notificationPing.classList.add('animate-ping');
           }
-        } else if (autoOutreachHtml && notificationList) {
-          notificationList.innerHTML = autoOutreachHtml;
-          // Status card only — no urgent red ping for always-on campaigns
+        } else if ((directoryJobsHtml || autoOutreachHtml) && notificationList) {
+          notificationList.innerHTML = directoryJobsHtml + autoOutreachHtml;
+          // Directory live jobs ping; always-on campaigns stay quiet.
         } else {
           const keepPingForClientWork =
             getIsSearching() ||
@@ -2953,6 +3109,7 @@
             isGhlSyncJobRunning() ||
             isArtworkGenJobRunning() ||
             isBulkOutreachJobRunning() ||
+            hasDirectoryJobsRunning() ||
             readClientBellNotifications().some((n) => !n.isRead);
           loadRecentBellNotifications(false).then(function () {
             const hasUnreadRecent = recentBellCache.unreadCount > 0;

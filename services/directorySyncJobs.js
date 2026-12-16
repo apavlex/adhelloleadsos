@@ -232,6 +232,12 @@ async function runGhlSyncJob(job) {
   } finally {
     clearTimeout(watchdog);
     _ghlBusyByWs.delete(String(wid));
+    try {
+      // Lazy require avoids circular load with directoryBgStatus → this module.
+      require('./directoryBgStatus').logDirectoryJobFinished(wid, 'ghl', job);
+    } catch (_) {
+      /* ignore */
+    }
     const cleanup = setTimeout(() => _ghlJobs.delete(job.id), 30 * 60 * 1000);
     if (cleanup.unref) cleanup.unref();
   }
@@ -330,6 +336,11 @@ async function runInstantlySyncJob(job) {
   } finally {
     clearTimeout(watchdog);
     _instantlyBusyByWs.delete(String(wid));
+    try {
+      require('./directoryBgStatus').logDirectoryJobFinished(wid, 'instantly', job);
+    } catch (_) {
+      /* ignore */
+    }
     const cleanup = setTimeout(() => _instantlyJobs.delete(job.id), 30 * 60 * 1000);
     if (cleanup.unref) cleanup.unref();
   }
