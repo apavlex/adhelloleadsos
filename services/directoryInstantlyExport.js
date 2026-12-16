@@ -169,11 +169,46 @@ async function exportListingsToInstantly(workspaceId, opts = {}) {
     fetchImpl: opts.fetchImpl,
   });
 
+  const finalListName = listName || (createdList && createdList.name) || listId;
+  const stampedAt = new Date().toISOString();
+  // One load/save so the Directory can show live “In Instantly” / sending status.
+  try {
+    const stampBundle = await directoryStore.load(wid);
+    const nextListings = { ...(stampBundle.listings || {}) };
+    let stamped = 0;
+    for (const listing of listings) {
+      const id = listing && listing.id;
+      const prev = id ? nextListings[id] : null;
+      if (!prev) continue;
+      nextListings[id] = directoryStore.normalizeListing(
+        {
+          ...prev,
+          id,
+          instantlyListId: listId,
+          instantlyListName: finalListName,
+          instantlySyncedAt: stampedAt,
+          updatedAt: stampedAt,
+        },
+        id,
+      );
+      stamped += 1;
+    }
+    if (stamped) {
+      await directoryStore.save(wid, {
+        listings: nextListings,
+        settings: stampBundle.settings || {},
+      });
+    }
+  } catch (_) {
+    /* export already landed; directory stamp is optional */
+  }
+
   return {
     listId,
-    listName: listName || createdList && createdList.name || listId,
+    listName: finalListName,
     createdList: !!createdList,
     listingsConsidered: listings.length,
+    instantlySyncedAt: stampedAt,
     ...result,
   };
 }

@@ -140,6 +140,11 @@ describe('directory Instantly export', () => {
     assert.ok(result.uploaded >= 1 || result.sent >= 1);
     assert.ok(seen.some((c) => c.url.includes('/api/v2/lead-lists') && c.method === 'POST'));
     assert.ok(seen.some((c) => c.url.includes('/api/v2/leads/add')));
+
+    const stamped = (await directoryStore.load(WID)).listings[listingId];
+    assert.equal(stamped.instantlyListId, 'list-dir-1');
+    assert.match(stamped.instantlyListName || '', /Directory Instantly Co/);
+    assert.ok(stamped.instantlySyncedAt);
   });
 
   it('rejects when Instantly is not connected', async () => {

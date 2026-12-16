@@ -167,7 +167,7 @@
       </div>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirInstantlyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (creates a new Instantly list/folder and pushes selected listings, or all listings when none are checked), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (creates a new Instantly list/folder and pushes selected listings — or all when none are checked — with live Sending X of Y status), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -280,6 +280,7 @@
         <textarea name="contacts" rows="4" class="mt-1 w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" placeholder="Dana Lee | Office Manager | dana@example.com | 360-555-0100"></textarea>
       </label>
       <p id="dirEditGhl" class="text-[11px] text-brand-muted"></p>
+      <p id="dirEditInstantly" class="text-[11px] text-brand-muted"></p>
       <div class="grid grid-cols-2 gap-3">
         <label class="block">
           <span class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Phone</span>
@@ -486,6 +487,12 @@
           ? ('In GHL' + (row.ghlSyncedAt ? ' · synced ' + row.ghlSyncedAt : ''))
           : 'Not synced to GHL yet';
       }
+      var instantlyEl = document.getElementById('dirEditInstantly');
+      if (instantlyEl) {
+        instantlyEl.textContent = row.instantlyListId
+          ? ('In Instantly' + (row.instantlyListName ? ' · ' + row.instantlyListName : '') + (row.instantlySyncedAt ? ' · synced ' + row.instantlySyncedAt : ''))
+          : 'Not sent to Instantly yet';
+      }
       var published = editForm.querySelector('[name="published"]');
       if (published) published.checked = !!row.published;
       fillMemberSelect(row.memberId || '');
@@ -640,6 +647,9 @@
             : '')
           + (row.ghlContactId
             ? ' · <span class="font-semibold text-orange-700 dark:text-orange-300">In GHL</span>'
+            : '')
+          + (row.instantlyListId
+            ? ' · <span class="font-semibold text-sky-700 dark:text-sky-300">In Instantly</span>'
             : '')
           + (row.email ? ' · ' + esc(row.email) : '')
           + (row.contactName ? ' · ' + esc(row.contactName) : '')
@@ -1601,12 +1611,12 @@
       });
     }
     var instantlyBusy = false;
-    function setInstantlyButtonBusy(btn, busy) {
+    function setInstantlyButtonBusy(btn, busy, progressLabel) {
       if (!btn) return;
       var idle = btn.getAttribute('data-idle-label') || btn.textContent || 'Send to Instantly';
       btn.disabled = !!busy;
       btn.setAttribute('aria-busy', busy ? 'true' : 'false');
-      btn.textContent = busy ? 'Sending…' : idle;
+      btn.textContent = busy ? (progressLabel || 'Sending…') : idle;
     }
     function setRowInstantlyStatus(id, text, tone) {
       var nodes = document.querySelectorAll('.js-dir-instantly-status');
@@ -1654,64 +1664,137 @@
       showInstantlyBanner(message, ok);
       setInstantlyButtonBusy(document.getElementById('dirSyncInstantlyBtn'), false);
       setInstantlyButtonBusy(document.getElementById('dirEditSyncInstantly'), false);
-      (listingIds || []).forEach(function (id) {
-        setRowInstantlyStatus(id, message, ok === false ? 'error' : 'ok');
-        var rowBtn = document.querySelector('.js-dir-sync-instantly[data-id="' + String(id).replace(/"/g, '') + '"]');
-        setInstantlyButtonBusy(rowBtn, false);
-      });
+      var ids = listingIds || [];
+      // For bulk runs only update status lines on visible/small sets — banner carries the count.
+      if (ids.length && ids.length <= 40) {
+        ids.forEach(function (id) {
+          setRowInstantlyStatus(id, message, ok === false ? 'error' : 'ok');
+          var rowBtn = document.querySelector('.js-dir-sync-instantly[data-id="' + String(id).replace(/"/g, '') + '"]');
+          setInstantlyButtonBusy(rowBtn, false);
+        });
+      } else {
+        document.querySelectorAll('.js-dir-sync-instantly').forEach(function (rowBtn) {
+          setInstantlyButtonBusy(rowBtn, false);
+        });
+      }
       instantlyBusy = false;
     }
-    function instantlySummary(data) {
-      var listLabel = (data && data.listName) || (data && data.listId) || 'Instantly list';
-      var uploaded = data && data.uploaded != null ? data.uploaded : (data && data.sent != null ? data.sent : 0);
-      var considered = data && data.listingsConsidered != null ? data.listingsConsidered : 0;
-      var skipped = ((data && data.skippedNoEmail) || 0) + ((data && data.skippedIncomplete) || 0);
-      var duped = data && data.duplicated != null ? data.duplicated : 0;
-      var msg = 'Created Instantly list “' + listLabel + '” and sent ' + uploaded + ' of ' + considered + ' listing' + (considered === 1 ? '' : 's') + '.';
-      if (!(data && data.createdList)) {
-        msg = 'Sent ' + uploaded + ' of ' + considered + ' listing' + (considered === 1 ? '' : 's') + ' to Instantly list “' + listLabel + '”.';
-      }
+    function instantlySummaryFromTotals(totals) {
+      var listLabel = totals.listName || totals.listId || 'Instantly list';
+      var uploaded = totals.uploaded || 0;
+      var considered = totals.considered || 0;
+      var skipped = (totals.skippedNoEmail || 0) + (totals.skippedIncomplete || 0);
+      var duped = totals.duplicated || 0;
+      var msg = totals.createdList
+        ? ('Created Instantly list “' + listLabel + '” and sent ' + uploaded + ' of ' + considered + ' listing' + (considered === 1 ? '' : 's') + '.')
+        : ('Sent ' + uploaded + ' of ' + considered + ' listing' + (considered === 1 ? '' : 's') + ' to Instantly list “' + listLabel + '”.');
       if (duped) msg += ' ' + duped + ' already in the list.';
       if (skipped) msg += ' ' + skipped + ' skipped (need an email or person name for Instantly lists).';
       return { msg: msg, ok: uploaded > 0 || considered === 0 };
+    }
+    function setInstantlyProgress(done, total, listName) {
+      var label;
+      if (total <= 1) {
+        label = listName
+          ? ('Sending to Instantly list “' + listName + '”…')
+          : 'Creating Instantly list and sending…';
+      } else if (!done) {
+        label = 'Creating Instantly list and sending ' + total + ' listings…';
+      } else {
+        label = 'Sending ' + done + ' of ' + total + ' listings to Instantly'
+          + (listName ? ' (“' + listName + '”)' : '')
+          + '…';
+      }
+      showInstantlyBanner(label);
+      var btnLabel = total > 1 ? ('Sending ' + Math.min(done, total) + '/' + total + '…') : 'Sending…';
+      setInstantlyButtonBusy(document.getElementById('dirSyncInstantlyBtn'), true, btnLabel);
+      setInstantlyButtonBusy(document.getElementById('dirEditSyncInstantly'), true, btnLabel);
     }
     function runSyncInstantly(opts) {
       var options = opts || {};
       var listingIds = (options.listingIds || []).filter(Boolean);
       var sendAll = !!options.all;
-      if (!sendAll && !listingIds.length) {
+      if (sendAll) {
+        listingIds = Object.keys(listingsById || {});
+      }
+      if (!listingIds.length) {
         showInstantlyBanner('Select at least one listing, or confirm sending all directory listings to Instantly.', false);
         return Promise.resolve();
       }
       if (instantlyBusy) return Promise.resolve();
       instantlyBusy = true;
       var btn = options.button || document.getElementById('dirSyncInstantlyBtn');
-      var label = sendAll
-        ? 'Creating Instantly list and sending all directory listings…'
-        : (listingIds.length === 1
-          ? 'Creating Instantly list and sending 1 listing…'
-          : 'Creating Instantly list and sending ' + listingIds.length + ' listings…');
-      showInstantlyBanner(label);
-      setInstantlyButtonBusy(btn, true);
-      setInstantlyButtonBusy(document.getElementById('dirSyncInstantlyBtn'), true);
-      setInstantlyButtonBusy(document.getElementById('dirEditSyncInstantly'), true);
-      if (!sendAll) {
-        listingIds.forEach(function (id) {
-          setRowInstantlyStatus(id, 'Sending to Instantly…');
-          var rowBtn = document.querySelector('.js-dir-sync-instantly[data-id="' + String(id).replace(/"/g, '') + '"]');
-          setInstantlyButtonBusy(rowBtn, true);
+      var total = listingIds.length;
+      var batchSize = 50;
+      var listId = '';
+      var listName = '';
+      var createdList = false;
+      var totals = {
+        uploaded: 0,
+        duplicated: 0,
+        skippedNoEmail: 0,
+        skippedIncomplete: 0,
+        considered: 0,
+        listId: '',
+        listName: '',
+        createdList: false,
+      };
+      setInstantlyButtonBusy(btn, true, total > 1 ? 'Sending 0/' + total + '…' : 'Sending…');
+      setInstantlyButtonBusy(document.getElementById('dirSyncInstantlyBtn'), true, total > 1 ? 'Sending 0/' + total + '…' : 'Sending…');
+      setInstantlyButtonBusy(document.getElementById('dirEditSyncInstantly'), true, total > 1 ? 'Sending 0/' + total + '…' : 'Sending…');
+      setInstantlyProgress(0, total, '');
+      if (total === 1) {
+        setRowInstantlyStatus(listingIds[0], 'Sending to Instantly…');
+        var oneBtn = document.querySelector('.js-dir-sync-instantly[data-id="' + String(listingIds[0]).replace(/"/g, '') + '"]');
+        setInstantlyButtonBusy(oneBtn, true);
+      }
+      function sendNext(offset) {
+        if (offset >= total) return Promise.resolve();
+        var batch = listingIds.slice(offset, offset + batchSize);
+        var body = { listingIds: batch };
+        if (listId) {
+          body.listId = listId;
+          body.createList = false;
+        } else {
+          body.createList = true;
+        }
+        return postJson('/directory/listings/sync-instantly', body).then(function (data) {
+          if (!listId && data && data.listId) {
+            listId = data.listId;
+            listName = data.listName || listId;
+            createdList = !!data.createdList;
+            totals.listId = listId;
+            totals.listName = listName;
+            totals.createdList = createdList;
+          }
+          totals.uploaded += data && data.uploaded != null ? data.uploaded : (data && data.sent != null ? data.sent : 0);
+          totals.duplicated += data && data.duplicated != null ? data.duplicated : 0;
+          totals.skippedNoEmail += data && data.skippedNoEmail != null ? data.skippedNoEmail : 0;
+          totals.skippedIncomplete += data && data.skippedIncomplete != null ? data.skippedIncomplete : 0;
+          totals.considered += data && data.listingsConsidered != null ? data.listingsConsidered : batch.length;
+          var done = Math.min(total, offset + batch.length);
+          setInstantlyProgress(done, total, listName);
+          return sendNext(offset + batchSize);
         });
       }
-      var body = sendAll ? { all: true } : { listingIds: listingIds };
       return paintThen(function () {
-        return postJson('/directory/listings/sync-instantly', body);
+        return sendNext(0);
       })
-        .then(function (data) {
-          var summary = instantlySummary(data);
-          finishInstantly(sendAll ? [] : listingIds, summary.msg, summary.ok);
+        .then(function () {
+          var summary = instantlySummaryFromTotals(totals);
+          return refreshInboxAfterBulk().then(function () {
+            finishInstantly(total <= 40 ? listingIds : [], summary.msg, summary.ok);
+          });
         })
         .catch(function (err) {
-          finishInstantly(sendAll ? [] : listingIds, err.message || 'Instantly export failed', false);
+          var msg = err.message || 'Instantly export failed';
+          if (totals.considered) {
+            msg = 'Sent ' + totals.uploaded + ' of ' + totals.considered + ' listing'
+              + (totals.considered === 1 ? '' : 's')
+              + (listName ? ' to “' + listName + '”' : '')
+              + ' before stopping. ' + msg;
+          }
+          finishInstantly(total <= 40 ? listingIds : [], msg, false);
         });
     }
     var syncInstantlyBtn = document.getElementById('dirSyncInstantlyBtn');
