@@ -379,19 +379,26 @@ async function syncDirectoryListingsToInstantly(ctx, input) {
     throw toolError('Pass listing_id, listing_ids, slug, name, or all: true.', 'INVALID_ARGUMENTS');
   }
   const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(wid);
+  const hasCampaign = !!(input.campaign_id || input.create_campaign || input.campaign_name);
   try {
     const result = await directoryInstantlyExport.exportListingsToInstantly(wid, {
       listingIds,
       all: sendAll,
       listName: input.list_name || '',
       listId: input.list_id || '',
-      createList: input.create_list !== false,
+      createList: input.create_list === true || (!input.list_id && !hasCampaign && input.create_list !== false),
+      campaignName: input.campaign_name || '',
+      campaignId: input.campaign_id || '',
+      createCampaign: input.create_campaign === true,
       integrationEnv,
     });
     return {
       list_id: result.listId,
       list_name: result.listName,
       created_list: result.createdList,
+      campaign_id: result.campaignId,
+      campaign_name: result.campaignName,
+      created_campaign: result.createdCampaign,
       listings_considered: result.listingsConsidered,
       uploaded: result.uploaded,
       duplicated: result.duplicated,
@@ -408,7 +415,7 @@ async function syncDirectoryListingsToInstantly(ctx, input) {
 const DIRECTORY_TOOLS_INSTANTLY = {
   name: 'sync_directory_listings_to_instantly',
   description:
-    'Create an Instantly lead list (folder) and push Directory listings into it via the Instantly API. Uses listing details plus contacts from the linked pipeline lead. Pass all: true (or omit ids) to send every listing (up to 2000). Instantly lists accept a person name without email.',
+    'Push Directory listings to Instantly: an existing or new campaign, an existing or new lead list (folder), or both. Instantly stores campaigns and lists separately, so both destinations run as two uploads. Campaigns require email; lists accept a person/company name. Pass all: true (or omit ids) to send every listing (up to 2000).',
   schema: z.object({
     listing_id: z.string().optional().describe('One Directory listing id.'),
     listing_ids: z.array(z.string()).max(2000).optional().describe('Listing ids to export.'),
@@ -422,11 +429,20 @@ const DIRECTORY_TOOLS_INSTANTLY = {
       .string()
       .optional()
       .describe('Name for a new Instantly list/folder. Auto-named from the brand when omitted.'),
-    list_id: z.string().optional().describe('Existing Instantly list id. Skips creating a new list when set.'),
+    list_id: z.string().optional().describe('Existing Instantly list id.'),
     create_list: z
       .boolean()
       .optional()
-      .describe('Create a new Instantly list when list_id is omitted. Default true.'),
+      .describe('Create a new Instantly list when list_id is omitted. Defaults true when no campaign destination is set.'),
+    campaign_name: z
+      .string()
+      .optional()
+      .describe('Name for a new Instantly campaign when create_campaign is true.'),
+    campaign_id: z.string().optional().describe('Existing Instantly campaign id.'),
+    create_campaign: z
+      .boolean()
+      .optional()
+      .describe('Create a new Instantly campaign when campaign_id is omitted.'),
   }),
   run: syncDirectoryListingsToInstantly,
 };

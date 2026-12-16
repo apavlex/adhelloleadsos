@@ -119,6 +119,61 @@ async function listLeadLists(integrationEnv, opts = {}) {
   }
 }
 
+/** Weekday 9–5 schedule Instantly requires when creating a campaign. */
+function defaultCampaignSchedule(timezone = 'Etc/GMT+8') {
+  return {
+    schedules: [
+      {
+        name: 'Weekdays',
+        timing: { from: '09:00', to: '17:00' },
+        days: { 0: true, 1: true, 2: true, 3: true, 4: true, 5: false, 6: false },
+        timezone: String(timezone || 'Etc/GMT+8').trim() || 'Etc/GMT+8',
+      },
+    ],
+  };
+}
+
+/**
+ * Create an Instantly campaign (draft). Caller can activate later in Instantly.
+ * @returns {Promise<{ id: string, name: string }>}
+ */
+async function createCampaign(integrationEnv, { name, campaignSchedule, timezone, fetchImpl } = {}) {
+  const campaignName = String(name || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  if (!campaignName) {
+    const err = new Error('Instantly campaign name is required.');
+    err.code = 'INSTANTLY_CAMPAIGN_NAME_REQUIRED';
+    throw err;
+  }
+  const schedule =
+    campaignSchedule && typeof campaignSchedule === 'object'
+      ? campaignSchedule
+      : defaultCampaignSchedule(timezone);
+  const data = await request(integrationEnv, '/api/v2/campaigns', {
+    method: 'POST',
+    body: {
+      name: campaignName,
+      campaign_schedule: schedule,
+    },
+    fetchImpl,
+  });
+  const id = String((data && data.id) || '').trim();
+  if (!id) {
+    const err = new Error('Instantly did not return a campaign id.');
+    err.code = 'INSTANTLY_CAMPAIGN_CREATE_FAILED';
+    throw err;
+  }
+  return {
+    id,
+    name: String((data && data.name) || campaignName).trim() || campaignName,
+    status: data && data.status,
+    organization_id: data && data.organization_id,
+    timestamp_created: data && data.timestamp_created,
+  };
+}
+
 /**
  * Create an Instantly lead list (folder) to hold exported leads.
  * @returns {Promise<{ id: string, name: string }>}
@@ -230,6 +285,8 @@ module.exports = {
   campaignStatusLabel,
   listCampaigns,
   listLeadLists,
+  defaultCampaignSchedule,
+  createCampaign,
   createLeadList,
   addLeads,
   replyToEmail,

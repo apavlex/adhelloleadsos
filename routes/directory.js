@@ -705,8 +705,13 @@ router.post('/listings/sync-ghl', async (req, res) => {
 });
 
 /**
- * Create an Instantly lead list (folder) and push Directory listings into it.
- * Body: { all?: true, listingIds?: string[], listName?: string, listId?: string }
+ * Push Directory listings to an Instantly campaign and/or lead list (folder).
+ * Body: {
+ *   all?, listingIds?,
+ *   listId?, listName?, createList?,
+ *   campaignId?, campaignName?, createCampaign?
+ * }
+ * Instantly accepts campaign OR list per API call; both destinations = two uploads.
  * Registered before /listings/:id so "sync-instantly" is not captured as an id.
  */
 router.post('/listings/sync-instantly', async (req, res) => {
@@ -720,18 +725,25 @@ router.post('/listings/sync-instantly', async (req, res) => {
           .map((s) => s.trim())
           .filter(Boolean);
     const all = body.all === true || body.all === '1' || body.all === 'true';
+    const truthy = (v) => v === true || v === '1' || v === 'true';
     const result = await directoryInstantlyExport.exportListingsToInstantly(req.workspaceId, {
       listingIds,
       all,
-      listName: body.listName || body.name || '',
+      listName: body.listName || '',
       listId: body.listId || '',
-      createList: body.createList !== false && body.createList !== '0',
+      createList: truthy(body.createList),
+      campaignName: body.campaignName || '',
+      campaignId: body.campaignId || '',
+      createCampaign: truthy(body.createCampaign),
     });
     return res.json({
       success: true,
       listId: result.listId,
       listName: result.listName,
       createdList: result.createdList,
+      campaignId: result.campaignId,
+      campaignName: result.campaignName,
+      createdCampaign: result.createdCampaign,
       listingsConsidered: result.listingsConsidered,
       payloadsSent: result.payloadsSent,
       uploaded: result.uploaded,
@@ -739,13 +751,16 @@ router.post('/listings/sync-instantly', async (req, res) => {
       skippedNoEmail: result.skippedNoEmail,
       skippedIncomplete: result.skippedIncomplete,
       sent: result.sent,
+      listUpload: result.listUpload,
+      campaignUpload: result.campaignUpload,
     });
   } catch (e) {
     const status =
       e.code === 'INSTANTLY_NOT_CONFIGURED' ||
       e.code === 'BAD_REQUEST' ||
       e.code === 'NOT_FOUND' ||
-      e.code === 'INSTANTLY_LIST_NAME_REQUIRED'
+      e.code === 'INSTANTLY_LIST_NAME_REQUIRED' ||
+      e.code === 'INSTANTLY_CAMPAIGN_NAME_REQUIRED'
         ? 400
         : e.status === 401
           ? 401
