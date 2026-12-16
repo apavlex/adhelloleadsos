@@ -14,6 +14,7 @@ const {
   healStaleJob,
   setCriteria,
   setFolder,
+  setLeadKeys,
   loadFolderLeads,
 } = require('../services/signalQualifierJob');
 const { ensurePipelineFolders } = require('../services/pipelineFolders');
@@ -110,6 +111,63 @@ router.post('/folder', express.json(), async (req, res, next) => {
     res.json({ success: true, board });
   } catch (err) {
     next(err);
+  }
+});
+
+/**
+ * Load an explicit lead-key list onto the board (Directory → Qualify).
+ * Body: { leadKeys: string[], sourceLabel?, fill?: boolean }
+ */
+router.post('/leads', express.json(), async (req, res, next) => {
+  try {
+    if (isRunning(req.workspaceId)) {
+      return res.status(409).json({ success: false, error: 'Wait for the current fill to finish.' });
+    }
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const raw = Array.isArray(body.leadKeys)
+      ? body.leadKeys
+      : Array.isArray(body.keys)
+        ? body.keys
+        : String(body.leadKeys || body.keys || '')
+            .split(/[\n,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+    const requested = [...new Set(raw.map((k) => String(k || '').trim()).filter(Boolean))];
+    await setLeadKeys(req.workspaceId, requested, {
+      sourceLabel: body.sourceLabel || body.label || 'Selected leads',
+    });
+    let started = null;
+    const wantFill = body.fill === true || body.fill === '1' || body.fill === 'true';
+    if (wantFill) {
+      try {
+        started = await runFill(req.workspaceId);
+      } catch (err) {
+        const board = await boardPayload(req.workspaceId);
+        return res.status(err && (err.code === 'NO_LEADS' || err.code === 'NO_CRITERIA') ? 400 : 500).json({
+          success: false,
+          error: err && err.message ? err.message : 'Leads loaded, but fill could not start.',
+          board,
+          loaded: true,
+        });
+      }
+    }
+    const board = await boardPayload(req.workspaceId);
+    res.json({
+      success: true,
+      board,
+      loaded: (board.leadKeys || []).length,
+      requested: requested.length,
+      truncated: requested.length > (board.leadKeys || []).length,
+      maxLeads: MAX_LEADS,
+      fill: started || null,
+      redirect: '/qualify',
+    });
+  } catch (err) {
+    const status = err && err.code === 'NO_LEADS' ? 400 : 500;
+    res.status(status).json({
+      success: false,
+      error: err && err.message ? err.message : 'Could not load leads.',
+    });
   }
 });
 

@@ -146,6 +146,14 @@ describe('signal qualifier', () => {
     assert.match(route, /stopFill/);
     assert.match(route, /healStaleJob/);
     assert.match(route, /setFolder/);
+    assert.match(route, /setLeadKeys/);
+    assert.match(route, /\/leads/);
+    const dirRoute = fs.readFileSync(path.join(__dirname, '../routes/directory.js'), 'utf8');
+    assert.match(dirRoute, /\/listings\/qualify/);
+    assert.match(dirRoute, /setQualifyLeadKeys/);
+    const dirView = fs.readFileSync(path.join(__dirname, '../views/directory.ejs'), 'utf8');
+    assert.match(dirView, /id="dirQualifyBtn"/);
+    assert.match(dirView, /runQualifySelected/);
     const nav = fs.readFileSync(path.join(__dirname, '../views/partials/app_nav_items.ejs'), 'utf8');
     assert.match(nav, /href="\/qualify"/);
     const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
