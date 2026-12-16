@@ -431,11 +431,15 @@
         background: var(--brand-card-bg, #0f172a);
         box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
       }
+      /* Opaque sticky fills — stripe/hover rules below use transparent !important and
+         otherwise let Contacts/Google scroll through the check + name columns on mobile. */
       #dirListTable th.dir-sticky-check,
       #dirListTable td.dir-sticky-check,
       #dirListTable th.dir-sticky-business,
       #dirListTable td.dir-sticky-business {
-        background-color: var(--brand-card-bg, #fff);
+        background-color: var(--brand-card-bg, #fff) !important;
+        background-image: none !important;
+        box-shadow: 1px 0 0 rgba(17, 24, 39, 0.08);
       }
       html.dark #dirListTable th.dir-sticky-check,
       html.dark #dirListTable td.dir-sticky-check,
@@ -445,11 +449,24 @@
       .dark #dirListTable td.dir-sticky-check,
       .dark #dirListTable th.dir-sticky-business,
       .dark #dirListTable td.dir-sticky-business {
-        background-color: var(--brand-card-bg, #0f172a);
+        background-color: var(--brand-card-bg, #0f172a) !important;
+        box-shadow: 1px 0 0 rgba(255, 255, 255, 0.08);
+      }
+      #dirListTable td.dir-sticky-check {
+        z-index: 3;
+      }
+      #dirListTable th.dir-sticky-check {
+        z-index: 43;
       }
       #dirListTable td.dir-sticky-business,
       #dirListTable th.dir-sticky-business {
         left: var(--dir-check-sticky-w, 3.75rem);
+      }
+      #dirListTable td.dir-sticky-business {
+        z-index: 2;
+      }
+      #dirListTable th.dir-sticky-business {
+        z-index: 42;
       }
       #dirListTable .dir-th-wrap {
         position: relative;
@@ -585,12 +602,43 @@
       .dark #dirListTable tbody tr:nth-child(even) > td {
         background-color: transparent !important;
       }
+      /* Solid sticky overrides (must follow stripe transparent !important) */
+      #dirListTable tbody tr:nth-child(odd) > td.dir-sticky-check,
+      #dirListTable tbody tr:nth-child(odd) > td.dir-sticky-business {
+        background-color: #faf7ed !important;
+      }
+      html.dark #dirListTable tbody tr:nth-child(odd) > td.dir-sticky-check,
+      html.dark #dirListTable tbody tr:nth-child(odd) > td.dir-sticky-business,
+      .dark #dirListTable tbody tr:nth-child(odd) > td.dir-sticky-check,
+      .dark #dirListTable tbody tr:nth-child(odd) > td.dir-sticky-business {
+        background-color: #1e293b !important;
+      }
+      #dirListTable tbody tr:nth-child(even) > td.dir-sticky-check,
+      #dirListTable tbody tr:nth-child(even) > td.dir-sticky-business {
+        background-color: var(--brand-card-bg, #fff) !important;
+      }
+      html.dark #dirListTable tbody tr:nth-child(even) > td.dir-sticky-check,
+      html.dark #dirListTable tbody tr:nth-child(even) > td.dir-sticky-business,
+      .dark #dirListTable tbody tr:nth-child(even) > td.dir-sticky-check,
+      .dark #dirListTable tbody tr:nth-child(even) > td.dir-sticky-business {
+        background-color: var(--brand-card-bg, #0f172a) !important;
+      }
       #dirListTable tbody tr:hover > td {
         background-color: rgba(148, 163, 184, 0.1) !important;
       }
       html.dark #dirListTable tbody tr:hover > td,
       .dark #dirListTable tbody tr:hover > td {
         background-color: rgba(148, 163, 184, 0.12) !important;
+      }
+      #dirListTable tbody tr:hover > td.dir-sticky-check,
+      #dirListTable tbody tr:hover > td.dir-sticky-business {
+        background-color: #eef1f5 !important;
+      }
+      html.dark #dirListTable tbody tr:hover > td.dir-sticky-check,
+      html.dark #dirListTable tbody tr:hover > td.dir-sticky-business,
+      .dark #dirListTable tbody tr:hover > td.dir-sticky-check,
+      .dark #dirListTable tbody tr:hover > td.dir-sticky-business {
+        background-color: #243044 !important;
       }
       #dirListTable tbody tr.bulk-selected > td,
       #dirListTable tbody tr.bulk-selected:hover > td {
@@ -605,8 +653,22 @@
         background-image: none !important;
       }
       #dirListTable tbody tr.bulk-selected > td.dir-sticky-check,
-      #dirListTable tbody tr.bulk-selected > td.dir-sticky-business {
-        box-shadow: inset 3px 0 0 var(--brand-yellow, #f5c518);
+      #dirListTable tbody tr.bulk-selected > td.dir-sticky-business,
+      #dirListTable tbody tr.bulk-selected:hover > td.dir-sticky-check,
+      #dirListTable tbody tr.bulk-selected:hover > td.dir-sticky-business {
+        background-color: #fef3c7 !important;
+        box-shadow: inset 3px 0 0 var(--brand-yellow, #f5c518), 1px 0 0 rgba(17, 24, 39, 0.08);
+      }
+      html.dark #dirListTable tbody tr.bulk-selected > td.dir-sticky-check,
+      html.dark #dirListTable tbody tr.bulk-selected > td.dir-sticky-business,
+      html.dark #dirListTable tbody tr.bulk-selected:hover > td.dir-sticky-check,
+      html.dark #dirListTable tbody tr.bulk-selected:hover > td.dir-sticky-business,
+      .dark #dirListTable tbody tr.bulk-selected > td.dir-sticky-check,
+      .dark #dirListTable tbody tr.bulk-selected > td.dir-sticky-business,
+      .dark #dirListTable tbody tr.bulk-selected:hover > td.dir-sticky-check,
+      .dark #dirListTable tbody tr.bulk-selected:hover > td.dir-sticky-business {
+        background-color: #3f3a1f !important;
+        box-shadow: inset 3px 0 0 var(--brand-yellow, #f5c518), 1px 0 0 rgba(255, 255, 255, 0.08);
       }
       #dirListTable .dir-sort-btn {
         background: transparent;
