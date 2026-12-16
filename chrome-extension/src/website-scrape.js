@@ -408,15 +408,18 @@
   }
 
   /**
-   * Scan Contact / About / Team pages on this site for more emails.
-   * @returns {Promise<{ emails: Array<{ email: string, page: string }>, pagesChecked: string[] }>}
+   * Scan Contact / About / Team pages on this site for more emails + phones.
+   * Fetches same-origin pages in parallel (no extra Chrome tabs).
+   * @returns {Promise<{ emails: Array<{ email: string, page: string }>, phones: string[], pagesChecked: string[] }>}
    */
   async function collectSiteEmails(opts) {
     const o = opts || {};
-    const pages = contactPageCandidates(o.maxPages || 5);
+    const pages = contactPageCandidates(o.maxPages || 8);
     const docs = await Promise.all(pages.map((url) => fetchSitePage(url, o.timeoutMs || 6000)));
     const seen = new Set();
     const emails = [];
+    const phoneSeen = new Set();
+    const phones = [];
     const pagesChecked = [];
     docs.forEach((doc, i) => {
       if (!doc) return;
@@ -426,8 +429,55 @@
         seen.add(email);
         emails.push({ email, page: pages[i] });
       });
+      collectPhones(doc).forEach((phone) => {
+        const digits = String(phone || '').replace(/\D/g, '');
+        if (!digits || phoneSeen.has(digits) || phones.length >= 8) return;
+        phoneSeen.add(digits);
+        phones.push(phone);
+      });
     });
-    return { emails, pagesChecked };
+    return { emails, phones, pagesChecked };
+  }
+
+  /**
+   * Full business-site scrape: current page + Contact/About/Team pages.
+   */
+  async function scrapeBusinessWebsiteDeep(opts) {
+    const detail = extractBusinessWebsite();
+    try {
+      const site = await collectSiteEmails({
+        maxPages: (opts && opts.maxPages) || 8,
+        timeoutMs: (opts && opts.timeoutMs) || 6000,
+      });
+      const moreEmails = (site.emails || []).map((row) => row.email).filter(Boolean);
+      const allEmails = Array.from(
+        new Set([...(detail.emails || []), ...moreEmails].filter(Boolean)),
+      );
+      detail.emails = allEmails;
+      if ((!detail.email || detail.email === 'N/A') && allEmails[0]) {
+        detail.email = allEmails[0];
+      }
+      const morePhones = Array.isArray(site.phones) ? site.phones : [];
+      if ((!detail.phone || detail.phone === 'N/A') && morePhones[0]) {
+        detail.phone = morePhones[0];
+      }
+      const pages = Array.isArray(site.pagesChecked) ? site.pagesChecked.length : 0;
+      if (pages || moreEmails.length || morePhones.length) {
+        const bits = [];
+        if (pages) bits.push(`checked ${pages} contact page${pages === 1 ? '' : 's'}`);
+        if (moreEmails.length) {
+          bits.push(`${moreEmails.length} extra email${moreEmails.length === 1 ? '' : 's'}`);
+        }
+        if (morePhones.length) {
+          bits.push(`${morePhones.length} extra phone${morePhones.length === 1 ? '' : 's'}`);
+        }
+        const suffix = bits.length ? ` · ${bits.join(' · ')}` : '';
+        detail.note = `${detail.note || 'Scraped from business website'}${suffix}`;
+      }
+    } catch (_) {
+      /* keep homepage-only extract */
+    }
+    return detail;
   }
 
   function collectPhones(root) {
@@ -603,6 +653,7 @@
     isAdHelloAppUrl,
     isUsableEmail,
     extractBusinessWebsite,
+    scrapeBusinessWebsiteDeep,
     collectSocials,
     collectEmails,
     collectSiteEmails,
@@ -614,19 +665,22 @@
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.action !== 'scrapeBusinessWebsite') return false;
-      try {
-        if (!isGenericBusinessWebsiteCandidate(window.location.href)) {
-          sendResponse({
-            success: false,
-            error: 'Not a scrapeable business website.',
-            detail: null,
-          });
-          return true;
+      (async () => {
+        try {
+          if (!isGenericBusinessWebsiteCandidate(window.location.href)) {
+            sendResponse({
+              success: false,
+              error: 'Not a scrapeable business website.',
+              detail: null,
+            });
+            return;
+          }
+          const detail = await scrapeBusinessWebsiteDeep({ maxPages: 8 });
+          sendResponse({ success: true, detail });
+        } catch (err) {
+          sendResponse({ success: false, error: err?.message || String(err), detail: null });
         }
-        sendResponse({ success: true, detail: extractBusinessWebsite() });
-      } catch (err) {
-        sendResponse({ success: false, error: err?.message || String(err), detail: null });
-      }
+      })();
       return true;
     });
   }

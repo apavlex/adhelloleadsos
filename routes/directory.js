@@ -21,6 +21,7 @@ const directoryMemberLink = require('../services/directoryMemberLink');
 const directoryGhlSync = require('../services/directoryGhlSync');
 const directoryInstantlyExport = require('../services/directoryInstantlyExport');
 const directoryContactEnrich = require('../services/directoryContactEnrich');
+const directoryWebsiteEnrich = require('../services/directoryWebsiteEnrich');
 const networkNotify = require('../services/networkNotify');
 
 /** Cap per request — Outscraper is ~$0.08/business after free tier. */
@@ -1082,6 +1083,45 @@ async function runDirectoryEnrichJob(job) {
     setTimeout(() => _enrichJobs.delete(job.id), 30 * 60 * 1000);
   }
 }
+
+/**
+ * Queue selected Directory listings for Chrome-extension website scrape.
+ * Opens ~8 business sites at a time, checks Contact/About/Team pages, then
+ * fill-missing PATCHes the linked pipeline lead and copies contacts onto the listing.
+ * Body: { listingIds: string[], force?: boolean }
+ */
+router.post('/listings/website-enrich-queue', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const body = req.body || {};
+    const rawIds = Array.isArray(body.listingIds)
+      ? body.listingIds
+      : Array.isArray(body.ids)
+        ? body.ids
+        : String(body.listingIds || body.ids || body.id || '')
+            .split(/[\n,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+    const listingIds = [...new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))];
+    const force = body.force === true || body.force === '1' || body.force === 'true';
+    const result = await directoryWebsiteEnrich.queueListingsForWebsiteEnrich(
+      req.workspaceId,
+      listingIds,
+      { force },
+    );
+    return res.json({
+      success: true,
+      ...result,
+    });
+  } catch (e) {
+    const status = e.code === 'BAD_REQUEST' ? 400 : 400;
+    return res.status(status).json({
+      success: false,
+      error: e.message || 'Could not queue website scrape.',
+      max: e.max || directoryWebsiteEnrich.WEBSITE_ENRICH_MAX,
+    });
+  }
+});
 
 /**
  * Hunt emails/phones for selected Directory listings (linked pipeline leads).

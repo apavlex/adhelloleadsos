@@ -209,7 +209,8 @@ async function findLoyaltyProgramOnTab(tabId) {
   });
 }
 
-const PARALLEL_ENRICH_CONCURRENCY = 5;
+/** Open this many business-site tabs at once (Maps re-enrich + Directory/Pipeline website scrape). */
+const PARALLEL_ENRICH_CONCURRENCY = 8;
 const ZILLOW_BULK_CONCURRENCY = 3;
 const ENRICH_SCRIPTS = ['src/address-utils.js', 'src/maps-bulk-scrape.js'];
 const ZILLOW_LISTING_SCRIPTS = [

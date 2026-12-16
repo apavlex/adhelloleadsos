@@ -82,24 +82,36 @@ function leadNeedsWebsiteEnrich(lead) {
   return missingWebsiteEnrichFields(lead).length > 0;
 }
 
-function buildWebsiteEnrichQueueItem(lead) {
+function buildWebsiteEnrichQueueItem(lead, { force = false } = {}) {
   const website = pickLeadWebsite(lead);
-  const missing = missingWebsiteEnrichFields(lead);
-  if (!website || !missing.length) return null;
+  if (!website) return null;
+  let missing = missingWebsiteEnrichFields(lead);
+  if (force) {
+    // Re-hunt email/phone/socials even when some values already exist.
+    const forced = new Set([...missing, 'email', 'phone']);
+    for (const field of WEBSITE_ENRICH_FIELDS) {
+      if (['facebook', 'instagram', 'twitter', 'linkedin', 'tiktok'].includes(field)) {
+        forced.add(field);
+      }
+    }
+    missing = WEBSITE_ENRICH_FIELDS.filter((f) => forced.has(f));
+  }
+  if (!missing.length) return null;
   return {
     key: lead.key,
     title: lead.title || '',
     website,
     missing,
+    force: !!force,
   };
 }
 
-function buildWebsiteEnrichQueueItems(leads, { limit = MAX_QUEUE_KEYS } = {}) {
+function buildWebsiteEnrichQueueItems(leads, { limit = MAX_QUEUE_KEYS, force = false } = {}) {
   const max = Math.min(Math.max(1, Number(limit) || MAX_QUEUE_KEYS), MAX_QUEUE_KEYS);
   const items = [];
   for (const lead of leads || []) {
     if (items.length >= max) break;
-    const item = buildWebsiteEnrichQueueItem(lead);
+    const item = buildWebsiteEnrichQueueItem(lead, { force });
     if (item) items.push(item);
   }
   return items;
@@ -146,7 +158,7 @@ function buildWebsiteEnrichPatchFromScrape(detail, { missing, isValidEmail } = {
   return patch;
 }
 
-async function saveWebsiteEnrichQueue(dbService, workspaceId, leadKeys) {
+async function saveWebsiteEnrichQueue(dbService, workspaceId, leadKeys, opts = {}) {
   const keys = [];
   const seen = new Set();
   for (const raw of leadKeys || []) {
@@ -158,6 +170,7 @@ async function saveWebsiteEnrichQueue(dbService, workspaceId, leadKeys) {
   }
   const payload = {
     leadKeys: keys,
+    force: opts.force === true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
