@@ -128,6 +128,7 @@ describe('directory Instantly export', () => {
 
     const result = await exportListingsToInstantly(WID, {
       all: true,
+      createList: true,
       listName: 'Directory Instantly Co — Directory — test',
       integrationEnv: ENV,
       fetchImpl,
@@ -140,6 +141,11 @@ describe('directory Instantly export', () => {
     assert.ok(result.uploaded >= 1 || result.sent >= 1);
     assert.ok(seen.some((c) => c.url.includes('/api/v2/lead-lists') && c.method === 'POST'));
     assert.ok(seen.some((c) => c.url.includes('/api/v2/leads/add')));
+
+    const stamped = (await directoryStore.load(WID)).listings[listingId];
+    assert.equal(stamped.instantlyListId, 'list-dir-1');
+    assert.match(stamped.instantlyListName || '', /Directory Instantly Co/);
+    assert.ok(stamped.instantlySyncedAt);
   });
 
   it('rejects when Instantly is not connected', async () => {
@@ -165,5 +171,49 @@ describe('directory Instantly export', () => {
     assert.equal(seen.method, 'POST');
     assert.equal(seen.body.name, 'My Folder');
     assert.equal(seen.body.has_enrichment_task, false);
+  });
+
+  it('creates a campaign and uploads listings that have email', async () => {
+    const seen = [];
+    const fetchImpl = mockFetch(async (url, init) => {
+      const u = String(url);
+      const method = (init && init.method) || 'GET';
+      const body = init && init.body ? JSON.parse(init.body) : undefined;
+      seen.push({ method, url: u, body });
+      if (u.includes('/api/v2/campaigns') && method === 'POST') {
+        assert.ok(body.name);
+        assert.ok(body.campaign_schedule && body.campaign_schedule.schedules);
+        return { status: 200, body: { id: 'camp-dir-1', name: body.name } };
+      }
+      if (u.includes('/api/v2/leads/add') && method === 'POST') {
+        assert.equal(body.campaign_id, 'camp-dir-1');
+        assert.ok(!body.list_id);
+        return {
+          status: 200,
+          body: {
+            leads_uploaded: body.leads.length,
+            duplicated_leads: 0,
+            skipped_count: 0,
+            total_sent: body.leads.length,
+          },
+        };
+      }
+      return { status: 404, body: { message: 'unexpected ' + method + ' ' + u } };
+    });
+
+    const result = await exportListingsToInstantly(WID, {
+      listingIds: [listingId],
+      createCampaign: true,
+      campaignName: 'Directory Instantly Co — Campaign — test',
+      integrationEnv: ENV,
+      fetchImpl,
+    });
+
+    assert.equal(result.createdCampaign, true);
+    assert.equal(result.campaignId, 'camp-dir-1');
+    assert.equal(result.listId, '');
+    assert.ok(result.uploaded >= 1 || result.sent >= 1);
+    const stamped = (await directoryStore.load(WID)).listings[listingId];
+    assert.equal(stamped.instantlyCampaignId, 'camp-dir-1');
   });
 });

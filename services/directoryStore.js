@@ -7,6 +7,10 @@ const { postalCodeOf } = require('../public/js/directory-list-filter');
 const dbService = require('./database');
 const { JOB_TYPES } = require('./scrapeJobTypes');
 const { toPublicReviewSummary, toPublicReviewSnippet } = require('./reviewIntel');
+const {
+  resolveGoogleMapsSearchHref,
+  isGoogleMapsListingUrl,
+} = require('./googleMapsSearchHref');
 
 const TOKEN_KV_PREFIX = 'directoryToken:';
 
@@ -152,6 +156,24 @@ function leadCategoryLabel(lead) {
   return candidates[0] || '';
 }
 
+function googlePlacesUrlFromLead(lead) {
+  const l = lead && typeof lead === 'object' ? lead : {};
+  const placeId = clean(l.placeId || l.place_id, 200);
+  if (placeId) {
+    return `https://www.google.com/maps/search/?api=1&query=place_id:${encodeURIComponent(placeId)}`;
+  }
+  const href = resolveGoogleMapsSearchHref({
+    url: l.url,
+    title: l.title || l.name || l.companyName,
+    address: l.address || l.fullAddress,
+    city: l.city || (l.addressComponents && l.addressComponents.city),
+    state: l.state || (l.addressComponents && l.addressComponents.state),
+    zip: l.zip || l.zipCode,
+    postalCode: l.postalCode || (l.addressComponents && l.addressComponents.postalCode),
+  });
+  return clean(href, 500);
+}
+
 function leadPublicFields(lead) {
   const l = lead && typeof lead === 'object' ? lead : {};
   const title = humanizeListingName(clean(l.title || l.name || l.companyName, 160));
@@ -170,7 +192,13 @@ function leadPublicFields(lead) {
   });
   const category = leadCategoryLabel(l);
   const phone = clean(l.phone || l.phoneNumber || '', 40);
-  const website = clean(l.website || l.websiteUrl || l.url || '', 400);
+  const rawUrl = clean(l.url, 400);
+  const websiteCandidate = clean(l.website || l.websiteUrl, 400);
+  const website =
+    websiteCandidate ||
+    (rawUrl && !isGoogleMapsListingUrl(rawUrl) ? rawUrl : '');
+  const placeId = clean(l.placeId || l.place_id, 200);
+  const googlePlacesUrl = googlePlacesUrlFromLead(l);
   const ratingRaw =
     l.rating != null
       ? Number(l.rating)
@@ -237,6 +265,8 @@ function leadPublicFields(lead) {
     postalCode,
     phone,
     website,
+    placeId,
+    googlePlacesUrl,
     rating,
     reviewCount,
     imageUrl,
@@ -349,6 +379,8 @@ function normalizeListing(raw, fallbackId) {
     contactName: clean(row.contactName, 120),
     contacts: normalizeListingContacts(row.contacts),
     website: clean(row.website, 400),
+    placeId: clean(row.placeId, 200),
+    googlePlacesUrl: clean(row.googlePlacesUrl, 500),
     rating: Number.isFinite(rating) ? rating : null,
     reviewCount,
     imageUrl: clean(row.imageUrl, 500),
@@ -362,6 +394,11 @@ function normalizeListing(raw, fallbackId) {
     published: row.published === true,
     ghlContactId: clean(row.ghlContactId, 80),
     ghlSyncedAt: clean(row.ghlSyncedAt, 40) || null,
+    instantlyListId: clean(row.instantlyListId, 80),
+    instantlyListName: clean(row.instantlyListName, 120),
+    instantlyCampaignId: clean(row.instantlyCampaignId, 80),
+    instantlyCampaignName: clean(row.instantlyCampaignName, 120),
+    instantlySyncedAt: clean(row.instantlySyncedAt, 40) || null,
     createdAt: row.createdAt || new Date().toISOString(),
     publishedAt: row.publishedAt || (row.published === true ? new Date().toISOString() : null),
     updatedAt: row.updatedAt || new Date().toISOString(),
@@ -500,6 +537,8 @@ function lightListing(raw, fallbackId) {
     email: clean(row.email, 160),
     contactName: clean(row.contactName, 120),
     website: clean(row.website, 400),
+    placeId: clean(row.placeId, 200),
+    googlePlacesUrl: clean(row.googlePlacesUrl, 500),
     rating: Number.isFinite(ratingRaw) ? ratingRaw : null,
     reviewCount: Number.isFinite(countRaw) ? Math.max(0, Math.floor(countRaw)) : null,
     // Short list teaser only — full sanitize + long copy stay on public/detail paths.
@@ -510,6 +549,11 @@ function lightListing(raw, fallbackId) {
     published: row.published === true,
     ghlContactId: clean(row.ghlContactId, 80),
     ghlSyncedAt: clean(row.ghlSyncedAt, 40) || null,
+    instantlyListId: clean(row.instantlyListId, 80),
+    instantlyListName: clean(row.instantlyListName, 120),
+    instantlyCampaignId: clean(row.instantlyCampaignId, 80),
+    instantlyCampaignName: clean(row.instantlyCampaignName, 120),
+    instantlySyncedAt: clean(row.instantlySyncedAt, 40) || null,
     createdAt: row.createdAt || null,
     publishedAt: row.publishedAt || null,
     updatedAt: row.updatedAt || null,
@@ -956,6 +1000,7 @@ module.exports = {
   slugify,
   humanizeListingName,
   leadPublicFields,
+  googlePlacesUrlFromLead,
   leadCategoryLabel,
   normalizeListing,
   normalizeListingContacts,

@@ -20,6 +20,7 @@ const networkStore = require('../services/networkStore');
 const directoryMemberLink = require('../services/directoryMemberLink');
 const directoryGhlSync = require('../services/directoryGhlSync');
 const directoryInstantlyExport = require('../services/directoryInstantlyExport');
+const directoryContactEnrich = require('../services/directoryContactEnrich');
 const networkNotify = require('../services/networkNotify');
 
 /** Cap per request — Outscraper is ~$0.08/business after free tier. */
@@ -394,7 +395,24 @@ function slimListingForInbox(row) {
     contactName: row.contactName || '',
     ghlContactId: row.ghlContactId || '',
     ghlSyncedAt: row.ghlSyncedAt || null,
+    instantlyListId: row.instantlyListId || '',
+    instantlyListName: row.instantlyListName || '',
+    instantlyCampaignId: row.instantlyCampaignId || '',
+    instantlyCampaignName: row.instantlyCampaignName || '',
+    instantlySyncedAt: row.instantlySyncedAt || null,
     website: row.website || '',
+    placeId: row.placeId || '',
+    googlePlacesUrl:
+      row.googlePlacesUrl ||
+      directoryStore.googlePlacesUrlFromLead({
+        title: row.name,
+        address: row.address,
+        city: row.city,
+        state: row.state,
+        postalCode: row.postalCode,
+        placeId: row.placeId,
+      }) ||
+      '',
     rating: Number.isFinite(ratingRaw) ? ratingRaw : null,
     reviewCount: Number.isFinite(countRaw) ? Math.max(0, Math.floor(countRaw)) : null,
     reviewSentiment: row.reviewSentiment || '',
@@ -705,8 +723,13 @@ router.post('/listings/sync-ghl', async (req, res) => {
 });
 
 /**
- * Create an Instantly lead list (folder) and push Directory listings into it.
- * Body: { all?: true, listingIds?: string[], listName?: string, listId?: string }
+ * Push Directory listings to an Instantly campaign and/or lead list (folder).
+ * Body: {
+ *   all?, listingIds?,
+ *   listId?, listName?, createList?,
+ *   campaignId?, campaignName?, createCampaign?
+ * }
+ * Instantly accepts campaign OR list per API call; both destinations = two uploads.
  * Registered before /listings/:id so "sync-instantly" is not captured as an id.
  */
 router.post('/listings/sync-instantly', async (req, res) => {
@@ -720,18 +743,25 @@ router.post('/listings/sync-instantly', async (req, res) => {
           .map((s) => s.trim())
           .filter(Boolean);
     const all = body.all === true || body.all === '1' || body.all === 'true';
+    const truthy = (v) => v === true || v === '1' || v === 'true';
     const result = await directoryInstantlyExport.exportListingsToInstantly(req.workspaceId, {
       listingIds,
       all,
-      listName: body.listName || body.name || '',
+      listName: body.listName || '',
       listId: body.listId || '',
-      createList: body.createList !== false && body.createList !== '0',
+      createList: truthy(body.createList),
+      campaignName: body.campaignName || '',
+      campaignId: body.campaignId || '',
+      createCampaign: truthy(body.createCampaign),
     });
     return res.json({
       success: true,
       listId: result.listId,
       listName: result.listName,
       createdList: result.createdList,
+      campaignId: result.campaignId,
+      campaignName: result.campaignName,
+      createdCampaign: result.createdCampaign,
       listingsConsidered: result.listingsConsidered,
       payloadsSent: result.payloadsSent,
       uploaded: result.uploaded,
@@ -739,13 +769,16 @@ router.post('/listings/sync-instantly', async (req, res) => {
       skippedNoEmail: result.skippedNoEmail,
       skippedIncomplete: result.skippedIncomplete,
       sent: result.sent,
+      listUpload: result.listUpload,
+      campaignUpload: result.campaignUpload,
     });
   } catch (e) {
     const status =
       e.code === 'INSTANTLY_NOT_CONFIGURED' ||
       e.code === 'BAD_REQUEST' ||
       e.code === 'NOT_FOUND' ||
-      e.code === 'INSTANTLY_LIST_NAME_REQUIRED'
+      e.code === 'INSTANTLY_LIST_NAME_REQUIRED' ||
+      e.code === 'INSTANTLY_CAMPAIGN_NAME_REQUIRED'
         ? 400
         : e.status === 401
           ? 401
@@ -879,6 +912,275 @@ router.get('/listings/scrape-reviews/:jobId.json', (req, res) => {
   return res.json({ success: true, job: scrapeJobPublic(job) });
 });
 
+/** In-memory contact-enrich jobs (same pattern as review scrape — never block HTTP). */
+const _enrichJobs = new Map();
+const _enrichBusyByWs = new Set();
+const ENRICH_JOB_MAX_MS = Math.min(
+  30 * 60 * 1000,
+  Math.max(
+    60 * 1000,
+    parseInt(process.env.DIRECTORY_ENRICH_JOB_MAX_MS || String(20 * 60 * 1000), 10) || 20 * 60 * 1000,
+  ),
+);
+
+function enrichJobPublic(job) {
+  if (!job) return null;
+  return {
+    id: job.id,
+    status: job.status,
+    total: job.total,
+    done: job.done,
+    enriched: job.enriched,
+    skipped: job.skipped,
+    failed: job.failed,
+    error: job.error || null,
+    listingIds: Array.isArray(job.listingIds) ? job.listingIds.slice() : [],
+    currentListingId: job.currentListingId || null,
+    results: job.results || [],
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt || null,
+  };
+}
+
+function clearStaleEnrichBusy(workspaceId) {
+  const wid = String(workspaceId || '');
+  if (!wid || !_enrichBusyByWs.has(wid)) return false;
+  let running = null;
+  for (const job of _enrichJobs.values()) {
+    if (String(job.workspaceId) === wid && job.status === 'running') {
+      running = job;
+      break;
+    }
+  }
+  const started = running && running.startedAt ? Number(running.startedAt) : 0;
+  const stale = !running || !started || Date.now() - started > ENRICH_JOB_MAX_MS;
+  if (!stale) return false;
+  if (running) {
+    running.status = 'error';
+    running.error = running.error || 'Contact enrich timed out. Try again.';
+    running.finishedAt = Date.now();
+    running.cancel = true;
+  }
+  _enrichBusyByWs.delete(wid);
+  return true;
+}
+
+async function runDirectoryEnrichJob(job) {
+  const wid = job.workspaceId;
+  const watchdog = setTimeout(() => {
+    if (job.status === 'running') {
+      job.cancel = true;
+      job.error = job.error || 'Contact enrich timed out. Try again.';
+    }
+  }, ENRICH_JOB_MAX_MS);
+  if (watchdog.unref) watchdog.unref();
+  try {
+    const integrationEnv = await workspaceIntegrations
+      .getResolvedIntegrationEnv(wid)
+      .catch(() => ({}));
+    if (!directoryContactEnrich.enrichProvidersReady(integrationEnv)) {
+      job.status = 'error';
+      job.error =
+        'Connect Outscraper, BetterContact, or MoltSets under Workspace → Integrations to find contacts.';
+      job.finishedAt = Date.now();
+      return;
+    }
+    const bundle = await directoryStore.load(wid);
+    const byId = bundle && bundle.listings && typeof bundle.listings === 'object' ? bundle.listings : {};
+    for (let i = 0; i < job.listingIds.length; i++) {
+      if (job.cancel) break;
+      const id = job.listingIds[i];
+      job.currentListingId = id;
+      const prev = byId[id];
+      if (!prev) {
+        job.failed += 1;
+        job.done += 1;
+        job.results.push({ id, ok: false, error: 'Listing not found.' });
+        continue;
+      }
+      try {
+        await new Promise((r) => setTimeout(r, 0));
+        if (job.cancel) break;
+        const result = await directoryContactEnrich.enrichOneListing(wid, prev, {
+          integrationEnv,
+          force: !!job.force,
+        });
+        if (result && result.listing) {
+          byId[id] = result.listing;
+        }
+        if (result && result.ok && result.skipped) {
+          job.skipped += 1;
+          job.done += 1;
+          job.results.push({
+            id,
+            leadKey: result.leadKey || prev.leadKey || '',
+            ok: true,
+            skipped: true,
+            reason: result.reason || '',
+            email: result.email || '',
+            phone: result.phone || '',
+            contacts: result.contacts || 0,
+            message: result.message || 'Skipped.',
+          });
+        } else if (result && result.ok) {
+          job.enriched += 1;
+          job.done += 1;
+          job.results.push({
+            id,
+            leadKey: result.leadKey || prev.leadKey || '',
+            ok: true,
+            skipped: false,
+            found: result.found || 0,
+            filled: result.filled || [],
+            sources: result.sources || [],
+            email: result.email || '',
+            phone: result.phone || '',
+            contacts: result.contacts || 0,
+            message: result.message || 'Enriched.',
+          });
+        } else {
+          job.failed += 1;
+          job.done += 1;
+          job.results.push({
+            id,
+            leadKey: (result && result.leadKey) || prev.leadKey || '',
+            ok: false,
+            skipped: !!(result && result.skipped),
+            error: (result && result.error) || 'Contact enrich failed.',
+          });
+        }
+      } catch (e) {
+        job.failed += 1;
+        job.done += 1;
+        job.results.push({
+          id,
+          leadKey: prev.leadKey || '',
+          ok: false,
+          error: (e && e.message) || 'Contact enrich failed.',
+        });
+      }
+      if (i < job.listingIds.length - 1 && directoryContactEnrich.ENRICH_GAP_MS > 0) {
+        await new Promise((r) => setTimeout(r, directoryContactEnrich.ENRICH_GAP_MS));
+      }
+    }
+    if (job.cancel && job.error) {
+      job.status = 'error';
+    } else {
+      job.status = job.cancel ? 'cancelled' : 'done';
+    }
+    job.currentListingId = null;
+    job.finishedAt = Date.now();
+  } catch (e) {
+    job.status = 'error';
+    job.error = (e && e.message) || 'Contact enrich failed';
+    job.currentListingId = null;
+    job.finishedAt = Date.now();
+  } finally {
+    clearTimeout(watchdog);
+    _enrichBusyByWs.delete(String(wid));
+    setTimeout(() => _enrichJobs.delete(job.id), 30 * 60 * 1000);
+  }
+}
+
+/**
+ * Hunt emails/phones for selected Directory listings (linked pipeline leads).
+ * Returns immediately; poll enrich-contacts/:jobId.json for Enriching X of Y.
+ */
+router.post('/listings/enrich-contacts', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const wid = String(req.workspaceId || '');
+    if (_enrichBusyByWs.has(wid)) {
+      clearStaleEnrichBusy(wid);
+    }
+    if (_enrichBusyByWs.has(wid)) {
+      return res.status(409).json({
+        success: false,
+        pending: true,
+        error: 'A contact enrich is already running for this workspace. Wait for it to finish.',
+      });
+    }
+    const body = req.body || {};
+    const rawIds = Array.isArray(body.listingIds)
+      ? body.listingIds
+      : Array.isArray(body.ids)
+        ? body.ids
+        : String(body.listingIds || body.ids || body.id || '')
+            .split(/[\n,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+    const listingIds = [...new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))];
+    if (!listingIds.length) {
+      return res.status(400).json({ success: false, error: 'Select at least one listing.' });
+    }
+    if (listingIds.length > directoryContactEnrich.ENRICH_MAX) {
+      return res.status(400).json({
+        success: false,
+        error: `Select at most ${directoryContactEnrich.ENRICH_MAX} listings per run (enrichment cost).`,
+        max: directoryContactEnrich.ENRICH_MAX,
+      });
+    }
+
+    const integrationEnv = await workspaceIntegrations
+      .getResolvedIntegrationEnv(wid)
+      .catch(() => ({}));
+    if (!directoryContactEnrich.enrichProvidersReady(integrationEnv)) {
+      return res.status(400).json({
+        success: false,
+        error:
+          'Connect Outscraper, BetterContact, or MoltSets under Workspace → Integrations to find contacts.',
+      });
+    }
+
+    const jobId = `direnr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const job = {
+      id: jobId,
+      workspaceId: wid,
+      listingIds,
+      force: body.force === true || body.force === '1' || body.force === 'on',
+      status: 'running',
+      total: listingIds.length,
+      done: 0,
+      enriched: 0,
+      skipped: 0,
+      failed: 0,
+      results: [],
+      error: null,
+      currentListingId: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+      cancel: false,
+    };
+    _enrichJobs.set(jobId, job);
+    _enrichBusyByWs.add(wid);
+    setImmediate(() => {
+      void runDirectoryEnrichJob(job);
+    });
+
+    return res.status(202).json({
+      success: true,
+      pending: true,
+      jobId,
+      max: directoryContactEnrich.ENRICH_MAX,
+      job: enrichJobPublic(job),
+    });
+  } catch (e) {
+    return res.status(500).json({
+      success: false,
+      error: (e && e.message) || 'Contact enrich failed',
+    });
+  }
+});
+
+router.get('/listings/enrich-contacts/:jobId.json', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = _enrichJobs.get(String(req.params.jobId || ''));
+  if (!job || String(job.workspaceId) !== String(req.workspaceId || '')) {
+    return res.status(404).json({ success: false, error: 'Job not found.' });
+  }
+  return res.json({ success: true, job: enrichJobPublic(job) });
+});
+
 /** Edit curated listing fields (name, category, description, reviews, etc.). */
 router.post('/listings/:id', async (req, res, next) => {
   try {
@@ -903,6 +1205,8 @@ router.post('/listings/:id', async (req, res, next) => {
       contactName: body.contactName,
       contacts: body.contacts,
       website: body.website,
+      placeId: body.placeId,
+      googlePlacesUrl: body.googlePlacesUrl,
       rating: body.rating === '' || body.rating == null ? null : body.rating,
       reviewCount: body.reviewCount === '' || body.reviewCount == null ? null : body.reviewCount,
       description: body.description,
@@ -1006,9 +1310,44 @@ router.get('/listings/:id.json', async (req, res, next) => {
   try {
     const bundle = await directoryStore.load(req.workspaceId);
     const id = String(req.params.id || '');
-    const row = (directoryStore.listListings(bundle) || []).find((r) => r && r.id === id);
+    let row = (directoryStore.listListings(bundle) || []).find((r) => r && r.id === id);
     if (!row) {
       return res.status(404).json({ success: false, error: 'Listing not found.' });
+    }
+    // Backfill Google Places from the linked pipeline lead when the listing is older.
+    if (!row.googlePlacesUrl && row.leadKey) {
+      try {
+        const lead = await dbService.getLead(row.leadKey, req.workspaceId);
+        if (lead) {
+          const fields = directoryStore.leadPublicFields(lead);
+          const googlePlacesUrl = fields.googlePlacesUrl || '';
+          const placeId = fields.placeId || '';
+          if (googlePlacesUrl || placeId) {
+            row = { ...row, googlePlacesUrl, placeId: placeId || row.placeId || '' };
+            try {
+              await directoryStore.updateListing(req.workspaceId, id, {
+                googlePlacesUrl,
+                placeId: placeId || undefined,
+              });
+            } catch (_) {
+              /* read path still returns the link */
+            }
+          }
+        }
+      } catch (_) {
+        /* ignore */
+      }
+    }
+    if (!row.googlePlacesUrl) {
+      const fallback = directoryStore.googlePlacesUrlFromLead({
+        title: row.name,
+        address: row.address,
+        city: row.city,
+        state: row.state,
+        postalCode: row.postalCode,
+        placeId: row.placeId,
+      });
+      if (fallback) row = { ...row, googlePlacesUrl: fallback };
     }
     return res.json({ success: true, listing: row });
   } catch (e) {
