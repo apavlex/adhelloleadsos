@@ -161,11 +161,13 @@
           <button type="button" id="dirUnpublishOthersBtn" class="btn-pill border border-amber-400/50 text-amber-900 dark:text-amber-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Keep the checked listings published; unpublish every other listing in this directory">Unpublish others</button>
           <button type="button" id="dirRemoveSelectedBtn" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Remove the checked listings from this directory. Pipeline leads stay.">Remove</button>
           <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts" data-idle-label="Sync to GHL">Sync to GHL</button>
+          <button type="button" id="dirSyncInstantlyBtn" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Create an Instantly list (folder) and push selected listings — or all listings if none are checked" data-idle-label="Send to Instantly">Send to Instantly</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p id="dirInstantlyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (creates a new Instantly list/folder and pushes selected listings, or all listings when none are checked), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -350,7 +352,9 @@
       <button type="submit" form="dirEditForm" class="btn-pill btn-primary px-5 py-2.5 text-[10px] font-black uppercase tracking-widest">Save listing</button>
       <button type="button" id="dirEditRefresh" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest">Refresh from lead</button>
       <button type="button" id="dirEditSyncGhl" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Sync to GHL">Sync to GHL</button>
+      <button type="button" id="dirEditSyncInstantly" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Send to Instantly">Send to Instantly</button>
       <p id="dirEditGhlSyncStatus" class="hidden w-full text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
+      <p id="dirEditInstantlyStatus" class="hidden w-full text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
     </div>
   </aside>
 
@@ -654,6 +658,7 @@
             : '<p class="text-[11px] text-brand-muted mt-1.5 italic">No review summary yet - use Pull reviews</p>')
           + '<p class="js-dir-scrape-status hidden mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
           + '<p class="js-dir-ghl-status hidden mt-2 text-[11px] font-semibold text-orange-800 dark:text-orange-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
+          + '<p class="js-dir-instantly-status hidden mt-2 text-[11px] font-semibold text-sky-800 dark:text-sky-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
           + '</div></div>'
           + '<div class="flex flex-wrap gap-2 shrink-0">'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-open" data-id="' + esc(row.id) + '">Edit</button>'
@@ -661,6 +666,7 @@
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-publish" data-id="' + esc(row.id) + '" data-published="' + (row.published ? '0' : '1') + '">' + (row.published ? 'Unpublish' : 'Publish') + '</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-refresh" data-id="' + esc(row.id) + '">Refresh</button>'
           + '<button type="button" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-sync-ghl" data-id="' + esc(row.id) + '" data-idle-label="Sync GHL">Sync GHL</button>'
+          + '<button type="button" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-sync-instantly" data-id="' + esc(row.id) + '" data-idle-label="Instantly">Instantly</button>'
           + '<button type="button" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-remove" data-id="' + esc(row.id) + '">Remove</button>'
           + '</div></li>';
       } catch (err) {
@@ -1592,6 +1598,156 @@
           .catch(function (err) {
             finishGhlSyncing([id], err.message || 'GHL sync failed', false);
           });
+      });
+    }
+    var instantlyBusy = false;
+    function setInstantlyButtonBusy(btn, busy) {
+      if (!btn) return;
+      var idle = btn.getAttribute('data-idle-label') || btn.textContent || 'Send to Instantly';
+      btn.disabled = !!busy;
+      btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+      btn.textContent = busy ? 'Sending…' : idle;
+    }
+    function setRowInstantlyStatus(id, text, tone) {
+      var nodes = document.querySelectorAll('.js-dir-instantly-status');
+      Array.prototype.forEach.call(nodes, function (el) {
+        if (String(el.getAttribute('data-id') || '') !== String(id || '')) return;
+        if (!text) {
+          el.textContent = '';
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = text;
+        el.classList.remove('hidden');
+        el.className = 'js-dir-instantly-status mt-2 text-[11px] font-semibold ' + (tone === 'error'
+          ? 'text-rose-600 dark:text-rose-300'
+          : tone === 'ok'
+            ? 'text-emerald-700 dark:text-emerald-300'
+            : 'text-sky-800 dark:text-sky-200');
+      });
+    }
+    function showInstantlyBanner(message, ok) {
+      var banner = document.getElementById('dirInstantlyBanner');
+      if (banner) {
+        banner.textContent = message || '';
+        banner.classList.toggle('hidden', !message);
+        banner.className = 'mx-5 sm:mx-6 mt-3 rounded-xl border px-3 py-2 text-sm font-semibold ' + (ok === false
+          ? 'border-rose-400/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+          : ok === true
+            ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+            : 'border-sky-400/50 bg-sky-500/10 text-sky-800 dark:text-sky-200') + (message ? '' : ' hidden');
+        if (message && typeof banner.scrollIntoView === 'function') banner.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+      var drawerStatus = document.getElementById('dirEditInstantlyStatus');
+      if (drawerStatus) {
+        drawerStatus.textContent = message || '';
+        drawerStatus.classList.toggle('hidden', !message);
+        drawerStatus.className = 'w-full text-sm font-semibold ' + (ok === false
+          ? 'text-rose-600 dark:text-rose-300'
+          : ok === true
+            ? 'text-emerald-700 dark:text-emerald-300'
+            : 'text-sky-800 dark:text-sky-200') + (message ? '' : ' hidden');
+      }
+      if (message) say(message, ok !== false);
+    }
+    function finishInstantly(listingIds, message, ok) {
+      showInstantlyBanner(message, ok);
+      setInstantlyButtonBusy(document.getElementById('dirSyncInstantlyBtn'), false);
+      setInstantlyButtonBusy(document.getElementById('dirEditSyncInstantly'), false);
+      (listingIds || []).forEach(function (id) {
+        setRowInstantlyStatus(id, message, ok === false ? 'error' : 'ok');
+        var rowBtn = document.querySelector('.js-dir-sync-instantly[data-id="' + String(id).replace(/"/g, '') + '"]');
+        setInstantlyButtonBusy(rowBtn, false);
+      });
+      instantlyBusy = false;
+    }
+    function instantlySummary(data) {
+      var listLabel = (data && data.listName) || (data && data.listId) || 'Instantly list';
+      var uploaded = data && data.uploaded != null ? data.uploaded : (data && data.sent != null ? data.sent : 0);
+      var considered = data && data.listingsConsidered != null ? data.listingsConsidered : 0;
+      var skipped = ((data && data.skippedNoEmail) || 0) + ((data && data.skippedIncomplete) || 0);
+      var duped = data && data.duplicated != null ? data.duplicated : 0;
+      var msg = 'Created Instantly list “' + listLabel + '” and sent ' + uploaded + ' of ' + considered + ' listing' + (considered === 1 ? '' : 's') + '.';
+      if (!(data && data.createdList)) {
+        msg = 'Sent ' + uploaded + ' of ' + considered + ' listing' + (considered === 1 ? '' : 's') + ' to Instantly list “' + listLabel + '”.';
+      }
+      if (duped) msg += ' ' + duped + ' already in the list.';
+      if (skipped) msg += ' ' + skipped + ' skipped (need an email or person name for Instantly lists).';
+      return { msg: msg, ok: uploaded > 0 || considered === 0 };
+    }
+    function runSyncInstantly(opts) {
+      var options = opts || {};
+      var listingIds = (options.listingIds || []).filter(Boolean);
+      var sendAll = !!options.all;
+      if (!sendAll && !listingIds.length) {
+        showInstantlyBanner('Select at least one listing, or confirm sending all directory listings to Instantly.', false);
+        return Promise.resolve();
+      }
+      if (instantlyBusy) return Promise.resolve();
+      instantlyBusy = true;
+      var btn = options.button || document.getElementById('dirSyncInstantlyBtn');
+      var label = sendAll
+        ? 'Creating Instantly list and sending all directory listings…'
+        : (listingIds.length === 1
+          ? 'Creating Instantly list and sending 1 listing…'
+          : 'Creating Instantly list and sending ' + listingIds.length + ' listings…');
+      showInstantlyBanner(label);
+      setInstantlyButtonBusy(btn, true);
+      setInstantlyButtonBusy(document.getElementById('dirSyncInstantlyBtn'), true);
+      setInstantlyButtonBusy(document.getElementById('dirEditSyncInstantly'), true);
+      if (!sendAll) {
+        listingIds.forEach(function (id) {
+          setRowInstantlyStatus(id, 'Sending to Instantly…');
+          var rowBtn = document.querySelector('.js-dir-sync-instantly[data-id="' + String(id).replace(/"/g, '') + '"]');
+          setInstantlyButtonBusy(rowBtn, true);
+        });
+      }
+      var body = sendAll ? { all: true } : { listingIds: listingIds };
+      return paintThen(function () {
+        return postJson('/directory/listings/sync-instantly', body);
+      })
+        .then(function (data) {
+          var summary = instantlySummary(data);
+          finishInstantly(sendAll ? [] : listingIds, summary.msg, summary.ok);
+        })
+        .catch(function (err) {
+          finishInstantly(sendAll ? [] : listingIds, err.message || 'Instantly export failed', false);
+        });
+    }
+    var syncInstantlyBtn = document.getElementById('dirSyncInstantlyBtn');
+    if (syncInstantlyBtn) {
+      syncInstantlyBtn.addEventListener('click', function () {
+        var ids = selectedListingIds();
+        if (ids.length) {
+          void runSyncInstantly({ listingIds: ids, button: syncInstantlyBtn });
+          return;
+        }
+        var total = Object.keys(listingsById || {}).length;
+        var ok = window.confirm(
+          total
+            ? ('No listings selected. Create a new Instantly list and send all ' + total + ' directory listings?')
+            : 'No listings selected. Create a new Instantly list and send every directory listing?'
+        );
+        if (!ok) return;
+        void runSyncInstantly({ all: true, button: syncInstantlyBtn });
+      });
+    }
+    var editSyncInstantly = document.getElementById('dirEditSyncInstantly');
+    if (editSyncInstantly) {
+      editSyncInstantly.addEventListener('click', function () {
+        var id = editForm && editForm.querySelector('[name="id"]') ? editForm.querySelector('[name="id"]').value : editOpenId;
+        if (!id || instantlyBusy) return;
+        void runSyncInstantly({ listingIds: [id], button: editSyncInstantly });
+      });
+    }
+    if (dirList) {
+      dirList.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.js-dir-sync-instantly') : null;
+        if (!btn) return;
+        ev.preventDefault();
+        var id = btn.getAttribute('data-id');
+        if (!id || instantlyBusy) return;
+        void runSyncInstantly({ listingIds: [id], button: btn });
       });
     }
     var pullBtn = document.getElementById('dirPullReviewsBtn');

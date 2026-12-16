@@ -19,6 +19,7 @@ const outscraper = require('../services/outscraperClient');
 const networkStore = require('../services/networkStore');
 const directoryMemberLink = require('../services/directoryMemberLink');
 const directoryGhlSync = require('../services/directoryGhlSync');
+const directoryInstantlyExport = require('../services/directoryInstantlyExport');
 const networkNotify = require('../services/networkNotify');
 
 /** Cap per request — Outscraper is ~$0.08/business after free tier. */
@@ -700,6 +701,56 @@ router.post('/listings/sync-ghl', async (req, res) => {
   } catch (e) {
     const status = e.code === 'GHL_NOT_CONFIGURED' ? 400 : e.code === 'BAD_REQUEST' ? 400 : 400;
     return res.status(status).json({ success: false, error: e.message || 'GHL sync failed' });
+  }
+});
+
+/**
+ * Create an Instantly lead list (folder) and push Directory listings into it.
+ * Body: { all?: true, listingIds?: string[], listName?: string, listId?: string }
+ * Registered before /listings/:id so "sync-instantly" is not captured as an id.
+ */
+router.post('/listings/sync-instantly', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const body = req.body || {};
+    const listingIds = Array.isArray(body.listingIds)
+      ? body.listingIds
+      : String(body.listingIds || body.ids || '')
+          .split(/[\n,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+    const all = body.all === true || body.all === '1' || body.all === 'true';
+    const result = await directoryInstantlyExport.exportListingsToInstantly(req.workspaceId, {
+      listingIds,
+      all,
+      listName: body.listName || body.name || '',
+      listId: body.listId || '',
+      createList: body.createList !== false && body.createList !== '0',
+    });
+    return res.json({
+      success: true,
+      listId: result.listId,
+      listName: result.listName,
+      createdList: result.createdList,
+      listingsConsidered: result.listingsConsidered,
+      payloadsSent: result.payloadsSent,
+      uploaded: result.uploaded,
+      duplicated: result.duplicated,
+      skippedNoEmail: result.skippedNoEmail,
+      skippedIncomplete: result.skippedIncomplete,
+      sent: result.sent,
+    });
+  } catch (e) {
+    const status =
+      e.code === 'INSTANTLY_NOT_CONFIGURED' ||
+      e.code === 'BAD_REQUEST' ||
+      e.code === 'NOT_FOUND' ||
+      e.code === 'INSTANTLY_LIST_NAME_REQUIRED'
+        ? 400
+        : e.status === 401
+          ? 401
+          : 400;
+    return res.status(status).json({ success: false, error: e.message || 'Instantly export failed' });
   }
 });
 

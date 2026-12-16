@@ -516,6 +516,7 @@ module.exports = {
   SYNC_MAX,
   LISTING_FIELD,
   contactsFromLead,
+  contactsFromMember,
   contactsFromGhl,
   mergeContacts,
   buildListingInfoText,

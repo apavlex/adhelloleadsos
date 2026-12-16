@@ -6,6 +6,7 @@ const { z } = require('zod/v3');
 const { zodToJsonSchema } = require('zod-to-json-schema');
 const directoryStore = require('../directoryStore');
 const directoryGhlSync = require('../directoryGhlSync');
+const directoryInstantlyExport = require('../directoryInstantlyExport');
 const workspaceIntegrations = require('../workspaceIntegrations');
 
 function toolError(message, code = 'DIRECTORY_ERROR') {
@@ -360,7 +361,77 @@ const DIRECTORY_TOOLS_SYNC = {
   run: syncDirectoryListingsToGhl,
 };
 
-DIRECTORY_TOOLS.push(DIRECTORY_TOOLS_SYNC);
+async function syncDirectoryListingsToInstantly(ctx, input) {
+  const wid = workspaceId(ctx);
+  let listingIds = [
+    ...new Set(
+      [...(Array.isArray(input.listing_ids) ? input.listing_ids : []), input.listing_id]
+        .map((id) => String(id || '').trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!listingIds.length && (input.slug || input.name)) {
+    const bundle = await directoryStore.load(wid);
+    listingIds = [findListing(bundle, input).id];
+  }
+  const sendAll = !listingIds.length && input.all !== false;
+  if (!listingIds.length && input.all === false) {
+    throw toolError('Pass listing_id, listing_ids, slug, name, or all: true.', 'INVALID_ARGUMENTS');
+  }
+  const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(wid);
+  try {
+    const result = await directoryInstantlyExport.exportListingsToInstantly(wid, {
+      listingIds,
+      all: sendAll,
+      listName: input.list_name || '',
+      listId: input.list_id || '',
+      createList: input.create_list !== false,
+      integrationEnv,
+    });
+    return {
+      list_id: result.listId,
+      list_name: result.listName,
+      created_list: result.createdList,
+      listings_considered: result.listingsConsidered,
+      uploaded: result.uploaded,
+      duplicated: result.duplicated,
+      skipped_no_email: result.skippedNoEmail,
+      skipped_incomplete: result.skippedIncomplete,
+      sent: result.sent,
+      page: '/directory',
+    };
+  } catch (e) {
+    throw toolError(e.message || 'Instantly export failed', e.code || 'DIRECTORY_ERROR');
+  }
+}
+
+const DIRECTORY_TOOLS_INSTANTLY = {
+  name: 'sync_directory_listings_to_instantly',
+  description:
+    'Create an Instantly lead list (folder) and push Directory listings into it via the Instantly API. Uses listing details plus contacts from the linked pipeline lead. Pass all: true (or omit ids) to send every listing (up to 2000). Instantly lists accept a person name without email.',
+  schema: z.object({
+    listing_id: z.string().optional().describe('One Directory listing id.'),
+    listing_ids: z.array(z.string()).max(2000).optional().describe('Listing ids to export.'),
+    slug: z.string().optional().describe('Public slug when listing_id is unknown.'),
+    name: z.string().optional().describe('Exact business name when listing_id is unknown.'),
+    all: z
+      .boolean()
+      .optional()
+      .describe('Send every listing in this directory when no ids are passed. Default true when nothing else is passed.'),
+    list_name: z
+      .string()
+      .optional()
+      .describe('Name for a new Instantly list/folder. Auto-named from the brand when omitted.'),
+    list_id: z.string().optional().describe('Existing Instantly list id. Skips creating a new list when set.'),
+    create_list: z
+      .boolean()
+      .optional()
+      .describe('Create a new Instantly list when list_id is omitted. Default true.'),
+  }),
+  run: syncDirectoryListingsToInstantly,
+};
+
+DIRECTORY_TOOLS.push(DIRECTORY_TOOLS_SYNC, DIRECTORY_TOOLS_INSTANTLY);
 
 const BY_NAME = Object.fromEntries(DIRECTORY_TOOLS.map((t) => [t.name, t]));
 const DIRECTORY_TOOL_NAMES = DIRECTORY_TOOLS.map((t) => t.name);
@@ -369,6 +440,7 @@ const DESTRUCTIVE_DIRECTORY_TOOLS = [
   'update_directory_listing',
   'refresh_directory_listing',
   'sync_directory_listings_to_ghl',
+  'sync_directory_listings_to_instantly',
 ];
 
 async function executeDirectoryTool(ctx, name, input) {
