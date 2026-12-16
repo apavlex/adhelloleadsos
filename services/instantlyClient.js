@@ -248,6 +248,51 @@ async function addLeads(integrationEnv, { campaignId, listId, leads, fetchImpl, 
 }
 
 /**
+ * List Instantly leads (POST /api/v2/leads/list).
+ * @param {object} integrationEnv
+ * @param {{ campaignId?: string, listId?: string, contacts?: string[], search?: string, limit?: number, fetchImpl?: Function }} opts
+ */
+async function listLeads(integrationEnv, opts = {}) {
+  const body = {};
+  const campaign = String(opts.campaignId || opts.campaign || '').trim();
+  const list = String(opts.listId || opts.list_id || '').trim();
+  if (campaign) body.campaign = campaign;
+  if (list) body.list_id = list;
+  const contacts = Array.isArray(opts.contacts)
+    ? opts.contacts.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean).slice(0, 100)
+    : [];
+  if (contacts.length) body.contacts = contacts;
+  const search = String(opts.search || '').trim();
+  if (search) body.search = search;
+  const limit = Math.max(1, Math.min(100, Number(opts.limit) || 100));
+  body.limit = limit;
+  const data = await request(integrationEnv, '/api/v2/leads/list', {
+    method: 'POST',
+    body,
+    fetchImpl: opts.fetchImpl,
+  });
+  return itemsOf(data);
+}
+
+/**
+ * PATCH /api/v2/leads/:id — update lead fields (fill-missing callers pass only blank remote keys).
+ */
+async function patchLead(integrationEnv, leadId, patch, opts = {}) {
+  const id = String(leadId || '').trim();
+  if (!id) throw new Error('Instantly lead id is required.');
+  const body = patch && typeof patch === 'object' ? { ...patch } : {};
+  Object.keys(body).forEach((k) => {
+    if (body[k] == null || body[k] === '') delete body[k];
+  });
+  if (!Object.keys(body).length) return null;
+  return request(integrationEnv, `/api/v2/leads/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body,
+    fetchImpl: opts.fetchImpl,
+  });
+}
+
+/**
  * Reply in-thread to an Instantly email.
  * @param {object} integrationEnv
  * @param {{ eaccount: string, replyToUuid: string, subject: string, text?: string, html?: string, fetchImpl?: Function }} opts
@@ -289,5 +334,7 @@ module.exports = {
   createCampaign,
   createLeadList,
   addLeads,
+  listLeads,
+  patchLead,
   replyToEmail,
 };
