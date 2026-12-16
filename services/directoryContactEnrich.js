@@ -8,13 +8,14 @@ const contactFinder = require('./contactFinder');
 const ghlClient = require('./ghlClient');
 const { contactsFromLead, mergeContacts } = require('./directoryGhlSync');
 
+/** Cap matches Instantly-style bulk runs — one job can cover a full Directory. */
 const ENRICH_MAX = Math.min(
-  50,
-  Math.max(1, parseInt(process.env.DIRECTORY_ENRICH_CONTACTS_MAX || '25', 10) || 25),
+  2000,
+  Math.max(1, parseInt(process.env.DIRECTORY_ENRICH_CONTACTS_MAX || '2000', 10) || 2000),
 );
 const ENRICH_GAP_MS = Math.min(
   5000,
-  Math.max(250, parseInt(process.env.DIRECTORY_ENRICH_CONTACTS_GAP_MS || '800', 10) || 800),
+  Math.max(100, parseInt(process.env.DIRECTORY_ENRICH_CONTACTS_GAP_MS || '500', 10) || 500),
 );
 
 function clean(v, max = 500) {

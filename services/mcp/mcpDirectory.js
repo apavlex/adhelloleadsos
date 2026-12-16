@@ -558,20 +558,20 @@ async function enrichDirectoryListingContacts(ctx, input) {
 const DIRECTORY_TOOLS_ENRICH = {
   name: 'enrich_directory_listing_contacts',
   description:
-    'Hunt emails and phones for Directory listings via each linked pipeline lead (same Find contacts / BetterContact / Outscraper / MoltSets path), then copy found contacts onto the listing. Skips listings that already have email/phone contacts unless force is true. Max 25 per call. Needs a website on the lead (or BetterContact + a person name).',
+    'Hunt emails and phones for Directory listings via each linked pipeline lead (same Find contacts / BetterContact / Outscraper / MoltSets path), then copy found contacts onto the listing. Skips listings that already have email/phone contacts unless force is true. Max 2000 per call. Needs a website on the lead (or BetterContact + a person name).',
   schema: z.object({
     listing_id: z.string().optional().describe('One Directory listing id.'),
     listing_ids: z
       .array(z.string())
-      .max(25)
+      .max(2000)
       .optional()
-      .describe('Listing ids, up to 25.'),
+      .describe('Listing ids, up to 2000.'),
     slug: z.string().optional().describe('Public slug when listing_id is unknown.'),
     name: z.string().optional().describe('Exact business name when listing_id is unknown.'),
     all: z
       .boolean()
       .optional()
-      .describe('Enrich up to 25 listings in this directory when no ids are passed.'),
+      .describe('Enrich up to 2000 listings in this directory when no ids are passed.'),
     force: z
       .boolean()
       .optional()

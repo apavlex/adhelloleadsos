@@ -173,14 +173,14 @@
           <button type="button" id="dirRemoveSelectedBtn" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Remove the checked listings from this directory. Pipeline leads stay.">Remove</button>
           <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts" data-idle-label="Sync to GHL">Sync to GHL</button>
           <button type="button" id="dirSyncInstantlyBtn" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Choose or create an Instantly campaign and/or list, then push selected listings — or all if none are checked" data-idle-label="Send to Instantly">Send to Instantly</button>
-          <button type="button" id="dirEnrichContactsBtn" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Hunt emails and phones on linked pipeline leads (max 25 per run). Skips listings that already have contacts." data-idle-label="Enrich contacts">Enrich contacts</button>
+          <button type="button" id="dirEnrichContactsBtn" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Hunt emails and phones on linked pipeline leads (up to 2000 selected). Skips listings that already have contacts." data-idle-label="Enrich contacts">Enrich contacts</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirInstantlyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
       <p id="dirEnrichBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-800 dark:text-violet-200" role="status" aria-live="assertive"></p>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (pick or create a campaign and/or list, then push with live Sending X of Y status), <strong class="text-brand-dark dark:text-white">Enrich contacts</strong> (hunt emails/phones on linked leads, max 25 per run), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (pick or create a campaign and/or list, then push with live Sending X of Y status), <strong class="text-brand-dark dark:text-white">Enrich contacts</strong> (hunt emails/phones on linked leads — all selected, up to 2000, with live Enriching X of Y), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -1362,8 +1362,8 @@
         setEnrichBanner('Select at least one listing.', false);
         return Promise.resolve();
       }
-      if (listingIds.length > 25) {
-        setEnrichBanner('Select at most 25 listings per run.', false);
+      if (listingIds.length > 2000) {
+        setEnrichBanner('Select at most 2000 listings per run.', false);
         return Promise.resolve();
       }
       var btn = document.getElementById('dirEnrichContactsBtn');
@@ -1382,6 +1382,7 @@
           ? 'Launching contact enrich for this business…'
           : ('Launching contact enrich for ' + listingIds.length + ' businesses…')
       );
+      var maxPollTries = Math.max(600, listingIds.length * 8);
       return postJson('/directory/listings/enrich-contacts', {
         listingIds: listingIds,
         force: !!options.force,
@@ -1411,7 +1412,7 @@
                   applyEnrichJobProgress(job, listingIds);
                   setEnrichBanner('Enriching contacts… ' + (job.done || 0) + ' of ' + (job.total || listingIds.length));
                   if (job.status === 'running') {
-                    if (tries > 400) throw new Error('Contact enrich is taking too long — refresh Directory later.');
+                    if (tries > maxPollTries) throw new Error('Contact enrich is taking too long — refresh Directory later.');
                     setTimeout(poll, 1500);
                     return;
                   }
