@@ -251,6 +251,8 @@ describe('directory listing GHL sync', () => {
     assert.match(view, /safe to close this tab/);
     assert.match(view, /of ' \+ total \+ ' listings to GHL/);
     assert.doesNotMatch(view, /Select at most 25 listings per GHL sync/);
+    assert.match(view, /reorderDirectoryDom/);
+    assert.match(view, /_dirSortClickLockUntil/);
   });
 
   it('rejects a sync when GHL is not connected', async () => {
