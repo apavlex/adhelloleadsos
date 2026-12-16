@@ -1476,6 +1476,8 @@
     var dirSort = { key: '', dir: 'desc' };
     var dirBookmarkedTop = false;
     var _dirPaintToken = 0;
+    var _dirPaintActive = false;
+    var _dirSortClickLockUntil = 0;
     function dirHasValue(v) {
       var s = String(v == null ? '' : v).trim();
       if (!s) return false;
@@ -1600,12 +1602,86 @@
         ind.textContent = dirSort.dir === 'asc' ? '↑' : '↓';
       });
     }
-    function paintDirectoryRows(rows) {
+    function dirSortSummaryText() {
+      var key = dirSort.key;
+      if (!key) return '';
+      if (key === 'email') {
+        return dirSort.dir === 'asc'
+          ? 'Sorted by email — No email first, then real addresses.'
+          : 'Sorted by email — real addresses first, then No email.';
+      }
+      if (DIR_PRESENCE_SORT[key]) {
+        var label = key === 'phone' ? 'phone' : key === 'domain' ? 'website' : 'Google Places';
+        return dirSort.dir === 'desc'
+          ? ('Sorted by ' + label + ' — listings with a real ' + label + ' first.')
+          : ('Sorted by ' + label + ' — listings missing a ' + label + ' first.');
+      }
+      return 'Sorted by ' + key + (dirSort.dir === 'asc' ? ' (A→Z).' : ' (Z→A).');
+    }
+    function applyDirSortSummary() {
+      var summary = document.getElementById('dirFilterSummary');
+      if (!summary || !dirSort.key) return;
+      if (listingFiltersActive(readListingFilters())) return;
+      summary.textContent = dirSortSummaryText();
+    }
+    /** Reorder already-painted rows without wiping the table (avoids sort flicker). */
+    function reorderDirectoryDom(ordered) {
+      var list = document.getElementById('dirList');
+      if (!list || !ordered || !ordered.length) return false;
+      var nodes = list.querySelectorAll('tr[data-listing-id]');
+      if (!nodes.length) return false;
+      var byId = Object.create(null);
+      Array.prototype.forEach.call(nodes, function (tr) {
+        var id = tr.getAttribute('data-listing-id');
+        if (id) byId[id] = tr;
+      });
+      var painted = Object.keys(byId).length;
+      // Need most of the list already in the DOM; otherwise fall back to chunked paint.
+      if (painted < Math.min(ordered.length, 24)) return false;
+      if (painted < ordered.length * 0.85) return false;
+      var frag = document.createDocumentFragment();
+      var moved = 0;
+      for (var i = 0; i < ordered.length; i += 1) {
+        var row = ordered[i];
+        var tr = row && row.id ? byId[row.id] : null;
+        if (!tr) continue;
+        frag.appendChild(tr);
+        moved += 1;
+      }
+      if (!moved) return false;
+      list.appendChild(frag);
+      return true;
+    }
+    function finishDirectoryPaint(list, ordered, fromSort) {
+      _dirPaintActive = false;
+      fillFilterSuggestions(ordered);
+      applyDirColumns();
+      applyDirWidths(Object.assign({}, DIR_DEFAULT_WIDTH, loadDirWidthMap()));
+      applyListingFilter();
+      updateDirSortIndicators();
+      if (fromSort) applyDirSortSummary();
+      paintDirReviewStars(list);
+      syncBulkBar();
+      scheduleSyncDirStickyOffsets();
+    }
+    function paintDirectoryRows(rows, opts) {
+      var options = opts || {};
+      var fromSort = !!options.fromSort;
       var list = document.getElementById('dirList');
       var wrap = document.getElementById('dirListWrap');
       if (!list) return;
-      var token = ++_dirPaintToken;
       var ordered = sortedListingRows(rows);
+      if (fromSort && reorderDirectoryDom(ordered)) {
+        _dirPaintActive = false;
+        updateDirSortIndicators();
+        applyDirSortSummary();
+        applyListingFilter();
+        syncBulkBar();
+        scheduleSyncDirStickyOffsets();
+        return;
+      }
+      var token = ++_dirPaintToken;
+      _dirPaintActive = true;
       if (wrap) wrap.classList.toggle('hidden', ordered.length === 0);
       var CHUNK = 48;
       var paintOffset = 0;
@@ -1615,30 +1691,31 @@
           if (paintOffset === 0) {
             list.innerHTML = ordered.slice(0, CHUNK).map(renderRow).join('');
             paintOffset = Math.min(CHUNK, ordered.length);
-            fillFilterSuggestions(ordered);
-            applyDirColumns();
-            applyDirWidths(Object.assign({}, DIR_DEFAULT_WIDTH, loadDirWidthMap()));
-            applyListingFilter();
             updateDirSortIndicators();
+            // Defer heavy filter/width/sticky work until the end so sort does not flicker.
+            if (paintOffset >= ordered.length) {
+              finishDirectoryPaint(list, ordered, fromSort);
+              return;
+            }
+            applyDirColumns();
             paintDirReviewStars(list);
-            syncBulkBar();
-            scheduleSyncDirStickyOffsets();
           } else {
             var html = ordered.slice(paintOffset, paintOffset + CHUNK).map(renderRow).join('');
             if (html) list.insertAdjacentHTML('beforeend', html);
             paintOffset = Math.min(paintOffset + CHUNK, ordered.length);
-            // Heavy layout work only every few chunks + once at the end (keeps 5k-row paint moving).
             var done = paintOffset >= ordered.length;
-            if (done || paintOffset % (CHUNK * 4) === 0) {
+            if (done) {
+              finishDirectoryPaint(list, ordered, fromSort);
+              return;
+            }
+            if (!fromSort && paintOffset % (CHUNK * 4) === 0) {
               applyDirColumns();
-              applyDirWidths(Object.assign({}, DIR_DEFAULT_WIDTH, loadDirWidthMap()));
-              applyListingFilter();
               paintDirReviewStars(list);
               syncBulkBar();
-              scheduleSyncDirStickyOffsets();
             }
           }
         } catch (err) {
+          _dirPaintActive = false;
           try { console.warn('[directory] paintDirectoryRows failed', err); } catch (_) {}
           return;
         }
@@ -1654,6 +1731,12 @@
     function sortDirectoryBy(key) {
       key = String(key || '').trim();
       if (!key) return;
+      var now = Date.now();
+      // Ignore double-clicks / clicks during an in-flight paint so Email does not
+      // flip asc↔desc and wipe the table back and forth.
+      if (_dirPaintActive || now < _dirSortClickLockUntil) {
+        if (dirSort.key === key) return;
+      }
       if (dirSort.key === key) {
         dirSort.dir = dirSort.dir === 'desc' ? 'asc' : 'desc';
       } else {
@@ -1661,21 +1744,10 @@
         // Email: first click = No email first. Other presence cols: filled first.
         dirSort.dir = key === 'email' ? 'asc' : (DIR_PRESENCE_SORT[key] ? 'desc' : 'asc');
       }
+      _dirSortClickLockUntil = now + 450;
       var rows = Object.keys(listingsById).map(function (id) { return listingsById[id]; }).filter(Boolean);
-      paintDirectoryRows(rows);
-      var summary = document.getElementById('dirFilterSummary');
-      if (summary && DIR_PRESENCE_SORT[key]) {
-        var label = key === 'email' ? 'email' : key === 'phone' ? 'phone' : key === 'domain' ? 'website' : 'Google Places';
-        if (key === 'email') {
-          summary.textContent = dirSort.dir === 'asc'
-            ? 'Sorted by email — No email first, then real addresses.'
-            : 'Sorted by email — real addresses first, then No email.';
-        } else {
-          summary.textContent = dirSort.dir === 'desc'
-            ? ('Sorted by ' + label + ' — listings with a real ' + label + ' first.')
-            : ('Sorted by ' + label + ' — listings missing a ' + label + ' first.');
-        }
-      }
+      paintDirectoryRows(rows, { fromSort: true });
+      applyDirSortSummary();
     }
     function loadDirColumnMap() {
       var map = {};
@@ -2185,14 +2257,19 @@
           ? (shown + ' of ' + total)
           : (total + ' item' + (total === 1 ? '' : 's'));
       }
-      if (wrap) wrap.classList.toggle('hidden', total === 0 || shown === 0);
+      // Mid-chunk paint only has a partial tbody — don't hide the whole table yet.
+      if (wrap && !_dirPaintActive) wrap.classList.toggle('hidden', total === 0 || shown === 0);
       if (empty) empty.classList.toggle('hidden', total > 0);
       if (filterEmpty) filterEmpty.classList.toggle('hidden', !(active && total > 0 && shown === 0));
       if (clearBtn) clearBtn.classList.toggle('hidden', !active);
       if (summary) {
-        summary.textContent = active
-          ? ('Showing ' + shown + ' of ' + total + ' listings.')
-          : 'Search by business, city, state, or zip. City and state can be typed together, like Vancouver, WA.';
+        if (active) {
+          summary.textContent = 'Showing ' + shown + ' of ' + total + ' listings.';
+        } else if (dirSort.key) {
+          summary.textContent = dirSortSummaryText();
+        } else {
+          summary.textContent = 'Search by business, city, state, or zip. City and state can be typed together, like Vancouver, WA.';
+        }
       }
       applyDirColumns();
       syncBulkBar();
@@ -4320,14 +4397,20 @@
       });
     }
 
+    if (window.__DIR_SORT_CLICK_BOUND !== '1') {
+      window.__DIR_SORT_CLICK_BOUND = '1';
+      document.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.dir-col-resize')) return;
+        var sortBtn = e.target.closest('.dir-sort-btn');
+        if (!sortBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        sortDirectoryBy(sortBtn.getAttribute('data-dir-sort'));
+      });
+    }
     document.addEventListener('click', function (e) {
       if (e.target && e.target.closest && e.target.closest('.dir-col-resize')) return;
-      var sortBtn = e.target.closest('.dir-sort-btn');
-      if (sortBtn) {
-        e.preventDefault();
-        sortDirectoryBy(sortBtn.getAttribute('data-dir-sort'));
-        return;
-      }
+      if (e.target.closest('.dir-sort-btn')) return;
       var openBtn = e.target.closest('.js-dir-open');
       if (openBtn) {
         e.preventDefault();
