@@ -612,19 +612,25 @@
       }
       return out;
     }
-    function setGlanceLink(el, href, label, emptyLabel) {
+    function setGlanceHref(el, href, opts) {
       if (!el) return;
+      var options = opts || {};
       var url = String(href || '').trim();
-      var text = String(label || '').trim() || emptyLabel || '—';
       if (!url) {
         el.removeAttribute('href');
-        el.textContent = emptyLabel || '—';
+        if (options.setText !== false) el.textContent = options.emptyLabel || '—';
         el.classList.add('pointer-events-none', 'opacity-60');
         return;
       }
       el.href = url;
-      el.textContent = text;
+      if (options.setText !== false) {
+        var text = String(options.label || '').trim() || options.emptyLabel || '—';
+        el.textContent = text;
+      }
       el.classList.remove('pointer-events-none', 'opacity-60');
+    }
+    function setGlanceLink(el, href, label, emptyLabel) {
+      setGlanceHref(el, href, { label: label, emptyLabel: emptyLabel, setText: true });
     }
     function fillEditForm(row) {
       if (!editForm || !row) return;
@@ -712,16 +718,16 @@
       setGlanceLink(document.getElementById('dirEditGlancePhone'), phone ? ('tel:' + digPhone(phone)) : '', phone, '—');
       setGlanceLink(document.getElementById('dirEditGlanceWebsite'), web.href, web.label, '—');
       setGlanceLink(document.getElementById('dirEditGlanceEmail'), email ? ('mailto:' + email) : '', email || '—', '—');
-      setGlanceLink(document.getElementById('dirEditPlacesAvatar'), placesHref, '', '');
-      setGlanceLink(document.getElementById('dirEditRatingLink'), placesHref, '', '');
+      setGlanceHref(document.getElementById('dirEditPlacesAvatar'), placesHref, { setText: false });
+      setGlanceHref(document.getElementById('dirEditRatingLink'), placesHref, { setText: false });
       setGlanceLink(document.getElementById('dirEditPlacesChip'), placesHref, 'Open Google Places', 'Google Places unavailable');
-      setGlanceLink(document.getElementById('dirEditTilePhone'), phone ? ('tel:' + digPhone(phone)) : '', '', '');
+      setGlanceHref(document.getElementById('dirEditTilePhone'), phone ? ('tel:' + digPhone(phone)) : '', { setText: false });
       var tilePhoneLabel = document.getElementById('dirEditTilePhoneLabel');
       if (tilePhoneLabel) tilePhoneLabel.textContent = phone || 'Phone';
-      setGlanceLink(document.getElementById('dirEditTileWebsite'), web.href, '', '');
+      setGlanceHref(document.getElementById('dirEditTileWebsite'), web.href, { setText: false });
       var tileWebLabel = document.getElementById('dirEditTileWebsiteLabel');
       if (tileWebLabel) tileWebLabel.textContent = web.label || 'Website';
-      setGlanceLink(document.getElementById('dirEditTilePlaces'), placesHref, '', '');
+      setGlanceHref(document.getElementById('dirEditTilePlaces'), placesHref, { setText: false });
       var tilePlacesLabel = document.getElementById('dirEditTilePlacesLabel');
       if (tilePlacesLabel) tilePlacesLabel.textContent = placesHref ? 'Open map' : 'No Places link';
       var placesRow = document.getElementById('dirEditPlacesRow');
