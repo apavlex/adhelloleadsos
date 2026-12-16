@@ -2,6 +2,55 @@
 <html lang="en">
 <head>
   <%- include('partials/head') %>
+  <script>
+    /* Before first paint: lock Compact vs Detail so the listings table does not
+       flash every column then jump from ~half width to full page. */
+    (function () {
+      var d = 'compact';
+      try {
+        var saved = localStorage.getItem('adhello.directory.density.v1');
+        if (saved === 'comfortable' || saved === 'compact') d = saved;
+      } catch (e) { /* ignore */ }
+      document.documentElement.setAttribute('data-dir-boot-density', d);
+    })();
+  </script>
+  <style>
+    .dir-page-main { max-width: none !important; width: 100%; }
+    #dirListWrap #dirListTable {
+      table-layout: fixed;
+      width: 100% !important;
+    }
+    /* Compact: Contacts group only (no phone/email/domain split cols). */
+    html[data-dir-boot-density="compact"] #dirListTable [data-dir-col="status"],
+    html[data-dir-boot-density="compact"] #dirListTable [data-dir-col="category"],
+    html[data-dir-boot-density="compact"] #dirListTable [data-dir-col="city"],
+    html[data-dir-boot-density="compact"] #dirListTable [data-dir-col="state"],
+    html[data-dir-boot-density="compact"] #dirListTable [data-dir-col="phone"],
+    html[data-dir-boot-density="compact"] #dirListTable [data-dir-col="email"],
+    html[data-dir-boot-density="compact"] #dirListTable [data-dir-col="domain"] {
+      display: none !important;
+    }
+    /* Detail: split Phone/Email/Domain — hide stacked Contacts group. */
+    html[data-dir-boot-density="comfortable"] #dirListTable [data-dir-col="contactGroup"] {
+      display: none !important;
+    }
+    #dirListWrap #dirListTable thead th[data-dir-col="business"],
+    #dirListWrap #dirListTable tbody td[data-dir-col="business"],
+    #dirListWrap #dirListTable thead th[data-dir-col="contactGroup"],
+    #dirListWrap #dirListTable tbody td[data-dir-col="contactGroup"],
+    #dirListWrap #dirListTable thead th[data-dir-col="category"],
+    #dirListWrap #dirListTable tbody td[data-dir-col="category"],
+    #dirListWrap #dirListTable thead th[data-dir-col="email"],
+    #dirListWrap #dirListTable tbody td[data-dir-col="email"],
+    #dirListWrap #dirListTable thead th[data-dir-col="domain"],
+    #dirListWrap #dirListTable tbody td[data-dir-col="domain"],
+    #dirListWrap #dirListTable thead th[data-dir-col="actions"],
+    #dirListWrap #dirListTable tbody td[data-dir-col="actions"],
+    #dirListWrap #dirListTable td[data-dir-col="actions"] > div,
+    #dirListWrap #dirListTable .js-dir-open {
+      max-width: none !important;
+    }
+  </style>
 </head>
 <body class="bg-brand-bg min-h-screen text-brand-dark dark:text-white overflow-x-hidden">
   <%- include('partials/navbar') %>
@@ -250,7 +299,31 @@
       <div id="dirListEmpty" class="px-6 py-12 text-center text-sm text-brand-muted<%= (!_listings.length && !(_inboxPending || _inboxHydrate)) ? '' : ' hidden' %>">No listings yet. Add a Pipeline lead key above.</div>
       <div id="dirFilterEmpty" class="hidden px-6 py-12 text-center text-sm text-brand-muted">No listings match that search.</div>
       <div id="dirListWrap" class="overflow-x-auto<%= _listings.length ? '' : ' hidden' %>" data-dir-density="compact" style="--dir-check-sticky-w: 3.75rem;">
-        <table class="text-left border-separate border-spacing-0 dir-listings-table prospect-leads-table prospect-leads-table--compact" id="dirListTable" style="table-layout: fixed; width: max-content; min-width: 100%;">
+        <script>
+          (function () {
+            var wrap = document.getElementById('dirListWrap');
+            var d = document.documentElement.getAttribute('data-dir-boot-density') || 'compact';
+            if (d !== 'comfortable') d = 'compact';
+            if (wrap) wrap.setAttribute('data-dir-density', d);
+            window.__dirBootDensity = d;
+          })();
+        </script>
+        <table class="text-left border-separate border-spacing-0 dir-listings-table prospect-leads-table prospect-leads-table--compact" id="dirListTable" style="table-layout: fixed; width: 100%; min-width: 100%;">
+          <colgroup id="dirListColgroup">
+            <col data-dir-col="check" style="width:60px" />
+            <col data-dir-col="business" style="width:224px" />
+            <col data-dir-col="status" style="width:104px" />
+            <col data-dir-col="category" style="width:128px" />
+            <col data-dir-col="city" style="width:128px" />
+            <col data-dir-col="state" style="width:64px" />
+            <col data-dir-col="reviews" style="width:168px" />
+            <col data-dir-col="contactGroup" style="width:200px" />
+            <col data-dir-col="phone" style="width:168px" />
+            <col data-dir-col="email" style="width:176px" />
+            <col data-dir-col="domain" style="width:160px" />
+            <col data-dir-col="google" style="width:80px" />
+            <col data-dir-col="actions" style="width:260px" />
+          </colgroup>
           <thead>
             <tr class="border-b border-brand-border/40 dark:border-white/10">
               <th data-dir-col="check" class="dir-th-wrap dir-sticky-check sticky left-0 z-[2] pl-3 pr-1 py-3.5 align-middle" style="width:3.75rem;min-width:3.75rem;max-width:3.75rem;" scope="col">
@@ -318,6 +391,32 @@
             <%/* Rows painted by hydrate (renderRow). */%>
           </tbody>
         </table>
+        <script>
+          (function () {
+            var table = document.getElementById('dirListTable');
+            var d = window.__dirBootDensity || document.documentElement.getAttribute('data-dir-boot-density') || 'compact';
+            if (d !== 'comfortable') d = 'compact';
+            if (!table) return;
+            table.classList.toggle('prospect-leads-table--compact', d === 'compact');
+            table.classList.toggle('prospect-leads-table--comfortable', d === 'comfortable');
+            // Restore saved column widths onto <col> before hydrate paints rows.
+            try {
+              var raw = localStorage.getItem('adhello.directory.columnWidths.v2');
+              var saved = raw ? JSON.parse(raw) : null;
+              if (!saved || typeof saved !== 'object') return;
+              var group = document.getElementById('dirListColgroup');
+              if (!group) return;
+              Object.keys(saved).forEach(function (id) {
+                var px = Number(saved[id]);
+                if (!Number.isFinite(px) || px < 40) return;
+                var col = group.querySelector('col[data-dir-col="' + id + '"]');
+                if (!col) return;
+                col.style.width = px + 'px';
+                col.style.minWidth = px + 'px';
+              });
+            } catch (e) { /* ignore */ }
+          })();
+        </script>
       </div>
     </section>
     <style>
@@ -436,35 +535,8 @@
         border-color: rgba(245, 197, 24, 0.6);
         color: var(--brand-dark, #0f172a);
       }
-      /* Directory listings use the full page width in Compact and Detail */
-      .dir-page-main {
-        max-width: none !important;
-        width: 100%;
-      }
-      #dirListWrap #dirListTable {
-        width: 100% !important;
-        min-width: 100% !important;
-      }
-      #dirListWrap #dirListTable thead th[data-dir-col="business"],
-      #dirListWrap #dirListTable tbody td[data-dir-col="business"],
-      #dirListWrap #dirListTable thead th[data-dir-col="contactGroup"],
-      #dirListWrap #dirListTable tbody td[data-dir-col="contactGroup"],
-      #dirListWrap #dirListTable thead th[data-dir-col="category"],
-      #dirListWrap #dirListTable tbody td[data-dir-col="category"],
-      #dirListWrap #dirListTable thead th[data-dir-col="email"],
-      #dirListWrap #dirListTable tbody td[data-dir-col="email"],
-      #dirListWrap #dirListTable thead th[data-dir-col="domain"],
-      #dirListWrap #dirListTable tbody td[data-dir-col="domain"],
-      #dirListWrap #dirListTable thead th[data-dir-col="actions"],
-      #dirListWrap #dirListTable tbody td[data-dir-col="actions"] {
-        max-width: none !important;
-      }
-      #dirListWrap #dirListTable td[data-dir-col="actions"] > div {
-        max-width: none;
-      }
-      #dirListWrap #dirListTable .js-dir-open {
-        max-width: none;
-      }
+      /* Full-bleed width + flex column max-width rules live in <head> to avoid
+         a half→full jump when this late style block would otherwise apply. */
       #dirListWrap[data-dir-density="compact"] #dirListTable tbody td {
         padding-top: 0.5rem;
         padding-bottom: 0.5rem;
@@ -1657,8 +1729,10 @@
     function finishDirectoryPaint(list, ordered, fromSort) {
       _dirPaintActive = false;
       fillFilterSuggestions(ordered);
+      // Columns/widths already set before paint (colgroup + boot density). Only
+      // re-hide toggled columns on new cells — do not rewrite every td width
+      // (that caused the half→full layout jump after chunked hydrate).
       applyDirColumns();
-      applyDirWidths(Object.assign({}, DIR_DEFAULT_WIDTH, loadDirWidthMap()));
       applyListingFilter();
       updateDirSortIndicators();
       if (fromSort) applyDirSortSummary();
@@ -1822,6 +1896,7 @@
     }
     function syncDirTableWidth(widthMap) {
       var table = document.getElementById('dirListTable');
+      var wrap = document.getElementById('dirListWrap');
       if (!table) return;
       var map = loadDirColumnMap();
       var widths = widthMap || dirResolvedWidthMap();
@@ -1835,22 +1910,33 @@
         total += Math.max(DIR_MIN_WIDTH[id] || 48, px);
       });
       if (total <= 0) return;
-      // Always fill the page; minWidth keeps columns from crushing below preferred sizes.
+      // Fill the page; minWidth keeps preferred column sizes when the sum is wider.
+      var containerW = wrap && wrap.clientWidth ? wrap.clientWidth : 0;
       table.style.width = '100%';
-      table.style.minWidth = Math.max(total, 1) + 'px';
+      table.style.minWidth = Math.max(total, containerW, 1) + 'px';
     }
     function applyDirWidths(obj) {
       var table = document.getElementById('dirListTable');
       if (!table || !obj || typeof obj !== 'object') return;
       var merged = dirResolvedWidthMap(obj);
       var flexCols = dirFlexWidthCols();
+      var colgroup = document.getElementById('dirListColgroup');
       Object.keys(merged).forEach(function (id) {
         var px = Number(merged[id]);
         var floor = DIR_MIN_WIDTH[id] || 48;
         if (!Number.isFinite(px)) return;
         px = Math.max(floor, px);
         var flex = !!flexCols[id];
-        table.querySelectorAll('[data-dir-col="' + id + '"]').forEach(function (el) {
+        // Prefer <col> so painting thousands of rows does not rewrite cell widths.
+        if (colgroup) {
+          var col = colgroup.querySelector('col[data-dir-col="' + id + '"]');
+          if (col) {
+            col.style.width = px + 'px';
+            col.style.minWidth = px + 'px';
+            col.style.maxWidth = flex ? '' : (px + 'px');
+          }
+        }
+        table.querySelectorAll('thead th[data-dir-col="' + id + '"]').forEach(function (el) {
           el.style.width = px + 'px';
           el.style.minWidth = px + 'px';
           el.style.maxWidth = flex ? '' : (px + 'px');
@@ -1977,6 +2063,8 @@
       var wrap = document.getElementById('dirListWrap');
       var table = document.getElementById('dirListTable');
       if (wrap) wrap.setAttribute('data-dir-density', d);
+      try { document.documentElement.setAttribute('data-dir-boot-density', d); } catch (_) { /* ignore */ }
+      window.__dirBootDensity = d;
       if (table) {
         table.classList.toggle('prospect-leads-table--compact', d === 'compact');
         table.classList.toggle('prospect-leads-table--comfortable', d === 'comfortable');
@@ -2050,7 +2138,7 @@
           '<div class="w-8 h-8 shrink-0 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center font-display font-extrabold text-[12px] text-brand-dark dark:text-white">' + esc(letter) + '</div>' +
           '<div class="min-w-0">' +
           '<div class="flex items-center gap-1.5 min-w-0 flex-wrap">' +
-          '<button type="button" class="js-dir-open font-bold text-left text-sm text-brand-dark dark:text-white hover:text-brand-yellow truncate max-w-[14rem]" data-id="' + esc(row.id) + '" title="' + esc(row.name) + '">' + esc(row.name) + '</button>' +
+          '<button type="button" class="js-dir-open font-bold text-left text-sm text-brand-dark dark:text-white hover:text-brand-yellow truncate" data-id="' + esc(row.id) + '" title="' + esc(row.name) + '">' + esc(row.name) + '</button>' +
           statusPill +
           '</div>' +
           '<p class="dir-row-detail text-[10px] text-brand-muted mt-0.5 truncate">/' + esc(row.slug || '') + (addr ? ' · ' + esc(addr) : '') + '</p>' +
@@ -2062,7 +2150,7 @@
           '</div></div></td>' +
           '<td data-dir-col="status" class="px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
           '<span class="text-[10px] font-black uppercase tracking-widest ' + pubClass + '">' + (row.published ? 'Published' : 'Draft') + '</span></td>' +
-          '<td data-dir-col="category" class="px-2 align-middle text-xs font-semibold text-brand-dark dark:text-slate-200 max-w-[9rem] truncate border-b border-brand-border/15 dark:border-white/[0.07]" title="' + esc(category) + '">' + (category ? esc(category) : dash) + '</td>' +
+          '<td data-dir-col="category" class="px-2 align-middle text-xs font-semibold text-brand-dark dark:text-slate-200 truncate border-b border-brand-border/15 dark:border-white/[0.07]" title="' + esc(category) + '">' + (category ? esc(category) : dash) + '</td>' +
           '<td data-dir-col="city" class="px-2 align-middle text-xs font-semibold text-brand-dark dark:text-slate-200 whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' + (city ? esc(city) : dash) + '</td>' +
           '<td data-dir-col="state" class="px-2 align-middle text-xs font-semibold text-brand-dark dark:text-slate-200 whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' + (state ? esc(state) : dash) + '</td>' +
           '<td data-dir-col="reviews" class="px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
@@ -2077,17 +2165,17 @@
           '<td data-dir-col="phone" class="dir-col-contact-split px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
           phoneCellHtml(phone) +
           '</td>' +
-          '<td data-dir-col="email" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          '<td data-dir-col="email" class="dir-col-contact-split px-2 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
           emailCellHtml(email, true) +
           '</td>' +
-          '<td data-dir-col="domain" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          '<td data-dir-col="domain" class="dir-col-contact-split px-2 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
           domainCellHtml(web, domain, true) +
           '</td>' +
           '<td data-dir-col="google" class="px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
           googlePlacesLinkHtml(placesHref) +
           '</td>' +
           '<td data-dir-col="actions" class="px-2 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
-          '<div class="flex flex-wrap gap-1.5 max-w-[18rem]">' +
+          '<div class="flex flex-wrap gap-1.5">' +
           '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-open" data-id="' + esc(row.id) + '">Edit</button>' +
           '<button type="button" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-enrich" data-id="' + esc(row.id) + '" title="Hunt emails and phones">Enrich</button>' +
           '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-scrape" data-id="' + esc(row.id) + '" title="Pull Google reviews">Reviews</button>' +
