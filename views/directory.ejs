@@ -295,7 +295,7 @@
                 <span class="dir-col-resize" data-dir-resize="phone" title="Drag to resize column" role="separator" aria-orientation="vertical"></span>
               </th>
               <th data-dir-col="email" class="dir-th-wrap dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400" style="width:11rem;min-width:8rem;" scope="col">
-                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="email" title="Sort by email — listings with email first">Email <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="email" title="Sort by email — first click puts No email on top">Email <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
                 <span class="dir-col-resize" data-dir-resize="email" title="Resize column" aria-hidden="true"></span>
               </th>
               <th data-dir-col="domain" class="dir-th-wrap dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400" style="width:10rem;min-width:7rem;" scope="col">
@@ -1098,7 +1098,7 @@
       var placesHref = String(row.googlePlacesUrl || '').trim();
       var web = webParts(row.website);
       var phone = String(row.phone || '').trim();
-      var email = String(row.email || '').trim();
+      var email = dirListingEmail(row);
       var addr = String(row.address || '').trim();
       if (!addr || addr === '[object Object]') addr = [row.city, row.state].filter(Boolean).join(', ');
       var glanceAddr = document.getElementById('dirEditGlanceAddress');
@@ -1107,8 +1107,8 @@
       setGlanceLink(document.getElementById('dirEditGlanceWebsite'), web.href, web.label, '—');
       setGlanceLink(
         document.getElementById('dirEditGlanceEmail'),
-        dirLooksLikeEmail(email) ? ('mailto:' + email) : '',
-        dirLooksLikeEmail(email) ? email : '—',
+        email ? ('mailto:' + email) : '',
+        email || '—',
         '—'
       );
       setGlanceHref(document.getElementById('dirEditPlacesAvatar'), placesHref, { setText: false });
@@ -1282,8 +1282,29 @@
       // Require a real address — contact/business names often land in listing.email without "@".
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
     }
+    /** First real user@domain from listing.email or contacts[].email (ignore name junk). */
+    function dirListingEmail(row) {
+      if (!row) return '';
+      var candidates = [row.email];
+      if (Array.isArray(row.contacts)) {
+        for (var i = 0; i < row.contacts.length; i += 1) {
+          var c = row.contacts[i];
+          if (c && c.email) candidates.push(c.email);
+        }
+      }
+      if (Array.isArray(row.emails)) {
+        for (var j = 0; j < row.emails.length; j += 1) {
+          var e = row.emails[j];
+          candidates.push(typeof e === 'string' ? e : (e && e.email));
+        }
+      }
+      for (var k = 0; k < candidates.length; k += 1) {
+        var s = String(candidates[k] == null ? '' : candidates[k]).trim();
+        if (dirLooksLikeEmail(s)) return s;
+      }
+      return '';
+    }
     function emailCellHtml(email, withIcon) {
-      var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
       var real = dirLooksLikeEmail(email) ? String(email).trim() : '';
       var body = real
         ? ('<a class="text-brand-yellow hover:underline font-bold text-xs truncate block min-w-0" href="mailto:' +
@@ -1293,9 +1314,16 @@
           '">' +
           esc(real) +
           '</a>')
-        : dash;
+        : '<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">No email</span>';
       if (!withIcon) return body;
-      return '<div class="flex items-center gap-1.5 min-w-0">' + DIR_EMAIL_ICON + body + '</div>';
+      return (
+        '<div class="flex items-center gap-1.5 min-w-0" data-has-email="' +
+        (real ? '1' : '0') +
+        '">' +
+        DIR_EMAIL_ICON +
+        body +
+        '</div>'
+      );
     }
     function domainCellHtml(web, domain, withIcon) {
       var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
@@ -1435,10 +1463,11 @@
       google: 80,
       actions: 260,
     };
-    /** Contact-like columns: first click puts filled values first (real emails with "@" on top). */
+    /** Contact-like columns: first click groups by presence (email: missing first). */
     var DIR_PRESENCE_SORT = { email: 1, phone: 1, domain: 1, google: 1 };
     var dirSort = { key: '', dir: 'desc' };
     var dirBookmarkedTop = false;
+    var _dirPaintToken = 0;
     function dirHasValue(v) {
       var s = String(v == null ? '' : v).trim();
       if (!s) return false;
@@ -1466,10 +1495,7 @@
         var phone = String(row.phone || '').trim();
         return dirHasPhoneValue(phone) ? phone : '';
       }
-      if (key === 'email') {
-        var email = String(row.email || '').trim();
-        return dirLooksLikeEmail(email) ? email : '';
-      }
+      if (key === 'email') return dirListingEmail(row);
       if (key === 'domain') return domainLabel(row.website) || String(row.website || '');
       if (key === 'google') return String(row.googlePlacesUrl || '');
       if (key === 'reviews') {
@@ -1479,6 +1505,27 @@
       return '';
     }
     function compareDirectoryRows(a, b, key, dir) {
+      // Email: hard-partition missing vs real address before any alpha sort.
+      if (key === 'email') {
+        var ae = dirListingEmail(a);
+        var be = dirListingEmail(b);
+        var aHas = !!ae;
+        var bHas = !!be;
+        if (aHas !== bHas) {
+          // asc = No email first; desc = real email first
+          if (dir === 'asc') return aHas ? 1 : -1;
+          return aHas ? -1 : 1;
+        }
+        if (aHas) {
+          var al = ae.toLowerCase();
+          var bl = be.toLowerCase();
+          if (al !== bl) {
+            var emailCmp = al.localeCompare(bl, undefined, { sensitivity: 'base' });
+            return dir === 'asc' ? emailCmp : -emailCmp;
+          }
+        }
+        return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+      }
       var presenceFirst = !!DIR_PRESENCE_SORT[key];
       var av = dirSortValue(a, key);
       var bv = dirSortValue(b, key);
@@ -1549,11 +1596,13 @@
       var list = document.getElementById('dirList');
       var wrap = document.getElementById('dirListWrap');
       if (!list) return;
+      var token = ++_dirPaintToken;
       var ordered = sortedListingRows(rows);
       if (wrap) wrap.classList.toggle('hidden', ordered.length === 0);
       var CHUNK = 48;
       var paintOffset = 0;
       function paintChunk() {
+        if (token !== _dirPaintToken) return;
         try {
           if (paintOffset === 0) {
             list.innerHTML = ordered.slice(0, CHUNK).map(renderRow).join('');
@@ -1597,17 +1646,23 @@
         dirSort.dir = dirSort.dir === 'desc' ? 'asc' : 'desc';
       } else {
         dirSort.key = key;
-        // Email/phone/domain/google: first click = filled on top.
-        dirSort.dir = DIR_PRESENCE_SORT[key] ? 'desc' : 'asc';
+        // Email: first click = No email first. Other presence cols: filled first.
+        dirSort.dir = key === 'email' ? 'asc' : (DIR_PRESENCE_SORT[key] ? 'desc' : 'asc');
       }
       var rows = Object.keys(listingsById).map(function (id) { return listingsById[id]; }).filter(Boolean);
       paintDirectoryRows(rows);
       var summary = document.getElementById('dirFilterSummary');
       if (summary && DIR_PRESENCE_SORT[key]) {
         var label = key === 'email' ? 'email' : key === 'phone' ? 'phone' : key === 'domain' ? 'website' : 'Google Places';
-        summary.textContent = dirSort.dir === 'desc'
-          ? ('Sorted by ' + label + ' — listings with a real ' + label + ' first.')
-          : ('Sorted by ' + label + ' — listings missing a ' + label + ' first.');
+        if (key === 'email') {
+          summary.textContent = dirSort.dir === 'asc'
+            ? 'Sorted by email — No email first, then real addresses.'
+            : 'Sorted by email — real addresses first, then No email.';
+        } else {
+          summary.textContent = dirSort.dir === 'desc'
+            ? ('Sorted by ' + label + ' — listings with a real ' + label + ' first.')
+            : ('Sorted by ' + label + ' — listings missing a ' + label + ' first.');
+        }
       }
     }
     function loadDirColumnMap() {
@@ -1866,14 +1921,7 @@
         }
         var phone = String(row.phone || '').trim();
         if (phone === '[object Object]') phone = '';
-        var email = String(row.email || '').trim();
-        if (email === '[object Object]' || email.toLowerCase() === 'n/a') email = '';
-        var contactLabel = String(row.contactName || '').trim();
-        if (contactLabel === '[object Object]') contactLabel = '';
-        // Non-email junk in listing.email (person/business name) → show under the dash, not as mailto.
-        if (!dirLooksLikeEmail(email) && email && !contactLabel) {
-          contactLabel = email;
-        }
+        var email = dirListingEmail(row);
         var web = webParts(row.website);
         var domain = domainLabel(row.website);
         var placesHref = String(row.googlePlacesUrl || '').trim();
@@ -1905,7 +1953,7 @@
           )
           : '<span class="w-6 h-6 shrink-0 inline-flex" aria-hidden="true"></span>';
         return (
-          '<tr class="dir-result-row group/row" data-listing-id="' + esc(row.id) + '" data-lead-key="' + esc(leadKey) + '" data-bookmarked="' + (bookmarked ? '1' : '0') + '" aria-selected="false">' +
+          '<tr class="dir-result-row group/row" data-listing-id="' + esc(row.id) + '" data-lead-key="' + esc(leadKey) + '" data-bookmarked="' + (bookmarked ? '1' : '0') + '" data-has-email="' + (email ? '1' : '0') + '" aria-selected="false">' +
           '<td data-dir-col="check" class="dir-sticky-check sticky left-0 z-[1] pl-3 pr-1 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
           '<div class="flex items-center gap-1">' +
           '<input type="checkbox" class="dir-select w-4 h-4 rounded-md border-brand-border dark:border-slate-500 text-brand-yellow focus:ring-brand-yellow cursor-pointer" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '" />' +
@@ -1945,7 +1993,6 @@
           '</td>' +
           '<td data-dir-col="email" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
           emailCellHtml(email, true) +
-          (contactLabel ? '<span class="dir-row-detail text-[10px] text-brand-muted block mt-0.5 truncate" title="' + esc(contactLabel) + '">' + esc(contactLabel) + '</span>' : '') +
           '</td>' +
           '<td data-dir-col="domain" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
           domainCellHtml(web, domain, true) +
