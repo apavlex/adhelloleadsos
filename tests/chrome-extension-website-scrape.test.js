@@ -76,7 +76,7 @@ test('isGenericBusinessWebsiteCandidate allows company sites and blocks director
 test('manifest includes website-scrape and broad https matches', () => {
   const manifestPath = path.join(__dirname, '..', 'chrome-extension', 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '1.9.18');
+  assert.equal(manifest.version, '1.9.19');
   const scripts = manifest.content_scripts[0].js;
   assert.ok(scripts.includes('src/website-scrape.js'));
   assert.ok(manifest.content_scripts[0].matches.includes('https://*/*'));
@@ -97,6 +97,8 @@ test('background opens 8 website enrich tabs in parallel', () => {
   const code = fs.readFileSync(file, 'utf8');
   assert.match(code, /PARALLEL_ENRICH_CONCURRENCY\s*=\s*8/);
   assert.match(code, /limit\s*=\s*2000/);
+  assert.match(code, /withTimeout/);
+  assert.match(code, /Website tab timed out/);
 });
 
 test('content script allows website enrich queues up to 2000', () => {

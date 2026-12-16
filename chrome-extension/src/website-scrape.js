@@ -675,10 +675,42 @@
             });
             return;
           }
-          const detail = await scrapeBusinessWebsiteDeep({ maxPages: 8 });
-          sendResponse({ success: true, detail });
+          const maxPages = Math.min(
+            Math.max(parseInt(message.maxPages, 10) || (message.bulk ? 5 : 8), 0),
+            8,
+          );
+          // Homepage-only fallback if deep fetch hangs on a broken site.
+          const deepPromise = scrapeBusinessWebsiteDeep({
+            maxPages,
+            timeoutMs: message.bulk ? 4000 : 6000,
+          });
+          const detail = await Promise.race([
+            deepPromise,
+            new Promise((resolve) => {
+              setTimeout(() => {
+                try {
+                  resolve(extractBusinessWebsite());
+                } catch (_) {
+                  resolve({ email: 'N/A', phone: 'N/A', emails: [] });
+                }
+              }, message.bulk ? 12000 : 20000);
+            }),
+          ]);
+          sendResponse({ success: true, detail: detail || {} });
         } catch (err) {
-          sendResponse({ success: false, error: err?.message || String(err), detail: null });
+          try {
+            sendResponse({
+              success: true,
+              detail: extractBusinessWebsite(),
+              warning: err?.message || String(err),
+            });
+          } catch (err2) {
+            sendResponse({
+              success: false,
+              error: err2?.message || err?.message || String(err),
+              detail: null,
+            });
+          }
         }
       })();
       return true;

@@ -15,6 +15,7 @@
       postToAdHelloApp({
         type: 'WEBSITE_ENRICH_PROGRESS',
         current: Number(message.current) || 0,
+        started: Number(message.started) || 0,
         total: Number(message.total) || 0,
       });
       return;

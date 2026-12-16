@@ -225,6 +225,14 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label || `Timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 function hostnameFromWebsite(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -297,34 +305,50 @@ async function scrapeMapsPlaceUrl(mapsUrl) {
   }
 }
 
-async function scrapeBusinessWebsiteUrl(websiteUrl) {
+async function scrapeBusinessWebsiteUrl(websiteUrl, opts = {}) {
   const url = String(websiteUrl || '').trim();
   if (!url) throw new Error('Missing website URL');
+  const maxPages = Math.min(Math.max(parseInt(opts.maxPages, 10) || 5, 0), 8);
+  const overallMs = Math.min(Math.max(parseInt(opts.timeoutMs, 10) || 28000, 8000), 60000);
   const tab = await chrome.tabs.create({ url, active: false });
   try {
-    await waitForTabComplete(tab.id);
-    await sleep(900);
-    for (const file of WEBSITE_SCRAPE_SCRIPTS) {
-      try {
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [file] });
-      } catch (_) {
-        /* script may already be injected */
-      }
-    }
-    await sleep(350);
-    return await new Promise((resolve, reject) => {
-      chrome.tabs.sendMessage(tab.id, { action: 'scrapeBusinessWebsite' }, (response) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-          return;
+    return await withTimeout(
+      (async () => {
+        await waitForTabComplete(tab.id, 16000);
+        await sleep(700);
+        for (const file of WEBSITE_SCRAPE_SCRIPTS) {
+          try {
+            await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [file] });
+          } catch (_) {
+            /* script may already be injected */
+          }
         }
-        if (!response?.success) {
-          reject(new Error(response?.error || 'Website scrape failed'));
-          return;
-        }
-        resolve(response.detail || {});
-      });
-    });
+        await sleep(250);
+        return await withTimeout(
+          new Promise((resolve, reject) => {
+            chrome.tabs.sendMessage(
+              tab.id,
+              { action: 'scrapeBusinessWebsite', maxPages, bulk: true },
+              (response) => {
+                if (chrome.runtime.lastError) {
+                  reject(new Error(chrome.runtime.lastError.message));
+                  return;
+                }
+                if (!response?.success) {
+                  reject(new Error(response?.error || 'Website scrape failed'));
+                  return;
+                }
+                resolve(response.detail || {});
+              },
+            );
+          }),
+          14000,
+          'Website scrape message timed out',
+        );
+      })(),
+      overallMs,
+      'Website tab timed out',
+    );
   } finally {
     try {
       await chrome.tabs.remove(tab.id);
@@ -534,35 +558,61 @@ async function parallelWebsiteEnrichQueue({
 
   let updated = 0;
   let completed = 0;
+  let started = 0;
+
+  // Keep the MV3 service worker alive during long Directory runs.
+  const keepAlive = setInterval(() => {
+    try {
+      chrome.storage.local.set({ websiteEnrichHeartbeat: Date.now() });
+    } catch (_) {
+      /* ignore */
+    }
+  }, 20000);
 
   emitEnrichProgress({
     phase: 'website-enrich-parallel',
     current: 0,
     total: leads.length,
+    started: 0,
   });
 
-  await runParallelPool(
-    leads,
-    async (lead) => {
-      try {
-        const detail = await scrapeBusinessWebsiteUrl(lead.website);
-        const patch = buildWebsiteEnrichPatchFromDetail(detail, lead);
-        if (Object.keys(patch).length) {
-          const res = await patchLeadContact({ leadKey: lead.key, patch, workspaceId });
-          if (res?.updated) updated += 1;
+  try {
+    await runParallelPool(
+      leads,
+      async (lead) => {
+        started += 1;
+        emitEnrichProgress({
+          phase: 'website-enrich-parallel',
+          current: completed,
+          started,
+          total: leads.length,
+        });
+        try {
+          const detail = await scrapeBusinessWebsiteUrl(lead.website, {
+            maxPages: 5,
+            timeoutMs: 28000,
+          });
+          const patch = buildWebsiteEnrichPatchFromDetail(detail, lead);
+          if (Object.keys(patch).length) {
+            const res = await patchLeadContact({ leadKey: lead.key, patch, workspaceId });
+            if (res?.updated) updated += 1;
+          }
+        } catch (_) {
+          /* skip failed / timed-out site */
         }
-      } catch (_) {
-        /* skip failed site */
-      }
-      completed += 1;
-      emitEnrichProgress({
-        phase: 'website-enrich-parallel',
-        current: completed,
-        total: leads.length,
-      });
-    },
-    concurrency,
-  );
+        completed += 1;
+        emitEnrichProgress({
+          phase: 'website-enrich-parallel',
+          current: completed,
+          started,
+          total: leads.length,
+        });
+      },
+      concurrency,
+    );
+  } finally {
+    clearInterval(keepAlive);
+  }
 
   if (clearWhenDone) {
     try {
