@@ -246,7 +246,9 @@ describe('directory listing GHL sync', () => {
     assert.match(view, /dirEditGhlSyncStatus/);
     assert.match(view, /Select at least one listing, then click Sync to GHL/);
     assert.match(view, /showGhlNotice/);
-    assert.match(view, /syncNext/);
+    assert.match(view, /pollGhlSyncJob/);
+    assert.match(view, /resumeActiveGhlSync/);
+    assert.match(view, /safe to close this tab/);
     assert.match(view, /of ' \+ total \+ ' listings to GHL/);
     assert.doesNotMatch(view, /Select at most 25 listings per GHL sync/);
   });

@@ -20,8 +20,11 @@ const networkStore = require('../services/networkStore');
 const directoryMemberLink = require('../services/directoryMemberLink');
 const directoryGhlSync = require('../services/directoryGhlSync');
 const directoryInstantlyExport = require('../services/directoryInstantlyExport');
+const directorySyncJobs = require('../services/directorySyncJobs');
 const directoryContactEnrich = require('../services/directoryContactEnrich');
 const directoryWebsiteEnrich = require('../services/directoryWebsiteEnrich');
+const ghlClient = require('../services/ghlClient');
+const instantlyClient = require('../services/instantlyClient');
 const networkNotify = require('../services/networkNotify');
 
 /** Cap per request — Outscraper is ~$0.08/business after free tier. */
@@ -696,58 +699,163 @@ router.post('/listings/publish-bulk', async (req, res) => {
 });
 
 /**
- * Push selected directory listings to GoHighLevel with listing details and contacts.
+ * Push selected directory listings to GoHighLevel (server-side job).
+ * Returns 202 immediately; poll sync-ghl/:jobId.json — safe to close the laptop.
+ * Legacy sync: body.async === false and ≤ SYNC_MAX runs inline (MCP/tests).
  * Registered before /listings/:id so "sync-ghl" is not captured as an id.
  */
 router.post('/listings/sync-ghl', async (req, res) => {
   try {
     res.set('Cache-Control', 'no-store');
     const body = req.body || {};
-    const listingIds = Array.isArray(body.listingIds)
-      ? body.listingIds
-      : String(body.listingIds || body.ids || '')
-          .split(/[\n,]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-    const result = await directoryGhlSync.syncListingsToGhl(req.workspaceId, { listingIds });
-    return res.json({
-      success: result.synced > 0 || result.failed === 0,
-      synced: result.synced,
-      failed: result.failed,
-      results: result.results,
-      errors: result.errors,
+    const listingIds = directorySyncJobs.parseListingIds(body);
+    const wantSync =
+      body.async === false ||
+      body.async === '0' ||
+      body.async === 'false' ||
+      body.sync === true ||
+      body.sync === '1' ||
+      body.sync === 'true';
+    if (wantSync) {
+      const result = await directoryGhlSync.syncListingsToGhl(req.workspaceId, { listingIds });
+      return res.json({
+        success: result.synced > 0 || result.failed === 0,
+        synced: result.synced,
+        failed: result.failed,
+        results: result.results,
+        errors: result.errors,
+      });
+    }
+    const integrationEnv = await workspaceIntegrations
+      .getResolvedIntegrationEnv(req.workspaceId)
+      .catch(() => ({}));
+    if (!ghlClient.isConfigured(integrationEnv)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Connect GoHighLevel in Workspace → Integrations before syncing directory listings.',
+      });
+    }
+    const job = directorySyncJobs.startGhlSyncJob(req.workspaceId, listingIds);
+    return res.status(202).json({
+      success: true,
+      pending: true,
+      jobId: job.id,
+      max: directorySyncJobs.GHL_JOB_MAX,
+      job: directorySyncJobs.ghlJobPublic(job),
     });
   } catch (e) {
-    const status = e.code === 'GHL_NOT_CONFIGURED' ? 400 : e.code === 'BAD_REQUEST' ? 400 : 400;
-    return res.status(status).json({ success: false, error: e.message || 'GHL sync failed' });
+    const status =
+      e.status ||
+      (e.code === 'BUSY'
+        ? 409
+        : e.code === 'GHL_NOT_CONFIGURED' || e.code === 'BAD_REQUEST'
+          ? 400
+          : 400);
+    return res.status(status).json({
+      success: false,
+      pending: e.code === 'BUSY',
+      error: e.message || 'GHL sync failed',
+      max: e.max || directorySyncJobs.GHL_JOB_MAX,
+      job: e.activeJob || null,
+      jobId: e.activeJob && e.activeJob.id ? e.activeJob.id : null,
+    });
   }
 });
 
+router.get('/listings/sync-ghl/active.json', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = directorySyncJobs.getActiveGhlJob(req.workspaceId);
+  return res.json({
+    success: true,
+    active: !!job,
+    jobId: job ? job.id : null,
+    job: directorySyncJobs.ghlJobPublic(job),
+  });
+});
+
+router.get('/listings/sync-ghl/:jobId.json', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = directorySyncJobs.getGhlJob(req.params.jobId, req.workspaceId);
+  if (!job) return res.status(404).json({ success: false, error: 'Job not found.' });
+  return res.json({ success: true, job: directorySyncJobs.ghlJobPublic(job) });
+});
+
+router.post('/listings/sync-ghl/:jobId/stop', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = directorySyncJobs.cancelGhlJob(req.params.jobId, req.workspaceId);
+  if (!job) return res.status(404).json({ success: false, error: 'Job not found.' });
+  return res.json({ success: true, job: directorySyncJobs.ghlJobPublic(job) });
+});
+
 /**
- * Push Directory listings to an Instantly campaign and/or lead list (folder).
- * Body: {
- *   all?, listingIds?,
- *   listId?, listName?, createList?,
- *   campaignId?, campaignName?, createCampaign?
- * }
- * Instantly accepts campaign OR list per API call; both destinations = two uploads.
+ * Push Directory listings to Instantly (server-side job).
+ * Returns 202 immediately; poll sync-instantly/:jobId.json — safe to close the laptop.
+ * Legacy sync: body.async === false runs inline.
  * Registered before /listings/:id so "sync-instantly" is not captured as an id.
  */
 router.post('/listings/sync-instantly', async (req, res) => {
   try {
     res.set('Cache-Control', 'no-store');
     const body = req.body || {};
-    const listingIds = Array.isArray(body.listingIds)
-      ? body.listingIds
-      : String(body.listingIds || body.ids || '')
-          .split(/[\n,]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
+    const listingIds = directorySyncJobs.parseListingIds(body);
     const all = body.all === true || body.all === '1' || body.all === 'true';
     const truthy = (v) => v === true || v === '1' || v === 'true';
-    const result = await directoryInstantlyExport.exportListingsToInstantly(req.workspaceId, {
-      listingIds,
-      all,
+    const wantSync =
+      body.async === false ||
+      body.async === '0' ||
+      body.async === 'false' ||
+      body.sync === true ||
+      body.sync === '1' ||
+      body.sync === 'true';
+    if (wantSync) {
+      const result = await directoryInstantlyExport.exportListingsToInstantly(req.workspaceId, {
+        listingIds,
+        all,
+        listName: body.listName || '',
+        listId: body.listId || '',
+        createList: truthy(body.createList),
+        campaignName: body.campaignName || '',
+        campaignId: body.campaignId || '',
+        createCampaign: truthy(body.createCampaign),
+      });
+      return res.json({
+        success: true,
+        listId: result.listId,
+        listName: result.listName,
+        createdList: result.createdList,
+        campaignId: result.campaignId,
+        campaignName: result.campaignName,
+        createdCampaign: result.createdCampaign,
+        listingsConsidered: result.listingsConsidered,
+        payloadsSent: result.payloadsSent,
+        uploaded: result.uploaded,
+        duplicated: result.duplicated,
+        skippedNoEmail: result.skippedNoEmail,
+        skippedIncomplete: result.skippedIncomplete,
+        sent: result.sent,
+        listUpload: result.listUpload,
+        campaignUpload: result.campaignUpload,
+      });
+    }
+
+    let ids = listingIds;
+    if (all && !ids.length) {
+      const bundle = await directoryStore.load(req.workspaceId);
+      ids = Object.keys((bundle && bundle.listings) || {});
+    }
+
+    const integrationEnv = await workspaceIntegrations
+      .getResolvedIntegrationEnv(req.workspaceId)
+      .catch(() => ({}));
+    if (!instantlyClient.isConfigured(integrationEnv)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Instantly is not connected. Add an API key under Workspace → Integrations.',
+      });
+    }
+
+    const job = directorySyncJobs.startInstantlySyncJob(req.workspaceId, {
+      listingIds: ids,
       listName: body.listName || '',
       listId: body.listId || '',
       createList: truthy(body.createList),
@@ -755,37 +863,61 @@ router.post('/listings/sync-instantly', async (req, res) => {
       campaignId: body.campaignId || '',
       createCampaign: truthy(body.createCampaign),
     });
-    return res.json({
+    return res.status(202).json({
       success: true,
-      listId: result.listId,
-      listName: result.listName,
-      createdList: result.createdList,
-      campaignId: result.campaignId,
-      campaignName: result.campaignName,
-      createdCampaign: result.createdCampaign,
-      listingsConsidered: result.listingsConsidered,
-      payloadsSent: result.payloadsSent,
-      uploaded: result.uploaded,
-      duplicated: result.duplicated,
-      skippedNoEmail: result.skippedNoEmail,
-      skippedIncomplete: result.skippedIncomplete,
-      sent: result.sent,
-      listUpload: result.listUpload,
-      campaignUpload: result.campaignUpload,
+      pending: true,
+      jobId: job.id,
+      max: directorySyncJobs.INSTANTLY_JOB_MAX,
+      job: directorySyncJobs.instantlyJobPublic(job),
     });
   } catch (e) {
     const status =
-      e.code === 'INSTANTLY_NOT_CONFIGURED' ||
-      e.code === 'BAD_REQUEST' ||
-      e.code === 'NOT_FOUND' ||
-      e.code === 'INSTANTLY_LIST_NAME_REQUIRED' ||
-      e.code === 'INSTANTLY_CAMPAIGN_NAME_REQUIRED'
-        ? 400
-        : e.status === 401
-          ? 401
-          : 400;
-    return res.status(status).json({ success: false, error: e.message || 'Instantly export failed' });
+      e.status ||
+      (e.code === 'BUSY'
+        ? 409
+        : e.code === 'INSTANTLY_NOT_CONFIGURED' ||
+            e.code === 'BAD_REQUEST' ||
+            e.code === 'NOT_FOUND' ||
+            e.code === 'INSTANTLY_LIST_NAME_REQUIRED' ||
+            e.code === 'INSTANTLY_CAMPAIGN_NAME_REQUIRED'
+          ? 400
+          : e.status === 401
+            ? 401
+            : 400);
+    return res.status(status).json({
+      success: false,
+      pending: e.code === 'BUSY',
+      error: e.message || 'Instantly export failed',
+      max: e.max || directorySyncJobs.INSTANTLY_JOB_MAX,
+      job: e.activeJob || null,
+      jobId: e.activeJob && e.activeJob.id ? e.activeJob.id : null,
+    });
   }
+});
+
+router.get('/listings/sync-instantly/active.json', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = directorySyncJobs.getActiveInstantlyJob(req.workspaceId);
+  return res.json({
+    success: true,
+    active: !!job,
+    jobId: job ? job.id : null,
+    job: directorySyncJobs.instantlyJobPublic(job),
+  });
+});
+
+router.get('/listings/sync-instantly/:jobId.json', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = directorySyncJobs.getInstantlyJob(req.params.jobId, req.workspaceId);
+  if (!job) return res.status(404).json({ success: false, error: 'Job not found.' });
+  return res.json({ success: true, job: directorySyncJobs.instantlyJobPublic(job) });
+});
+
+router.post('/listings/sync-instantly/:jobId/stop', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = directorySyncJobs.cancelInstantlyJob(req.params.jobId, req.workspaceId);
+  if (!job) return res.status(404).json({ success: false, error: 'Job not found.' });
+  return res.json({ success: true, job: directorySyncJobs.instantlyJobPublic(job) });
 });
 
 /**

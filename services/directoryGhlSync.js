@@ -527,5 +527,6 @@ module.exports = {
   mergeContacts,
   buildListingInfoText,
   buildLeadLike,
+  syncOneListing,
   syncListingsToGhl,
 };
