@@ -11,7 +11,10 @@
   function isPipelineBookmarkButton(btn) {
     if (!btn || !btn.closest) return false;
     if (btn.classList.contains('pipeline-bookmark-btn')) return true;
-    return !!(btn.classList.contains('bookmark-btn') && btn.closest('#prospectLeadsTable'));
+    return !!(
+      btn.classList.contains('bookmark-btn') &&
+      (btn.closest('#prospectLeadsTable') || btn.closest('#dirListTable'))
+    );
   }
 
   function bookmarkTitles(saved) {
@@ -164,7 +167,7 @@
     e.stopPropagation();
     if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
 
-    const row = bookmarkBtn.closest('.result-row');
+    const row = bookmarkBtn.closest('.result-row, .dir-result-row');
     if (!row) return;
     void togglePipelineLeadBookmark(row, bookmarkBtn);
   }

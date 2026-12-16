@@ -62,14 +62,14 @@ test('Directory scrape-reviews endpoint reuses reviewHunt and refreshes listings
   // Dashboard rows show contact + review score/summary via hydrate renderRow.
   assert.match(view, /function renderRow/);
   assert.match(view, /webParts/);
-  assert.match(view, /ratingLabel/);
+  assert.match(view, /ratingMeta/);
   assert.match(view, /row\.address/);
   assert.match(view, /row\.phone/);
   assert.match(view, /row\.website/);
   assert.match(view, /reviewSummary/);
-  assert.match(view, /No review score yet/);
-  assert.match(view, /No review summary yet/);
-  assert.match(view, /Contact \+ reviews rows are painted by hydrate/);
+  assert.match(view, /No reviews/);
+  assert.match(view, /reviewsCellHtml/);
+  assert.match(view, /Rows painted by hydrate/);
   assert.match(route, /slimListingForInbox/);
   assert.match(view, /CHUNK\s*=\s*48/);
   assert.match(route, /summary\.length\s*>\s*180/);
