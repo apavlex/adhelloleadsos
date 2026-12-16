@@ -209,26 +209,32 @@
             </select>
           </label>
         </div>
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p id="dirFilterSummary" class="text-[11px] text-brand-muted">Search by business, city, state, or zip. City and state can be typed together, like Vancouver, WA.</p>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" id="dirFilterClear" class="hidden text-[10px] font-black uppercase tracking-widest text-brand-muted hover:text-brand-dark dark:hover:text-white">Clear</button>
-            <div class="inline-flex rounded-full border border-brand-border/40 dark:border-white/10 p-0.5 bg-brand-cream/30 dark:bg-slate-800/80" role="group" aria-label="Directory row density">
-              <button type="button" class="dir-density-btn px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-colors text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white" data-density="compact" aria-pressed="true">Compact</button>
-              <button type="button" class="dir-density-btn px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-colors text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white" data-density="comfortable" aria-pressed="false">Detail</button>
-            </div>
-            <div class="relative">
-              <button type="button" id="dirColumnsBtn" class="inline-flex items-center gap-2 rounded-full border border-brand-border/40 dark:border-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white hover:border-brand-yellow/40 transition-colors" aria-expanded="false" aria-haspopup="true" aria-controls="dirColumnsPopover">Columns</button>
-              <div id="dirColumnsPopover" class="hidden absolute right-0 top-full mt-2 z-[60] w-[min(calc(100vw-2rem),17rem)] rounded-2xl border border-brand-border/40 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden" role="menu" aria-label="Choose directory columns" hidden>
-                <div class="px-4 py-3 bg-brand-cream dark:bg-slate-800 border-b border-brand-border/30 dark:border-white/10">
-                  <p class="text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-white">Visible columns</p>
-                </div>
-                <div class="px-4 py-3 max-h-72 overflow-y-auto custom-scrollbar">
-                  <div id="dirColumnsCheckboxes" class="space-y-2.5 text-sm"></div>
-                </div>
-                <div class="px-4 py-3 border-t border-brand-border/30 dark:border-white/10">
-                  <button type="button" id="dirColumnsReset" class="w-full text-center text-[10px] font-black uppercase tracking-widest text-brand-yellow hover:underline">Reset columns</button>
-                </div>
+          <button type="button" id="dirFilterClear" class="hidden text-[10px] font-black uppercase tracking-widest text-brand-muted hover:text-brand-dark dark:hover:text-white">Clear</button>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 overflow-visible relative z-20">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="dirFindContactsBtn" class="js-dir-find-contacts inline-flex items-center gap-2 rounded-full border border-brand-border/50 dark:border-white/15 bg-white/70 dark:bg-slate-900/40 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-brand-dark dark:text-slate-200 hover:border-brand-yellow/60 hover:bg-brand-yellow/10 transition-colors" title="Find decision makers, emails &amp; phones for selected listings (or visible listings missing contacts) via the workspace contact integrations">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.1a7.5 7.5 0 0115 0A17.9 17.9 0 0112 21.75c-2.68 0-5.22-.58-7.5-1.65z"/></svg>
+              <span class="js-dir-find-contacts-label">Find contacts</span>
+            </button>
+          </div>
+          <div class="inline-flex rounded-full border border-brand-border/40 dark:border-white/10 p-0.5 bg-brand-cream/30 dark:bg-slate-800/80" role="group" aria-label="Directory row density">
+            <button type="button" class="dir-density-btn px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-colors text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white" data-density="compact" aria-pressed="true">Compact</button>
+            <button type="button" class="dir-density-btn px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-colors text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white" data-density="comfortable" aria-pressed="false">Detail</button>
+          </div>
+          <div class="relative shrink-0">
+            <button type="button" id="dirColumnsBtn" class="inline-flex items-center gap-2 rounded-full border border-brand-border/40 dark:border-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white hover:border-brand-yellow/40 transition-colors" aria-expanded="false" aria-haspopup="true" aria-controls="dirColumnsPopover">Columns</button>
+            <div id="dirColumnsPopover" class="hidden absolute right-0 top-full mt-2 z-[60] w-[min(calc(100vw-2rem),17rem)] rounded-2xl border border-brand-border/40 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden" role="menu" aria-label="Choose directory columns" hidden>
+              <div class="px-4 py-3 bg-brand-cream dark:bg-slate-800 border-b border-brand-border/30 dark:border-white/10">
+                <p class="text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-white">Visible columns</p>
+              </div>
+              <div class="px-4 py-3 max-h-72 overflow-y-auto custom-scrollbar">
+                <div id="dirColumnsCheckboxes" class="space-y-2.5 text-sm"></div>
+              </div>
+              <div class="px-4 py-3 border-t border-brand-border/30 dark:border-white/10">
+                <button type="button" id="dirColumnsReset" class="w-full text-center text-[10px] font-black uppercase tracking-widest text-brand-yellow hover:underline">Reset columns</button>
               </div>
             </div>
           </div>
@@ -241,42 +247,54 @@
       <div id="dirListLoading" class="px-6 py-12 text-center text-sm text-brand-muted<%= (_inboxPending || _inboxHydrate) && !_listings.length ? '' : ' hidden' %>">Loading listings…</div>
       <div id="dirListEmpty" class="px-6 py-12 text-center text-sm text-brand-muted<%= (!_listings.length && !(_inboxPending || _inboxHydrate)) ? '' : ' hidden' %>">No listings yet. Add a Pipeline lead key above.</div>
       <div id="dirFilterEmpty" class="hidden px-6 py-12 text-center text-sm text-brand-muted">No listings match that search.</div>
-      <div id="dirListWrap" class="overflow-x-auto<%= _listings.length ? '' : ' hidden' %>" data-dir-density="compact">
-        <table class="w-full text-left border-separate border-spacing-0 min-w-[64rem] dir-listings-table" id="dirListTable">
+      <div id="dirListWrap" class="overflow-x-auto<%= _listings.length ? '' : ' hidden' %>" data-dir-density="compact" style="--plc-check-sticky-w: 5.25rem;">
+        <table class="w-full text-left border-separate border-spacing-0 min-w-[48rem] dir-listings-table prospect-leads-table prospect-leads-table--compact" id="dirListTable">
           <thead>
-            <tr class="border-b border-brand-border/40 dark:border-white/10 bg-brand-cream/40 dark:bg-slate-950/40">
-              <th data-dir-col="check" class="sticky left-0 z-[1] bg-brand-cream/95 dark:bg-slate-950/95 pl-4 pr-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted w-10" scope="col"><span class="sr-only">Select</span></th>
-              <th data-dir-col="business" class="sticky left-10 z-[1] bg-brand-cream/95 dark:bg-slate-950/95 px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[12rem]" scope="col">
+            <tr class="border-b border-brand-border/40 dark:border-white/10">
+              <th data-dir-col="check" class="dir-sticky-check sticky left-0 z-[2] pl-4 pr-1.5 py-3.5 align-middle" style="width:5.25rem;min-width:5.25rem;" scope="col">
+                <div class="flex items-center gap-1.5">
+                  <input type="checkbox" id="dirSelectAllHeader" class="w-4 h-4 rounded-md border-brand-border dark:border-slate-500 text-brand-yellow focus:ring-brand-yellow cursor-pointer" title="Select all visible listings" aria-label="Select all visible listings" />
+                  <button type="button" class="dir-bookmark-top-btn shrink-0 w-7 h-7 rounded-lg inline-flex items-center justify-center border border-transparent text-brand-muted dark:text-slate-400 hover:border-brand-yellow/50 hover:bg-brand-yellow/15 hover:text-brand-dark dark:hover:text-brand-yellow transition-colors" id="dirSortBookmarkedTopBtn" title="Pull bookmarked listings to the top" aria-label="Pull bookmarked listings to the top" aria-pressed="false">
+                    <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
+                    </svg>
+                  </button>
+                </div>
+              </th>
+              <th data-dir-col="business" class="dir-sticky-business sticky z-[2] px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 min-w-[13rem]" style="left:var(--plc-check-sticky-w,5.25rem);" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="business" title="Sort by business name">Business <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
               </th>
-              <th data-dir-col="status" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
+              <th data-dir-col="status" class="px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="status" title="Sort by publish status">Status <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
               </th>
-              <th data-dir-col="category" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[7rem]" scope="col">
+              <th data-dir-col="category" class="px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 min-w-[7rem]" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="category" title="Sort by category">Category <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
               </th>
-              <th data-dir-col="city" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
+              <th data-dir-col="city" class="px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="city" title="Sort by city">City <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
               </th>
-              <th data-dir-col="state" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
+              <th data-dir-col="state" class="px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="state" title="Sort by state">State <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
               </th>
-              <th data-dir-col="phone" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap min-w-[8rem]" scope="col">
-                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="phone" title="Sort by phone — filled first">Phone <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
-              </th>
-              <th data-dir-col="email" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[10rem]" scope="col">
-                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="email" title="Sort by email — listings with email first">Email <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
-              </th>
-              <th data-dir-col="domain" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[9rem]" scope="col">
-                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="domain" title="Sort by domain — filled first">Domain <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
-              </th>
-              <th data-dir-col="google" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
-                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="google" title="Sort by Google Places link">Google <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
-              </th>
-              <th data-dir-col="reviews" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap min-w-[7rem]" scope="col">
+              <th data-dir-col="reviews" class="px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap min-w-[7rem]" scope="col">
                 <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="reviews" title="Sort by review rating">Reviews <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
               </th>
-              <th data-dir-col="actions" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap min-w-[14rem]" scope="col">Actions</th>
+              <th data-dir-col="contactGroup" class="dir-col-contact-group px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 align-middle min-w-[12rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="phone" title="Sort by phone — filled first">Contacts <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="phone" class="dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap min-w-[8rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="phone" title="Sort by phone — filled first">Phone <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="email" class="dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 min-w-[10rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="email" title="Sort by email — listings with email first">Email <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="domain" class="dir-col-contact-split px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 min-w-[9rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="domain" title="Sort by domain — filled first">Domain <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="google" class="px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap min-w-[5.5rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="google" title="Sort by Google Places link">Google <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="actions" class="px-2 py-3.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted dark:text-slate-400 whitespace-nowrap min-w-[14rem]" scope="col">Actions</th>
             </tr>
           </thead>
           <tbody id="dirList" class="align-top">
@@ -286,10 +304,66 @@
       </div>
     </section>
     <style>
-      #dirListWrap[data-dir-density="compact"] #dirListTable tbody td { padding-top: 0.45rem; padding-bottom: 0.45rem; font-size: 12px; }
-      #dirListWrap[data-dir-density="compact"] #dirListTable thead th { padding-top: 0.55rem; padding-bottom: 0.55rem; }
+      #dirListTable.prospect-leads-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--brand-card-bg, #fff);
+        box-shadow: 0 1px 0 rgba(17, 24, 39, 0.08);
+      }
+      .dark #dirListTable.prospect-leads-table thead th {
+        background: var(--brand-card-bg, #0f172a);
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+      }
+      #dirListTable th.dir-sticky-check,
+      #dirListTable td.dir-sticky-check,
+      #dirListTable th.dir-sticky-business,
+      #dirListTable td.dir-sticky-business {
+        background: var(--brand-card-bg, #fff);
+      }
+      .dark #dirListTable th.dir-sticky-check,
+      .dark #dirListTable td.dir-sticky-check,
+      .dark #dirListTable th.dir-sticky-business,
+      .dark #dirListTable td.dir-sticky-business {
+        background: var(--brand-card-bg, #0f172a);
+      }
+      #dirListTable td.dir-sticky-business,
+      #dirListTable th.dir-sticky-business {
+        left: var(--plc-check-sticky-w, 5.25rem);
+      }
+      #dirListTable .dir-bookmark-btn.bookmark-btn--saved {
+        background-color: var(--brand-yellow, #f5c518);
+        color: #111827;
+        border-color: var(--brand-yellow, #f5c518);
+      }
+      #dirListTable .dir-bookmark-top-btn.dir-bookmark-top-btn--active {
+        background: rgba(245, 197, 24, 0.25);
+        border-color: rgba(245, 197, 24, 0.6);
+        color: var(--brand-dark, #0f172a);
+      }
+      #dirListWrap[data-dir-density="compact"] #dirListTable {
+        min-width: 42rem;
+      }
+      #dirListWrap[data-dir-density="compact"] #dirListTable tbody td {
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+      }
+      #dirListWrap[data-dir-density="compact"] #dirListTable thead th {
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+      }
       #dirListWrap[data-dir-density="compact"] .dir-row-detail { display: none !important; }
-      #dirListWrap[data-dir-density="comfortable"] #dirListTable tbody td { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+      #dirListWrap[data-dir-density="comfortable"] #dirListTable {
+        min-width: 64rem;
+      }
+      #dirListWrap[data-dir-density="comfortable"] #dirListTable tbody td {
+        padding-top: 1.15rem;
+        padding-bottom: 1.15rem;
+      }
+      #dirListWrap[data-dir-density="comfortable"] #dirListTable thead th {
+        padding-top: 0.85rem;
+        padding-bottom: 0.85rem;
+      }
       #dirListWrap[data-dir-density="comfortable"] .dir-row-detail { display: block; }
       #dirListWrap .dir-density-btn.dir-density-btn--active,
       .dir-density-btn.dir-density-btn--active {
@@ -297,14 +371,62 @@
         color: #111827;
       }
       #dirListTable [data-dir-col].dir-col-hidden { display: none !important; }
-      #dirListTable tbody tr:hover td { background: rgba(148, 163, 184, 0.06); }
-      #dirListTable tbody tr:hover td[data-dir-col="check"],
-      #dirListTable tbody tr:hover td[data-dir-col="business"] { background: rgba(148, 163, 184, 0.08); }
-      #dirListTable .dir-sort-btn { background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+      #dirListTable tbody tr:nth-child(odd) td { background: rgba(250, 247, 237, 0.35); }
+      .dark #dirListTable tbody tr:nth-child(odd) td { background: rgba(30, 41, 59, 0.45); }
+      #dirListTable tbody tr:hover td { background: rgba(148, 163, 184, 0.08); }
+      #dirListTable tbody tr.bulk-selected td,
+      #dirListTable tbody tr.bulk-selected:hover td {
+        background: rgba(245, 197, 24, 0.12);
+      }
+      .dark #dirListTable tbody tr.bulk-selected td,
+      .dark #dirListTable tbody tr.bulk-selected:hover td {
+        background: rgba(245, 197, 24, 0.16);
+      }
+      #dirListTable .dir-sort-btn {
+        background: transparent;
+        border: 0;
+        padding: 0;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
+      }
       #dirListTable .dir-sort-btn.is-active { color: var(--brand-dark, #0f172a); }
       .dark #dirListTable .dir-sort-btn.is-active { color: #fff; }
       #dirListTable .dir-sort-indicator { opacity: 0.35; min-width: 0.75rem; }
       #dirListTable .dir-sort-btn.is-active .dir-sort-indicator { opacity: 1; color: var(--brand-yellow, #f5c518); }
+      /* Match Pipeline review stars, but force brand yellow */
+      #dirListTable .row-stars svg.text-amber-400 {
+        color: var(--brand-yellow, #f5c518) !important;
+      }
+      #dirListTable .dir-contact-phone-btn {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+        max-width: 100%;
+        text-align: left;
+      }
+      #dirListTable .dir-phone-icon {
+        flex-shrink: 0;
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 0.375rem;
+        background: rgba(16, 185, 129, 0.15);
+        color: rgb(5, 150, 105);
+        border: 1px solid rgba(16, 185, 129, 0.25);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .dark #dirListTable .dir-phone-icon {
+        color: rgb(52, 211, 153);
+      }
+      #dirListTable.dir-shift-selecting {
+        user-select: none;
+      }
     </style>
   </main>
 
@@ -599,6 +721,8 @@
   </div>
 
   <%- include('partials/navbar_scripts') %>
+  <script src="/js/socialBrandIcons.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
+  <script src="/js/pipeline-bookmark.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
   <script src="/js/directory-list-filter.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
   <script>
   (function () {
@@ -802,8 +926,10 @@
       if (stars) stars.textContent = starRowHtml(row.rating);
       var ratingText = document.getElementById('dirEditRatingText');
       if (ratingText) {
-        var ratingInfo = ratingLabel(row);
-        ratingText.textContent = ratingInfo.ok ? ratingInfo.text : 'No rating';
+        var ratingInfo = ratingMeta(row);
+        ratingText.textContent = ratingInfo.ok
+          ? (ratingInfo.rating.toFixed(1) + '\u2605' + (ratingInfo.count ? ' (' + ratingInfo.count + ')' : ''))
+          : 'No rating';
       }
       var placesHref = String(row.googlePlacesUrl || '').trim();
       var web = webParts(row.website);
@@ -923,33 +1049,165 @@
         return String(web.label || '').split('/')[0].replace(/^www\./i, '');
       }
     }
-    function ratingLabel(row) {
+    function ratingMeta(row) {
       var n = row && row.rating != null && row.rating !== '' ? Number(row.rating) : NaN;
-      if (!Number.isFinite(n)) return { text: 'No reviews', ok: false };
-      var text = n.toFixed(1) + '\u2605';
-      var count = row.reviewCount != null ? Number(row.reviewCount) : NaN;
-      if (Number.isFinite(count)) {
-        text += ' (' + String(Math.max(0, Math.floor(count))) + ')';
+      var count = row && row.reviewCount != null ? Number(row.reviewCount) : NaN;
+      return {
+        rating: Number.isFinite(n) ? n : 0,
+        count: Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0,
+        ok: Number.isFinite(n) && n > 0,
+      };
+    }
+    var DIR_PHONE_ICON =
+      '<span class="dir-phone-icon" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg></span>';
+    var DIR_EMAIL_ICON =
+      '<svg class="w-3.5 h-3.5 shrink-0 text-brand-muted dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>';
+    var DIR_WEB_ICON =
+      '<svg class="w-3.5 h-3.5 shrink-0 text-brand-muted dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>';
+    var DIR_GOOGLE_ICON_FALLBACK =
+      '<svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>';
+    function googlePlacesLinkHtml(href) {
+      var url = String(href || '').trim();
+      var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
+      if (!url) return dash;
+      if (window.AdhelloSocialBrand && typeof window.AdhelloSocialBrand.linkHtml === 'function') {
+        var linked = window.AdhelloSocialBrand.linkHtml('google', url, { size: 'table' });
+        if (linked) return linked;
       }
-      return { text: text, ok: true };
+      var btnClass =
+        (window.AdhelloSocialBrand && window.AdhelloSocialBrand.GOOGLE_SOCIALS_TABLE_BTN_CLASS) ||
+        'inline-flex w-8 h-8 shrink-0 rounded-lg bg-brand-cream dark:bg-slate-800 items-center justify-center shadow-sm border border-brand-border/10 transition-all hover:scale-105 hover:bg-[#4285F4]/15 dark:hover:bg-[#4285F4]/25';
+      var icon =
+        (window.AdhelloSocialBrand && window.AdhelloSocialBrand.GOOGLE_BUSINESS_ICON_SVG) ||
+        DIR_GOOGLE_ICON_FALLBACK;
+      return (
+        '<a href="' +
+        esc(url) +
+        '" target="_blank" rel="noopener noreferrer" class="' +
+        btnClass +
+        '" title="Google Maps / Business Profile" aria-label="Google Business Profile (opens in Maps)">' +
+        icon +
+        '</a>'
+      );
+    }
+    function phoneCellHtml(phone) {
+      var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
+      if (!phone) return dash;
+      return (
+        '<a class="dir-contact-phone-btn text-xs font-semibold tabular-nums text-brand-dark dark:text-slate-200 hover:text-brand-yellow transition-colors" href="tel:' +
+        esc(digPhone(phone)) +
+        '" title="' +
+        esc(phone) +
+        '">' +
+        DIR_PHONE_ICON +
+        '<span class="truncate min-w-0">' +
+        esc(phone) +
+        '</span></a>'
+      );
+    }
+    function emailCellHtml(email, withIcon) {
+      var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
+      var body = email
+        ? ('<a class="text-brand-yellow hover:underline font-bold text-xs truncate block min-w-0" href="mailto:' +
+          esc(email) +
+          '" title="' +
+          esc(email) +
+          '">' +
+          esc(email) +
+          '</a>')
+        : dash;
+      if (!withIcon) return body;
+      return '<div class="flex items-center gap-1.5 min-w-0">' + DIR_EMAIL_ICON + body + '</div>';
+    }
+    function domainCellHtml(web, domain, withIcon) {
+      var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
+      var label = domain || (web && web.label) || '';
+      var body = web && web.href
+        ? ('<a class="text-xs font-semibold text-brand-dark dark:text-slate-300 hover:text-brand-yellow truncate block border-b border-transparent hover:border-brand-yellow/50 min-w-0" href="' +
+          esc(web.href) +
+          '" target="_blank" rel="noopener noreferrer" title="' +
+          esc(web.label || label) +
+          '">' +
+          esc(label) +
+          '</a>')
+        : dash;
+      if (!withIcon) return body;
+      return '<div class="flex items-center gap-1.5 min-w-0">' + DIR_WEB_ICON + body + '</div>';
+    }
+    function reviewsCellHtml(row) {
+      var meta = ratingMeta(row);
+      var summary = String(row.reviewSummary || '').trim();
+      if (summary === '[object Object]' || /^paragraph\s*text\.?$/i.test(summary)) summary = '';
+      if (!meta.ok) {
+        return (
+          '<div class="lead-reviews-inner py-0.5 flex flex-col items-start gap-1">' +
+          '<span class="text-sm font-semibold text-rose-600 dark:text-rose-300">No reviews</span>' +
+          (summary
+            ? '<span class="dir-row-detail block text-[10px] text-brand-muted max-w-[12rem] truncate" title="' +
+              esc(summary) +
+              '">' +
+              esc(summary) +
+              '</span>'
+            : '') +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="lead-reviews-inner py-0.5 flex flex-col items-start gap-1" data-rating="' +
+        esc(String(meta.rating)) +
+        '">' +
+        '<div class="flex items-center gap-1.5">' +
+        '<div class="row-stars flex items-center gap-0.5 shrink-0" data-rating="' +
+        esc(String(meta.rating)) +
+        '" aria-label="' +
+        esc(meta.rating.toFixed(1)) +
+        ' out of 5 stars"></div>' +
+        '<span class="lead-reviews-line text-sm font-bold tabular-nums text-brand-dark dark:text-slate-100" title="' +
+        esc(meta.rating.toFixed(1)) +
+        ' stars, ' +
+        esc(String(meta.count)) +
+        ' reviews">' +
+        esc(meta.rating.toFixed(1)) +
+        ' <span class="text-brand-muted dark:text-slate-400 font-semibold">(' +
+        esc(String(meta.count)) +
+        ')</span></span>' +
+        '</div>' +
+        (summary
+          ? '<span class="dir-row-detail block text-[10px] text-brand-muted max-w-[12rem] truncate" title="' +
+            esc(summary) +
+            '">' +
+            esc(summary) +
+            '</span>'
+          : '') +
+        '</div>'
+      );
     }
     var DIR_COL_DEFS = [
       { id: 'status', label: 'Status', defaultOn: true },
       { id: 'category', label: 'Category', defaultOn: true },
       { id: 'city', label: 'City', defaultOn: true },
       { id: 'state', label: 'State', defaultOn: true },
+      { id: 'reviews', label: 'Reviews', defaultOn: true },
       { id: 'phone', label: 'Phone', defaultOn: true },
       { id: 'email', label: 'Email', defaultOn: true },
       { id: 'domain', label: 'Domain', defaultOn: true },
       { id: 'google', label: 'Google', defaultOn: true },
-      { id: 'reviews', label: 'Reviews', defaultOn: true },
       { id: 'actions', label: 'Actions', defaultOn: true },
     ];
+    var DIR_COMPACT_COLUMNS = {
+      check: 1,
+      business: 1,
+      reviews: 1,
+      contactGroup: 1,
+      google: 1,
+      actions: 1,
+    };
     var DIR_COLS_KEY = 'adhello.directory.visibleColumns.v1';
     var DIR_DENSITY_KEY = 'adhello.directory.density.v1';
     /** Contact-like columns: first click puts filled values first (email with addresses on top). */
     var DIR_PRESENCE_SORT = { email: 1, phone: 1, domain: 1, google: 1 };
     var dirSort = { key: '', dir: 'desc' };
+    var dirBookmarkedTop = false;
     function dirHasValue(v) {
       var s = String(v == null ? '' : v).trim();
       if (!s) return false;
@@ -1000,8 +1258,26 @@
       }
       return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     }
+    function listingIsBookmarked(row) {
+      if (!row) return false;
+      if (row.bookmarked === true || row.bookmarked === 1 || row.bookmarked === '1') return true;
+      var tr = listingRowEl(row.id);
+      if (!tr) return false;
+      return tr.getAttribute('data-bookmarked') === '1' ||
+        !!(tr.querySelector && tr.querySelector('.bookmark-btn--saved, .dir-bookmark-btn[data-saved="1"]'));
+    }
     function sortedListingRows(rows) {
       var list = Array.isArray(rows) ? rows.slice() : [];
+      if (dirBookmarkedTop) {
+        list.sort(function (a, b) {
+          var ab = listingIsBookmarked(a) ? 1 : 0;
+          var bb = listingIsBookmarked(b) ? 1 : 0;
+          if (ab !== bb) return bb - ab;
+          if (dirSort.key) return compareDirectoryRows(a, b, dirSort.key, dirSort.dir);
+          return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+        });
+        return list;
+      }
       if (!dirSort.key) return list;
       list.sort(function (a, b) {
         return compareDirectoryRows(a, b, dirSort.key, dirSort.dir);
@@ -1039,12 +1315,16 @@
             applyDirColumns();
             applyListingFilter();
             updateDirSortIndicators();
+            paintDirReviewStars(list);
+            syncBulkBar();
           } else {
             var html = ordered.slice(paintOffset, paintOffset + CHUNK).map(renderRow).join('');
             if (html) list.insertAdjacentHTML('beforeend', html);
             paintOffset = Math.min(paintOffset + CHUNK, ordered.length);
             applyDirColumns();
             applyListingFilter();
+            paintDirReviewStars(list);
+            syncBulkBar();
           }
         } catch (err) {
           try { console.warn('[directory] paintDirectoryRows failed', err); } catch (_) {}
@@ -1094,17 +1374,27 @@
     function saveDirColumnMap(map) {
       try { localStorage.setItem(DIR_COLS_KEY, JSON.stringify(map || {})); } catch (_) { /* ignore */ }
     }
+    function currentDirDensity() {
+      var wrap = document.getElementById('dirListWrap');
+      var d = wrap ? wrap.getAttribute('data-dir-density') : '';
+      return d === 'comfortable' ? 'comfortable' : 'compact';
+    }
+    function isDirCompactDensity() {
+      return currentDirDensity() === 'compact';
+    }
+    function dirColumnDisplayed(key, map) {
+      if (!key || key === 'check' || key === 'business') return true;
+      if (isDirCompactDensity()) return !!DIR_COMPACT_COLUMNS[key];
+      if (key === 'contactGroup') return false;
+      return map[key] !== false;
+    }
     function applyDirColumns(map) {
       var m = map || loadDirColumnMap();
       var table = document.getElementById('dirListTable');
       if (!table) return;
       table.querySelectorAll('[data-dir-col]').forEach(function (el) {
         var key = el.getAttribute('data-dir-col');
-        if (!key || key === 'check' || key === 'business') {
-          el.classList.remove('dir-col-hidden');
-          return;
-        }
-        el.classList.toggle('dir-col-hidden', m[key] === false);
+        el.classList.toggle('dir-col-hidden', !dirColumnDisplayed(key, m));
       });
     }
     function renderDirColumnCheckboxes() {
@@ -1128,13 +1418,24 @@
     function setDirDensity(density) {
       var d = density === 'comfortable' ? 'comfortable' : 'compact';
       var wrap = document.getElementById('dirListWrap');
+      var table = document.getElementById('dirListTable');
       if (wrap) wrap.setAttribute('data-dir-density', d);
+      if (table) {
+        table.classList.toggle('prospect-leads-table--compact', d === 'compact');
+        table.classList.toggle('prospect-leads-table--comfortable', d === 'comfortable');
+      }
       try { localStorage.setItem(DIR_DENSITY_KEY, d); } catch (_) { /* ignore */ }
       document.querySelectorAll('.dir-density-btn').forEach(function (btn) {
         var on = btn.getAttribute('data-density') === d;
         btn.classList.toggle('dir-density-btn--active', on);
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      applyDirColumns();
+    }
+    function paintDirReviewStars(root) {
+      if (typeof window.__applyReviewStars === 'function') {
+        window.__applyReviewStars(root || document.getElementById('dirList'));
+      }
     }
     function renderRow(row) {
       try {
@@ -1142,8 +1443,6 @@
         var pubClass = row.published
           ? 'text-emerald-700 dark:text-emerald-300'
           : 'text-brand-muted';
-        var summary = String(row.reviewSummary || '').trim();
-        if (summary === '[object Object]' || /^paragraph\s*text\.?$/i.test(summary)) summary = '';
         var addr = String(row.address || '').trim();
         if (!addr || addr === '[object Object]') {
           addr = [row.city, row.state].filter(Boolean).join(', ');
@@ -1158,63 +1457,80 @@
         var city = String(row.city || '').trim();
         var state = String(row.state || '').trim();
         var category = String(row.category || '').trim();
-        var rating = ratingLabel(row);
-        var ratingClass = rating.ok
-          ? 'text-brand-dark dark:text-slate-200 font-semibold'
-          : 'text-rose-600 dark:text-rose-300';
         var letter = String(row.name || '?').charAt(0).toUpperCase();
-        var badges = [];
+        var leadKey = String(row.leadKey || '').trim();
+        var bookmarked = row.bookmarked === true || row.bookmarked === 1 || row.bookmarked === '1';
+        var statusPill = row.published
+          ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wide border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200">Published</span>'
+          : '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wide border border-brand-border/40 dark:border-white/10 bg-brand-cream/40 dark:bg-slate-800 text-brand-muted">Draft</span>';
+        var badges = [statusPill];
         if (row.ghlContactId) badges.push('<span class="text-[9px] font-black uppercase tracking-widest text-orange-700 dark:text-orange-300">GHL</span>');
         if (row.instantlyListId || row.instantlyCampaignId) badges.push('<span class="text-[9px] font-black uppercase tracking-widest text-sky-700 dark:text-sky-300">Instantly</span>');
         if (row.memberId) badges.push('<span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-300">Reviews</span>');
-        var dash = '<span class="text-brand-muted">—</span>';
+        var dash = '<span class="text-xs font-semibold text-brand-muted/60 dark:text-slate-500">—</span>';
+        var bookmarkBtn = leadKey
+          ? (
+            '<button type="button" class="dir-bookmark-btn bookmark-btn pipeline-bookmark-btn shrink-0 w-7 h-7 rounded-lg inline-flex items-center justify-center border border-brand-border dark:border-white/15 transition-all duration-300 text-brand-muted dark:text-slate-400' +
+            (bookmarked ? ' bg-brand-yellow text-brand-dark border-brand-yellow bookmark-btn--saved' : '') +
+            '" data-saved="' + (bookmarked ? '1' : '0') + '" title="' +
+            (bookmarked ? 'Bookmarked — click to remove' : 'Bookmark lead') +
+            '" aria-label="' + (bookmarked ? 'Remove bookmark' : 'Bookmark lead') +
+            '" aria-pressed="' + (bookmarked ? 'true' : 'false') + '">' +
+            '<svg class="w-3.5 h-3.5 pointer-events-none" fill="' + (bookmarked ? 'currentColor' : 'none') + '" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">' +
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />' +
+            '</svg></button>'
+          )
+          : '<span class="w-7 h-7 shrink-0 inline-flex" aria-hidden="true"></span>';
         return (
-          '<tr class="border-b border-brand-border/15 dark:border-white/[0.07] group/row" data-listing-id="' + esc(row.id) + '">' +
-          '<td data-dir-col="check" class="sticky left-0 z-[1] bg-white dark:bg-slate-900 pl-4 pr-2 align-middle">' +
-          '<input type="checkbox" class="dir-select rounded border-brand-border" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '" />' +
-          '</td>' +
-          '<td data-dir-col="business" class="sticky left-10 z-[1] bg-white dark:bg-slate-900 px-2 align-middle min-w-[12rem]">' +
-          '<div class="flex items-start gap-2 min-w-0">' +
-          '<div class="w-7 h-7 shrink-0 rounded-lg bg-brand-yellow/20 border border-brand-yellow/30 flex items-center justify-center font-display font-extrabold text-[11px] text-brand-dark dark:text-white">' + esc(letter) + '</div>' +
+          '<tr class="dir-result-row result-row group/row" data-listing-id="' + esc(row.id) + '" data-lead-key="' + esc(leadKey) + '" data-bookmarked="' + (bookmarked ? '1' : '0') + '" aria-selected="false">' +
+          '<td data-dir-col="check" class="dir-sticky-check sticky left-0 z-[1] pl-4 pr-1.5 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          '<div class="flex items-center gap-1.5">' +
+          '<input type="checkbox" class="dir-select w-4 h-4 rounded-md border-brand-border dark:border-slate-500 text-brand-yellow focus:ring-brand-yellow cursor-pointer" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '" />' +
+          bookmarkBtn +
+          '</div></td>' +
+          '<td data-dir-col="business" class="dir-sticky-business sticky z-[1] px-2 align-middle min-w-[13rem] border-b border-brand-border/15 dark:border-white/[0.07]" style="left:var(--plc-check-sticky-w,5.25rem);">' +
+          '<div class="flex items-start gap-2.5 min-w-0 lead-company-inline">' +
+          '<div class="w-8 h-8 shrink-0 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center font-display font-extrabold text-[12px] text-brand-dark dark:text-white">' + esc(letter) + '</div>' +
           '<div class="min-w-0">' +
-          '<button type="button" class="js-dir-open font-bold text-left text-sm text-brand-dark dark:text-white hover:text-brand-yellow truncate max-w-[14rem] block" data-id="' + esc(row.id) + '" title="' + esc(row.name) + '">' + esc(row.name) + '</button>' +
+          '<div class="flex items-center gap-1.5 min-w-0 flex-wrap">' +
+          '<button type="button" class="js-dir-open font-bold text-left text-sm text-brand-dark dark:text-white hover:text-brand-yellow truncate max-w-[14rem]" data-id="' + esc(row.id) + '" title="' + esc(row.name) + '">' + esc(row.name) + '</button>' +
+          statusPill +
+          '</div>' +
           '<p class="dir-row-detail text-[10px] text-brand-muted mt-0.5 truncate">/' + esc(row.slug || '') + (addr ? ' · ' + esc(addr) : '') + '</p>' +
-          (badges.length ? '<p class="dir-row-detail mt-1 flex flex-wrap gap-1.5">' + badges.join('') + '</p>' : '') +
+          (badges.length > 1 ? '<p class="dir-row-detail mt-1 flex flex-wrap gap-1.5">' + badges.slice(1).join('') + '</p>' : '') +
           '<p class="js-dir-scrape-status hidden mt-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300" data-id="' + esc(row.id) + '" role="status"></p>' +
           '<p class="js-dir-enrich-status hidden mt-1 text-[10px] font-semibold text-violet-800 dark:text-violet-200" data-id="' + esc(row.id) + '" role="status"></p>' +
           '<p class="js-dir-ghl-status hidden mt-1 text-[10px] font-semibold text-orange-800 dark:text-orange-200" data-id="' + esc(row.id) + '" role="status"></p>' +
           '<p class="js-dir-instantly-status hidden mt-1 text-[10px] font-semibold text-sky-800 dark:text-sky-200" data-id="' + esc(row.id) + '" role="status"></p>' +
           '</div></div></td>' +
-          '<td data-dir-col="status" class="px-2 align-middle whitespace-nowrap">' +
+          '<td data-dir-col="status" class="px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
           '<span class="text-[10px] font-black uppercase tracking-widest ' + pubClass + '">' + (row.published ? 'Published' : 'Draft') + '</span></td>' +
-          '<td data-dir-col="category" class="px-2 align-middle text-[12px] text-brand-dark dark:text-slate-200 max-w-[9rem] truncate" title="' + esc(category) + '">' + (category ? esc(category) : dash) + '</td>' +
-          '<td data-dir-col="city" class="px-2 align-middle text-[12px] text-brand-dark dark:text-slate-200 whitespace-nowrap">' + (city ? esc(city) : dash) + '</td>' +
-          '<td data-dir-col="state" class="px-2 align-middle text-[12px] text-brand-dark dark:text-slate-200 whitespace-nowrap">' + (state ? esc(state) : dash) + '</td>' +
-          '<td data-dir-col="phone" class="px-2 align-middle text-[12px] whitespace-nowrap">' +
-          (phone
-            ? ('<a class="font-semibold tabular-nums text-brand-dark dark:text-white hover:text-brand-yellow" href="tel:' + esc(digPhone(phone)) + '">' + esc(phone) + '</a>')
-            : dash) +
+          '<td data-dir-col="category" class="px-2 align-middle text-xs font-semibold text-brand-dark dark:text-slate-200 max-w-[9rem] truncate border-b border-brand-border/15 dark:border-white/[0.07]" title="' + esc(category) + '">' + (category ? esc(category) : dash) + '</td>' +
+          '<td data-dir-col="city" class="px-2 align-middle text-xs font-semibold text-brand-dark dark:text-slate-200 whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' + (city ? esc(city) : dash) + '</td>' +
+          '<td data-dir-col="state" class="px-2 align-middle text-xs font-semibold text-brand-dark dark:text-slate-200 whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' + (state ? esc(state) : dash) + '</td>' +
+          '<td data-dir-col="reviews" class="px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          reviewsCellHtml(row) +
           '</td>' +
-          '<td data-dir-col="email" class="px-2 align-middle text-[12px] max-w-[12rem]">' +
-          (email
-            ? ('<a class="text-brand-dark dark:text-slate-200 hover:text-brand-yellow truncate block" href="mailto:' + esc(email) + '" title="' + esc(email) + '">' + esc(email) + '</a>')
-            : dash) +
+          '<td data-dir-col="contactGroup" class="dir-col-contact-group px-2 align-middle min-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          '<div class="flex flex-col gap-2 min-w-0 py-0.5">' +
+          '<div class="dir-contact-row-phone flex items-center gap-2 min-w-0 w-full">' + phoneCellHtml(phone) + '</div>' +
+          '<div class="dir-contact-row-email flex items-center gap-1.5 min-w-0">' + emailCellHtml(email, true) + '</div>' +
+          '<div class="dir-contact-row-domain flex items-center gap-1.5 min-w-0">' + domainCellHtml(web, domain, true) + '</div>' +
+          '</div></td>' +
+          '<td data-dir-col="phone" class="dir-col-contact-split px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          phoneCellHtml(phone) +
+          '</td>' +
+          '<td data-dir-col="email" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          emailCellHtml(email, true) +
           (row.contactName ? '<span class="dir-row-detail text-[10px] text-brand-muted block mt-0.5 truncate">' + esc(row.contactName) + '</span>' : '') +
           '</td>' +
-          '<td data-dir-col="domain" class="px-2 align-middle text-[12px] max-w-[12rem]">' +
-          (web.href
-            ? ('<a class="text-brand-dark dark:text-slate-200 hover:text-brand-yellow truncate block" href="' + esc(web.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(web.label) + '">' + esc(domain || web.label) + '</a>')
-            : dash) +
+          '<td data-dir-col="domain" class="dir-col-contact-split px-2 align-middle max-w-[12rem] border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          domainCellHtml(web, domain, true) +
           '</td>' +
-          '<td data-dir-col="google" class="px-2 align-middle whitespace-nowrap">' +
-          (placesHref
-            ? ('<a class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-brand-border/40 dark:border-white/15 text-[11px] font-black text-sky-700 dark:text-sky-300 hover:border-sky-400/60" href="' + esc(placesHref) + '" target="_blank" rel="noopener noreferrer" title="Open Google Places">G</a>')
-            : dash) +
+          '<td data-dir-col="google" class="px-2 align-middle whitespace-nowrap border-b border-brand-border/15 dark:border-white/[0.07]">' +
+          googlePlacesLinkHtml(placesHref) +
           '</td>' +
-          '<td data-dir-col="reviews" class="px-2 align-middle text-[12px] whitespace-nowrap ' + ratingClass + '">' + esc(rating.text) +
-          (summary ? '<span class="dir-row-detail block text-[10px] text-brand-muted mt-0.5 max-w-[12rem] truncate" title="' + esc(summary) + '">' + esc(summary) + '</span>' : '') +
-          '</td>' +
-          '<td data-dir-col="actions" class="px-2 align-middle">' +
+          '<td data-dir-col="actions" class="px-2 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
           '<div class="flex flex-wrap gap-1.5 max-w-[18rem]">' +
           '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-open" data-id="' + esc(row.id) + '">Edit</button>' +
           '<button type="button" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-enrich" data-id="' + esc(row.id) + '" title="Hunt emails and phones">Enrich</button>' +
@@ -1341,6 +1657,35 @@
       applyDirColumns();
       syncBulkBar();
     }
+    function setDirCheckboxChecked(cb, checked) {
+      if (!cb) return;
+      cb.checked = !!checked;
+      if (checked) cb.setAttribute('checked', 'checked');
+      else cb.removeAttribute('checked');
+      var tr = cb.closest('tr');
+      if (tr) {
+        tr.classList.toggle('bulk-selected', !!checked);
+        tr.setAttribute('aria-selected', checked ? 'true' : 'false');
+      }
+    }
+    function syncDirRowHighlights() {
+      document.querySelectorAll('#dirList tr[data-listing-id]').forEach(function (tr) {
+        var cb = tr.querySelector('.dir-select');
+        var on = !!(cb && cb.checked);
+        tr.classList.toggle('bulk-selected', on);
+        tr.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    function syncSelectAllHeaders(boxes, n) {
+      var checkedAll = boxes.length > 0 && n === boxes.length;
+      var indeterminate = n > 0 && n < boxes.length;
+      ['dirSelectAll', 'dirSelectAllHeader'].forEach(function (id) {
+        var all = document.getElementById(id);
+        if (!all) return;
+        all.checked = checkedAll;
+        all.indeterminate = indeterminate;
+      });
+    }
     function syncBulkBar() {
       var bar = document.getElementById('dirBulkBar');
       var countEl = document.getElementById('dirSelectedCount');
@@ -1348,11 +1693,88 @@
       var n = selectedListingIds().length;
       if (bar) bar.classList.toggle('hidden', !boxes.length);
       if (countEl) countEl.textContent = n + ' selected';
-      var all = document.getElementById('dirSelectAll');
-      if (all) {
-        all.checked = boxes.length > 0 && n === boxes.length;
-        all.indeterminate = n > 0 && n < boxes.length;
+      syncDirRowHighlights();
+      syncSelectAllHeaders(boxes, n);
+    }
+    var dirSelectAnchorIndex = -1;
+    function dirVisibleCheckboxIndex(cb) {
+      var boxes = listingBoxes(true);
+      return boxes.indexOf(cb);
+    }
+    function applyDirRangeSelection(fromIndex, toIndex, checked) {
+      var boxes = listingBoxes(true);
+      var start = Math.min(fromIndex, toIndex);
+      var end = Math.max(fromIndex, toIndex);
+      for (var i = start; i <= end; i += 1) {
+        if (boxes[i]) setDirCheckboxChecked(boxes[i], checked);
       }
+      syncBulkBar();
+    }
+    function handleDirShiftSelect(targetIndex, targetCb) {
+      if (targetIndex < 0) return;
+      if (dirSelectAnchorIndex >= 0) {
+        applyDirRangeSelection(dirSelectAnchorIndex, targetIndex, true);
+      } else {
+        setDirCheckboxChecked(targetCb, true);
+        syncBulkBar();
+      }
+      dirSelectAnchorIndex = targetIndex;
+    }
+    function bindDirShiftSelect() {
+      if (window.__DIR_SHIFT_SELECT_BOUND === '1') return;
+      window.__DIR_SHIFT_SELECT_BOUND = '1';
+      var table = document.getElementById('dirListTable');
+      document.addEventListener(
+        'mousedown',
+        function (e) {
+          if (e.target && e.target.closest && e.target.closest('.dir-bookmark-btn, .bookmark-btn, .dir-bookmark-top-btn')) {
+            return;
+          }
+          var cb =
+            e.target && e.target.matches && e.target.matches('input.dir-select')
+              ? e.target
+              : e.target && e.target.closest
+                ? (function () {
+                    var cell = e.target.closest('td[data-dir-col="check"]');
+                    return cell ? cell.querySelector('input.dir-select') : null;
+                  })()
+                : null;
+          if (!cb) return;
+          if (table) table.classList.toggle('dir-shift-selecting', !!e.shiftKey);
+          var idx = dirVisibleCheckboxIndex(cb);
+          if (e.shiftKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleDirShiftSelect(idx, cb);
+            return;
+          }
+          if (idx >= 0) dirSelectAnchorIndex = idx;
+        },
+        true
+      );
+      document.addEventListener(
+        'click',
+        function (e) {
+          if (!e.shiftKey) return;
+          var cb =
+            e.target && e.target.matches && e.target.matches('input.dir-select')
+              ? e.target
+              : e.target && e.target.closest
+                ? (function () {
+                    var cell = e.target.closest('td[data-dir-col="check"]');
+                    return cell ? cell.querySelector('input.dir-select') : null;
+                  })()
+                : null;
+          if (!cb) return;
+          e.preventDefault();
+          e.stopPropagation();
+          syncDirRowHighlights();
+        },
+        true
+      );
+      document.addEventListener('mouseup', function () {
+        if (table) table.classList.remove('dir-shift-selecting');
+      });
     }
     function listingRowEl(id) {
       try {
@@ -1657,12 +2079,26 @@
       }
       var btn = document.getElementById('dirEnrichContactsBtn');
       var editBtn = document.getElementById('dirEditEnrichContacts');
+      var findBtn = document.getElementById('dirFindContactsBtn');
+      var findLabel = findBtn ? findBtn.querySelector('.js-dir-find-contacts-label') : null;
       function setBusy(busy, label) {
         [btn, editBtn].forEach(function (el) {
           if (!el) return;
           el.disabled = !!busy;
           el.textContent = busy ? (label || 'Enriching…') : (el.getAttribute('data-idle-label') || 'Enrich contacts');
         });
+        if (findBtn) {
+          findBtn.disabled = !!busy;
+          findBtn.classList.toggle('loading', !!busy);
+        }
+        if (findLabel) {
+          if (!findLabel.getAttribute('data-idle-label')) {
+            findLabel.setAttribute('data-idle-label', findLabel.textContent || 'Find contacts');
+          }
+          findLabel.textContent = busy
+            ? (label || 'Finding…')
+            : (findLabel.getAttribute('data-idle-label') || 'Find contacts');
+        }
       }
       setBusy(true, 'Starting…');
       markRowsEnriching(listingIds, 'starting', 'Launching contact enrich…');
@@ -2179,14 +2615,22 @@
     }
 
     document.addEventListener('change', function (e) {
-      if (e.target && (e.target.id === 'dirSelectAll' || e.target.classList.contains('dir-select'))) {
-        if (e.target.id === 'dirSelectAll') {
-          var on = !!e.target.checked;
-          listingBoxes(true).forEach(function (el) { el.checked = on; });
-        }
+      if (!e.target) return;
+      if (e.target.id === 'dirSelectAll' || e.target.id === 'dirSelectAllHeader') {
+        var on = !!e.target.checked;
+        listingBoxes(true).forEach(function (el) { setDirCheckboxChecked(el, on); });
+        dirSelectAnchorIndex = -1;
+        syncBulkBar();
+        return;
+      }
+      if (e.target.classList.contains('dir-select')) {
+        setDirCheckboxChecked(e.target, !!e.target.checked);
+        var idx = dirVisibleCheckboxIndex(e.target);
+        if (idx >= 0 && !e.shiftKey) dirSelectAnchorIndex = idx;
         syncBulkBar();
       }
     });
+    bindDirShiftSelect();
     function refreshInboxAfterBulk() {
       return fetch('/directory/inbox.json', {
         credentials: 'same-origin',
@@ -2977,12 +3421,68 @@
         beginDirInstantly({ listingIds: [id], button: btn });
       });
     }
+    function findContactsCandidateIds() {
+      var selected = selectedListingIds();
+      if (selected.length) return selected;
+      var missing = [];
+      listingBoxes(true).forEach(function (box) {
+        var id = String(box.value || '').trim();
+        var row = id ? listingsById[id] : null;
+        if (!row) return;
+        var email = String(row.email || '').trim();
+        var phone = String(row.phone || '').trim();
+        var hasEmail = email && email.toLowerCase() !== 'n/a' && email !== '[object Object]';
+        var hasPhone = phone && phone !== '[object Object]';
+        if (!hasEmail || !hasPhone) missing.push(id);
+      });
+      return missing;
+    }
+    function runFindContacts() {
+      var ids = findContactsCandidateIds();
+      if (!ids.length) {
+        setEnrichBanner('Select listings, or open listings that still need email/phone.', false);
+        return;
+      }
+      void enrichContacts(ids);
+    }
     var enrichBtn = document.getElementById('dirEnrichContactsBtn');
     if (enrichBtn) {
       enrichBtn.addEventListener('click', function () {
         void enrichContacts(selectedListingIds());
       });
     }
+    var findContactsBtn = document.getElementById('dirFindContactsBtn');
+    if (findContactsBtn) {
+      findContactsBtn.addEventListener('click', function () {
+        runFindContacts();
+      });
+    }
+    var sortBookmarkedTopBtn = document.getElementById('dirSortBookmarkedTopBtn');
+    if (sortBookmarkedTopBtn) {
+      sortBookmarkedTopBtn.addEventListener('click', function () {
+        dirBookmarkedTop = !dirBookmarkedTop;
+        sortBookmarkedTopBtn.classList.toggle('dir-bookmark-top-btn--active', dirBookmarkedTop);
+        sortBookmarkedTopBtn.setAttribute('aria-pressed', dirBookmarkedTop ? 'true' : 'false');
+        var rows = Object.keys(listingsById).map(function (id) { return listingsById[id]; }).filter(Boolean);
+        paintDirectoryRows(rows);
+      });
+    }
+    document.addEventListener(
+      'click',
+      function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('#dirListTable .dir-bookmark-btn') : null;
+        if (!btn) return;
+        var tr = btn.closest('tr[data-listing-id]');
+        if (!tr) return;
+        // After pipeline-bookmark.js toggles, mirror state onto the listing model.
+        setTimeout(function () {
+          var id = tr.getAttribute('data-listing-id');
+          var on = tr.getAttribute('data-bookmarked') === '1' || btn.getAttribute('data-saved') === '1';
+          if (id && listingsById[id]) listingsById[id].bookmarked = !!on;
+        }, 0);
+      },
+      true
+    );
     var scrapeWebsitesBtn = document.getElementById('dirScrapeWebsitesBtn');
     if (scrapeWebsitesBtn) {
       scrapeWebsitesBtn.addEventListener('click', function () {
