@@ -558,7 +558,7 @@ async function enrichDirectoryListingContacts(ctx, input) {
 const DIRECTORY_TOOLS_ENRICH = {
   name: 'enrich_directory_listing_contacts',
   description:
-    'Hunt emails and phones for Directory listings via each linked pipeline lead (same Find contacts / BetterContact / Outscraper / MoltSets path), then copy found contacts onto the listing. Skips listings that already have email/phone contacts unless force is true. Max 2000 per call. Needs a website on the lead (or BetterContact + a person name).',
+    'Hunt emails (and missing domains) for Directory listings via workspace integrations (Outscraper / BetterContact / MoltSets) on each linked pipeline lead, then copy onto the listing. If website/domain is missing, Outscraper Maps finds it from business name + city/state/address first; then email hunt runs (including when a phone already exists). Skips listings that already have a real email unless force is true. Max 2000 per call.',
   schema: z.object({
     listing_id: z.string().optional().describe('One Directory listing id.'),
     listing_ids: z
