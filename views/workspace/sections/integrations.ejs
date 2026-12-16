@@ -44,8 +44,8 @@
   <form method="post" action="/workspace/integrations" class="space-y-8">
     <nav aria-label="Integration types" class="flex flex-wrap items-center gap-2">
       <a href="#" data-int-filter="all" aria-current="true" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:border-brand-yellow transition-colors bg-brand-dark dark:bg-brand-yellow text-white dark:text-brand-dark">All</a>
-      <a href="#integration-find-leads" data-int-filter="integration-find-leads" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:border-brand-yellow transition-colors bg-white dark:bg-slate-900 text-brand-dark dark:text-white">Lead scrapers</a>
       <a href="#integration-enhance" data-int-filter="integration-enhance" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:border-brand-yellow transition-colors bg-white dark:bg-slate-900 text-brand-dark dark:text-white">Data enhance</a>
+      <a href="#integration-find-leads" data-int-filter="integration-find-leads" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:border-brand-yellow transition-colors bg-white dark:bg-slate-900 text-brand-dark dark:text-white">Lead scrapers</a>
       <a href="#integration-crm" data-int-filter="integration-crm" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:border-brand-yellow transition-colors bg-white dark:bg-slate-900 text-brand-dark dark:text-white">CRM</a>
       <a href="#integration-phone" data-int-filter="integration-phone" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:border-brand-yellow transition-colors bg-white dark:bg-slate-900 text-brand-dark dark:text-white">Phone &amp; SMS</a>
       <a href="#integration-email" data-int-filter="integration-email" class="rounded-xl border border-brand-border/50 dark:border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:border-brand-yellow transition-colors bg-white dark:bg-slate-900 text-brand-dark dark:text-white">Email</a>
@@ -62,20 +62,198 @@
     </style>
     <p class="int-shared-note">Using shared keys from your other workspaces (or AdHello agency) for <strong><%= _shared.join(', ') %></strong>. Leave those fields blank to keep sharing, or paste this workspace’s own key to replace one. CRM, SMS, email, and direct mail stay per-workspace.</p>
     <% } %>
+    <div id="integration-enhance" class="scroll-mt-28" data-int-group>
+      <p class="text-[10px] font-black uppercase tracking-widest text-brand-yellow mb-1">Data enhance</p>
+      <p class="text-sm text-brand-muted mb-4 max-w-2xl leading-relaxed">Fill in emails, mobile numbers, socials and website details for leads you already have. Used by <strong>Enhance</strong>, <strong>Get More Contacts</strong> and background enrichment.</p>
+      <div class="space-y-4">
+        <section id="integration-contact-enrich" class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-brand-cream/25 dark:bg-slate-950/50 p-5 sm:p-6 mb-4 scroll-mt-28">
+          <h3 class="font-display font-bold text-base text-brand-dark dark:text-white">Contact enrich preference</h3>
+          <p class="text-xs text-brand-muted mt-1 mb-3">Which service fills emails, phones, and decision-makers on Enhance / Get More Contacts. Not used for Find Leads Maps search.</p>
+          <div class="flex flex-wrap items-center gap-2 mb-4" role="list" aria-label="Contact enrich providers">
+            <% _contactEnrichProviders.forEach(function (p) { %>
+            <span role="listitem">
+              <%- include('../../partials/integration_provider_status_pill', { label: p.label, connected: p.configured }) %>
+            </span>
+            <% }); %>
+          </div>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Preference</label>
+          <select name="contactEnrichPrimary" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm">
+            <option value="moltsets" <%= _contactEnrichPrimary === 'moltsets' ? 'selected' : '' %>>MoltSets → Outscraper fallback (recommended)</option>
+            <option value="outscraper" <%= _contactEnrichPrimary === 'outscraper' ? 'selected' : '' %>>Outscraper only</option>
+          </select>
+        </section>
+
+        <section id="integration-moltsets" class="rounded-2xl border-2 border-brand-yellow/25 dark:border-brand-yellow/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
+          <header class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">MoltSets</h3>
+              <p class="text-xs text-brand-muted mt-1 leading-relaxed max-w-2xl">
+                <a href="https://moltsets.com/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">MoltSets</a>
+                — primary for <strong>Enhance</strong> and <strong>Get More Contacts</strong> (verified emails, LinkedIn, decision-makers, optional mobiles). Outscraper is the fallback when MoltSets finds nothing.
+                Also used for auto-outreach email find. Keys look like <code class="text-[10px] px-1 rounded bg-brand-cream/60 dark:bg-slate-800">ms_…</code>.
+              </p>
+            </div>
+            <% if (_contactEnrichById.moltsets) { %><%- include('../../partials/integration_provider_status_pill', { label: _contactEnrichById.moltsets.label, connected: _contactEnrichById.moltsets.configured }) %><% } %>
+            <a href="https://developer.moltsets.com" class="shrink-0 rounded-xl border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-brand-yellow hover:bg-brand-yellow/20 transition-colors" target="_blank" rel="noopener noreferrer">
+              API docs →
+            </a>
+          </header>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
+            <% if (masks.moltsetsApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.moltsetsApiKey %></p><% } %>
+            <input type="password" name="moltsetsApiKey" autocomplete="off" placeholder="ms_… (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+            <% if (masks.moltsetsApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="moltsetsApiKey_clear" value="1" /> Remove</label><% } %>
+          </div>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API base <span class="font-normal normal-case tracking-normal">(optional)</span></label>
+            <% if (masks.moltsetsApiBase) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.moltsetsApiBase %></p><% } %>
+            <input type="text" name="moltsetsApiBase" autocomplete="off" placeholder="https://api.moltsets.com/api/v1/tools" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+          </div>
+          <%- include('../../partials/integration_test_row', { provider: 'moltsets' }) %>
+        </section>
+
+        <section id="integration-monid" class="rounded-2xl border-2 border-violet-400/25 dark:border-violet-400/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
+          <header class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Monid <span class="text-xs font-semibold text-brand-muted">(legacy — unused)</span></h3>
+              <p class="text-xs text-brand-muted mt-1 leading-relaxed max-w-2xl">
+                Maps search and lead enrich now use <strong>RapidAPI</strong> (plus Outscraper / BetterContact where configured).
+                A saved Monid key is no longer called. You can remove it below to stop any future use.
+              </p>
+            </div>
+            <a href="https://docs.monid.ai/api/overview.html" class="shrink-0 rounded-xl border border-violet-400/40 bg-violet-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-violet-300 hover:bg-violet-400/20 transition-colors" target="_blank" rel="noopener noreferrer">
+              API docs →
+            </a>
+          </header>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
+            <% if (masks.monidApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.monidApiKey %></p><% } %>
+            <input type="password" name="monidApiKey" autocomplete="off" placeholder="monid_live_… (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+            <% if (masks.monidApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="monidApiKey_clear" value="1" /> Remove</label><% } %>
+          </div>
+          <%- include('../../partials/integration_test_row', { provider: 'monid' }) %>
+        </section>
+
+        <section id="integration-bettercontact" class="rounded-2xl border-2 border-brand-yellow/25 dark:border-brand-yellow/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
+          <header>
+            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">BetterContact</h3>
+            <p class="text-xs text-brand-muted mt-1 leading-relaxed"><a href="https://bettercontact.rocks/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">BetterContact</a> — verified email/mobile for <strong>Hunt contacts &amp; reviews</strong>. Pair with <a href="#integration-outscraper" class="js-integration-connect underline hover:text-brand-dark dark:hover:text-white">Outscraper</a> for Google review quotes.</p>
+          </header>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
+            <% if (masks.bettercontactApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.bettercontactApiKey %></p><% } %>
+            <input type="password" name="bettercontactApiKey" autocomplete="off" placeholder="Paste BetterContact key (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+            <% if (masks.bettercontactApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="bettercontactApiKey_clear" value="1" /> Remove</label><% } %>
+          </div>
+          <%- include('../../partials/integration_test_row', { provider: 'bettercontact' }) %>
+        </section>
+
+        <section id="integration-tikhub" class="rounded-2xl border-2 border-pink-400/25 dark:border-pink-400/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
+          <header class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">TikHub</h3>
+              <p class="text-xs text-brand-muted mt-1 leading-relaxed max-w-2xl">
+                Find <strong>Instagram, TikTok, and X</strong> handles for pipeline leads via
+                <a href="https://tikhub.io/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">TikHub</a>.
+                Select leads in the pipeline and click <strong>Socials</strong> on the bulk bar, or use bulk Enhance for full contact hunt.
+                Create an API key at
+                <a href="https://user.tikhub.io/users/signin" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">user.tikhub.io</a>.
+              </p>
+            </div>
+            <a href="https://docs.tikhub.io/" class="shrink-0 rounded-xl border border-pink-400/40 bg-pink-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-pink-300 hover:bg-pink-400/20 transition-colors" target="_blank" rel="noopener noreferrer">
+              API docs →
+            </a>
+          </header>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
+            <% if (masks.tikhubApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.tikhubApiKey %></p><% } %>
+            <input type="password" name="tikhubApiKey" autocomplete="off" placeholder="Bearer token from TikHub (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+            <% if (masks.tikhubApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="tikhubApiKey_clear" value="1" /> Remove</label><% } %>
+          </div>
+          <%- include('../../partials/integration_test_row', { provider: 'tikhub' }) %>
+        </section>
+
+        <section id="integration-website-enhance" class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-brand-cream/25 dark:bg-slate-950/50 p-5 sm:p-6 space-y-4 scroll-mt-28">
+          <header>
+            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Website enhance</h3>
+            <p class="text-xs text-brand-muted mt-1 leading-relaxed">Firecrawl and/or Crawl4AI for Enhance jobs on lead websites.</p>
+          </header>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Enhance provider preference</label>
+            <select name="enrichPrimary" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm">
+              <option value="auto" <%= _enrichPrimary === 'auto' || _enrichPrimary === '' ? 'selected' : '' %>>Auto (current defaults / env flags)</option>
+              <option value="firecrawl_only" <%= _enrichPrimary === 'firecrawl_only' ? 'selected' : '' %>>Firecrawl only</option>
+              <option value="crawl4ai_first" <%= _enrichPrimary === 'crawl4ai_first' ? 'selected' : '' %>>Crawl4AI first, then Firecrawl fallback</option>
+            </select>
+          </div>
+          <div id="integration-firecrawl" class="pt-2 border-t border-brand-border/40 dark:border-white/10 space-y-4 scroll-mt-28">
+            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Firecrawl</p>
+            <div>
+              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
+              <% if (masks.firecrawlApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.firecrawlApiKey %></p><% } %>
+              <input type="password" name="firecrawlApiKey" autocomplete="off" placeholder="Paste Firecrawl key (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+              <% if (masks.firecrawlApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="firecrawlApiKey_clear" value="1" /> Remove</label><% } %>
+            </div>
+            <%- include('../../partials/integration_test_row', { provider: 'firecrawl' }) %>
+          </div>
+          <div id="integration-crawl4ai" class="pt-2 border-t border-brand-border/40 dark:border-white/10 space-y-4 scroll-mt-28">
+            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Crawl4AI (self-hosted)</p>
+            <div>
+              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Base URL</label>
+              <% if (masks.crawl4aiBaseUrl) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.crawl4aiBaseUrl %></p><% } %>
+              <input type="text" name="crawl4aiBaseUrl" autocomplete="off" placeholder="http://localhost:11235" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+              <% if (masks.crawl4aiBaseUrl) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="crawl4aiBaseUrl_clear" value="1" /> Remove</label><% } %>
+            </div>
+            <div>
+              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API token <span class="font-normal normal-case tracking-normal">(optional)</span></label>
+              <% if (masks.crawl4aiApiToken) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.crawl4aiApiToken %></p><% } %>
+              <input type="password" name="crawl4aiApiToken" autocomplete="off" placeholder="Bearer token if required" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+              <% if (masks.crawl4aiApiToken) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="crawl4aiApiToken_clear" value="1" /> Remove</label><% } %>
+            </div>
+            <%- include('../../partials/integration_test_row', { provider: 'crawl4ai' }) %>
+          </div>
+        </section>
+
+        <section id="integration-pagespeed" class="scroll-mt-28 rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4">
+          <header>
+            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Google PageSpeed Insights</h3>
+            <p class="text-xs text-brand-muted mt-1 leading-relaxed"><a href="https://developers.google.com/speed/docs/insights/v5/get-started" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">PageSpeed Insights API</a> — powers <strong>Run Lighthouse audit</strong> on the lead Insights tab. Often the same Google Cloud key as Maps.</p>
+          </header>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
+            <% if (masks.pagespeedApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.pagespeedApiKey %></p><% } %>
+            <input type="password" name="pagespeedApiKey" autocomplete="off" placeholder="Google Cloud API key (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+            <% if (masks.pagespeedApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="pagespeedApiKey_clear" value="1" /> Remove</label><% } %>
+          </div>
+          <%- include('../../partials/integration_test_row', { provider: 'pagespeed' }) %>
+        </section>
+
+        <section id="integration-dataforseo" class="scroll-mt-28 rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4">
+          <header>
+            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">DataForSEO</h3>
+            <p class="text-xs text-brand-muted mt-1 leading-relaxed"><a href="https://dataforseo.com/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">DataForSEO</a> — powers <strong>Local SEO</strong> (Maps ranks, local search volume, GBP / reviews, category keyword volume), <strong>SEO Gap</strong>, <strong>Backlinks</strong>, <strong>AI Visibility</strong>, and live research from Alex / MCP bots. Use your API login email and API password from the DataForSEO dashboard.</p>
+          </header>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API login (email)</label>
+              <% if (masks.dataforseoLogin) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.dataforseoLogin %></p><% } %>
+              <input type="text" name="dataforseoLogin" autocomplete="off" placeholder="login@example.com" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+              <% if (masks.dataforseoLogin) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="dataforseoLogin_clear" value="1" /> Remove</label><% } %>
+            </div>
+            <div>
+              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API password</label>
+              <% if (masks.dataforseoApiPassword) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.dataforseoApiPassword %></p><% } %>
+              <input type="password" name="dataforseoApiPassword" autocomplete="off" placeholder="API password (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+              <% if (masks.dataforseoApiPassword) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="dataforseoApiPassword_clear" value="1" /> Remove</label><% } %>
+            </div>
+          </div>
+          <%- include('../../partials/integration_test_row', { provider: 'dataforseo' }) %>
+        </section>
+      </div>
+    </div>
+
     <div id="integration-find-leads" class="scroll-mt-28" data-int-group>
-      <section id="integration-treg" class="rounded-2xl border-2 border-emerald-400/40 dark:border-emerald-400/25 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 mb-4">
-        <header>
-          <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Treg</h3>
-          <p class="text-xs text-brand-muted mt-1 leading-relaxed">One token for the top-bar Treg switch. Search, chat, and the chatbot use the Treg catalog with this key. Get an org token from <code class="text-[11px]">treg org agent-new</code>.</p>
-        </header>
-        <div>
-          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1" for="tregToken">API key</label>
-          <% if (masks.tregToken) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.tregToken %></p><% } %>
-          <input id="tregToken" type="password" name="tregToken" autocomplete="off" placeholder="Paste Treg token (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-          <% if (masks.tregToken) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="tregToken_clear" value="1" /> Remove saved key</label><% } %>
-        </div>
-        <%- include('../../partials/integration_test_row', { provider: 'treg' }) %>
-      </section>
+
       <p class="text-[10px] font-black uppercase tracking-widest text-brand-yellow mb-1">Lead scrapers</p>
       <p class="text-sm text-brand-muted mb-4 max-w-2xl leading-relaxed">Where new leads come from. <strong>Find Leads</strong> searches Google Maps, permits and listings with these. In <strong>Auto</strong> mode it tries them in order until one returns results.</p>
       <div class="space-y-4">
@@ -98,7 +276,7 @@
             <option value="apify" <%= _mapsPrimary === 'apify' ? 'selected' : '' %>>Apify (primary) → Outscraper fallback</option>
             <option value="outscraper" <%= _mapsPrimary === 'outscraper' ? 'selected' : '' %>>Outscraper only</option>
           </select>
-          <p class="text-xs text-brand-muted mt-3 leading-relaxed">Looking for <strong class="text-brand-dark dark:text-white">MoltSets</strong>? That&apos;s for Enhance / Get More Contacts — set it under <a href="#integration-contact-enrich" class="js-integration-connect underline font-semibold text-brand-dark dark:text-brand-yellow">Data enhance ↓</a>.</p>
+          <p class="text-xs text-brand-muted mt-3 leading-relaxed">Looking for <strong class="text-brand-dark dark:text-white">MoltSets</strong>? That&apos;s for Enhance / Get More Contacts — set it under <a href="#integration-contact-enrich" class="js-integration-connect underline font-semibold text-brand-dark dark:text-brand-yellow">Data enhance ↑</a>.</p>
         </section>
 
         <section id="integration-rapidapi" class="rounded-2xl border-2 border-brand-yellow/25 dark:border-brand-yellow/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-5 scroll-mt-28 transition-shadow duration-300">
@@ -318,196 +496,21 @@
         </section>
       </div>
       <p class="text-xs text-brand-muted mt-3 leading-relaxed">The interactive map on Find Leads uses <code class="text-[11px] px-1 rounded bg-brand-cream/80 dark:bg-slate-800">GOOGLE_MAPS_API_KEY</code> on the server (Render env), not this form.</p>
-    </div>
 
-    <div id="integration-enhance" class="scroll-mt-28" data-int-group>
-      <p class="text-[10px] font-black uppercase tracking-widest text-brand-yellow mb-1">Data enhance</p>
-      <p class="text-sm text-brand-muted mb-4 max-w-2xl leading-relaxed">Fill in emails, mobile numbers, socials and website details for leads you already have. Used by <strong>Enhance</strong>, <strong>Get More Contacts</strong> and background enrichment.</p>
-      <div class="space-y-4">
-        <section id="integration-contact-enrich" class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-brand-cream/25 dark:bg-slate-950/50 p-5 sm:p-6 mb-4 scroll-mt-28">
-          <h3 class="font-display font-bold text-base text-brand-dark dark:text-white">Contact enrich preference</h3>
-          <p class="text-xs text-brand-muted mt-1 mb-3">Which service fills emails, phones, and decision-makers on Enhance / Get More Contacts. Not used for Find Leads Maps search.</p>
-          <div class="flex flex-wrap items-center gap-2 mb-4" role="list" aria-label="Contact enrich providers">
-            <% _contactEnrichProviders.forEach(function (p) { %>
-            <span role="listitem">
-              <%- include('../../partials/integration_provider_status_pill', { label: p.label, connected: p.configured }) %>
-            </span>
-            <% }); %>
-          </div>
-          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Preference</label>
-          <select name="contactEnrichPrimary" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm">
-            <option value="moltsets" <%= _contactEnrichPrimary === 'moltsets' ? 'selected' : '' %>>MoltSets → Outscraper fallback (recommended)</option>
-            <option value="outscraper" <%= _contactEnrichPrimary === 'outscraper' ? 'selected' : '' %>>Outscraper only</option>
-          </select>
-        </section>
+      <section id="integration-treg" class="rounded-2xl border-2 border-emerald-400/40 dark:border-emerald-400/25 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 mb-4">
+        <header>
+          <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Treg</h3>
+          <p class="text-xs text-brand-muted mt-1 leading-relaxed">One token for the top-bar Treg switch. Search, chat, and the chatbot use the Treg catalog with this key. Get an org token from <code class="text-[11px]">treg org agent-new</code>.</p>
+        </header>
+        <div>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1" for="tregToken">API key</label>
+          <% if (masks.tregToken) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.tregToken %></p><% } %>
+          <input id="tregToken" type="password" name="tregToken" autocomplete="off" placeholder="Paste Treg token (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
+          <% if (masks.tregToken) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="tregToken_clear" value="1" /> Remove saved key</label><% } %>
+        </div>
+        <%- include('../../partials/integration_test_row', { provider: 'treg' }) %>
+      </section>
 
-        <section id="integration-moltsets" class="rounded-2xl border-2 border-brand-yellow/25 dark:border-brand-yellow/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
-          <header class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">MoltSets</h3>
-              <p class="text-xs text-brand-muted mt-1 leading-relaxed max-w-2xl">
-                <a href="https://moltsets.com/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">MoltSets</a>
-                — primary for <strong>Enhance</strong> and <strong>Get More Contacts</strong> (verified emails, LinkedIn, decision-makers, optional mobiles). Outscraper is the fallback when MoltSets finds nothing.
-                Also used for auto-outreach email find. Keys look like <code class="text-[10px] px-1 rounded bg-brand-cream/60 dark:bg-slate-800">ms_…</code>.
-              </p>
-            </div>
-            <% if (_contactEnrichById.moltsets) { %><%- include('../../partials/integration_provider_status_pill', { label: _contactEnrichById.moltsets.label, connected: _contactEnrichById.moltsets.configured }) %><% } %>
-            <a href="https://developer.moltsets.com" class="shrink-0 rounded-xl border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-brand-yellow hover:bg-brand-yellow/20 transition-colors" target="_blank" rel="noopener noreferrer">
-              API docs →
-            </a>
-          </header>
-          <div>
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
-            <% if (masks.moltsetsApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.moltsetsApiKey %></p><% } %>
-            <input type="password" name="moltsetsApiKey" autocomplete="off" placeholder="ms_… (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-            <% if (masks.moltsetsApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="moltsetsApiKey_clear" value="1" /> Remove</label><% } %>
-          </div>
-          <div>
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API base <span class="font-normal normal-case tracking-normal">(optional)</span></label>
-            <% if (masks.moltsetsApiBase) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.moltsetsApiBase %></p><% } %>
-            <input type="text" name="moltsetsApiBase" autocomplete="off" placeholder="https://api.moltsets.com/api/v1/tools" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-          </div>
-          <%- include('../../partials/integration_test_row', { provider: 'moltsets' }) %>
-        </section>
-
-        <section id="integration-monid" class="rounded-2xl border-2 border-violet-400/25 dark:border-violet-400/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
-          <header class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Monid <span class="text-xs font-semibold text-brand-muted">(legacy — unused)</span></h3>
-              <p class="text-xs text-brand-muted mt-1 leading-relaxed max-w-2xl">
-                Maps search and lead enrich now use <strong>RapidAPI</strong> (plus Outscraper / BetterContact where configured).
-                A saved Monid key is no longer called. You can remove it below to stop any future use.
-              </p>
-            </div>
-            <a href="https://docs.monid.ai/api/overview.html" class="shrink-0 rounded-xl border border-violet-400/40 bg-violet-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-violet-300 hover:bg-violet-400/20 transition-colors" target="_blank" rel="noopener noreferrer">
-              API docs →
-            </a>
-          </header>
-          <div>
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
-            <% if (masks.monidApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.monidApiKey %></p><% } %>
-            <input type="password" name="monidApiKey" autocomplete="off" placeholder="monid_live_… (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-            <% if (masks.monidApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="monidApiKey_clear" value="1" /> Remove</label><% } %>
-          </div>
-          <%- include('../../partials/integration_test_row', { provider: 'monid' }) %>
-        </section>
-
-        <section id="integration-bettercontact" class="rounded-2xl border-2 border-brand-yellow/25 dark:border-brand-yellow/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
-          <header>
-            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">BetterContact</h3>
-            <p class="text-xs text-brand-muted mt-1 leading-relaxed"><a href="https://bettercontact.rocks/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">BetterContact</a> — verified email/mobile for <strong>Hunt contacts &amp; reviews</strong>. Pair with <a href="#integration-outscraper" class="js-integration-connect underline hover:text-brand-dark dark:hover:text-white">Outscraper</a> for Google review quotes.</p>
-          </header>
-          <div>
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
-            <% if (masks.bettercontactApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.bettercontactApiKey %></p><% } %>
-            <input type="password" name="bettercontactApiKey" autocomplete="off" placeholder="Paste BetterContact key (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-            <% if (masks.bettercontactApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="bettercontactApiKey_clear" value="1" /> Remove</label><% } %>
-          </div>
-          <%- include('../../partials/integration_test_row', { provider: 'bettercontact' }) %>
-        </section>
-
-        <section id="integration-tikhub" class="rounded-2xl border-2 border-pink-400/25 dark:border-pink-400/20 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4 scroll-mt-28 transition-shadow duration-300">
-          <header class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">TikHub</h3>
-              <p class="text-xs text-brand-muted mt-1 leading-relaxed max-w-2xl">
-                Find <strong>Instagram, TikTok, and X</strong> handles for pipeline leads via
-                <a href="https://tikhub.io/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">TikHub</a>.
-                Select leads in the pipeline and click <strong>Socials</strong> on the bulk bar, or use bulk Enhance for full contact hunt.
-                Create an API key at
-                <a href="https://user.tikhub.io/users/signin" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">user.tikhub.io</a>.
-              </p>
-            </div>
-            <a href="https://docs.tikhub.io/" class="shrink-0 rounded-xl border border-pink-400/40 bg-pink-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-pink-300 hover:bg-pink-400/20 transition-colors" target="_blank" rel="noopener noreferrer">
-              API docs →
-            </a>
-          </header>
-          <div>
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
-            <% if (masks.tikhubApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.tikhubApiKey %></p><% } %>
-            <input type="password" name="tikhubApiKey" autocomplete="off" placeholder="Bearer token from TikHub (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-            <% if (masks.tikhubApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="tikhubApiKey_clear" value="1" /> Remove</label><% } %>
-          </div>
-          <%- include('../../partials/integration_test_row', { provider: 'tikhub' }) %>
-        </section>
-
-        <section id="integration-website-enhance" class="rounded-2xl border border-brand-border/60 dark:border-white/10 bg-brand-cream/25 dark:bg-slate-950/50 p-5 sm:p-6 space-y-4 scroll-mt-28">
-          <header>
-            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Website enhance</h3>
-            <p class="text-xs text-brand-muted mt-1 leading-relaxed">Firecrawl and/or Crawl4AI for Enhance jobs on lead websites.</p>
-          </header>
-          <div>
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Enhance provider preference</label>
-            <select name="enrichPrimary" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm">
-              <option value="auto" <%= _enrichPrimary === 'auto' || _enrichPrimary === '' ? 'selected' : '' %>>Auto (current defaults / env flags)</option>
-              <option value="firecrawl_only" <%= _enrichPrimary === 'firecrawl_only' ? 'selected' : '' %>>Firecrawl only</option>
-              <option value="crawl4ai_first" <%= _enrichPrimary === 'crawl4ai_first' ? 'selected' : '' %>>Crawl4AI first, then Firecrawl fallback</option>
-            </select>
-          </div>
-          <div id="integration-firecrawl" class="pt-2 border-t border-brand-border/40 dark:border-white/10 space-y-4 scroll-mt-28">
-            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Firecrawl</p>
-            <div>
-              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
-              <% if (masks.firecrawlApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.firecrawlApiKey %></p><% } %>
-              <input type="password" name="firecrawlApiKey" autocomplete="off" placeholder="Paste Firecrawl key (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-              <% if (masks.firecrawlApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="firecrawlApiKey_clear" value="1" /> Remove</label><% } %>
-            </div>
-            <%- include('../../partials/integration_test_row', { provider: 'firecrawl' }) %>
-          </div>
-          <div id="integration-crawl4ai" class="pt-2 border-t border-brand-border/40 dark:border-white/10 space-y-4 scroll-mt-28">
-            <p class="text-[10px] font-black uppercase tracking-widest text-brand-muted">Crawl4AI (self-hosted)</p>
-            <div>
-              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">Base URL</label>
-              <% if (masks.crawl4aiBaseUrl) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.crawl4aiBaseUrl %></p><% } %>
-              <input type="text" name="crawl4aiBaseUrl" autocomplete="off" placeholder="http://localhost:11235" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-              <% if (masks.crawl4aiBaseUrl) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="crawl4aiBaseUrl_clear" value="1" /> Remove</label><% } %>
-            </div>
-            <div>
-              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API token <span class="font-normal normal-case tracking-normal">(optional)</span></label>
-              <% if (masks.crawl4aiApiToken) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.crawl4aiApiToken %></p><% } %>
-              <input type="password" name="crawl4aiApiToken" autocomplete="off" placeholder="Bearer token if required" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-              <% if (masks.crawl4aiApiToken) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="crawl4aiApiToken_clear" value="1" /> Remove</label><% } %>
-            </div>
-            <%- include('../../partials/integration_test_row', { provider: 'crawl4ai' }) %>
-          </div>
-        </section>
-
-        <section id="integration-pagespeed" class="scroll-mt-28 rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4">
-          <header>
-            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">Google PageSpeed Insights</h3>
-            <p class="text-xs text-brand-muted mt-1 leading-relaxed"><a href="https://developers.google.com/speed/docs/insights/v5/get-started" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">PageSpeed Insights API</a> — powers <strong>Run Lighthouse audit</strong> on the lead Insights tab. Often the same Google Cloud key as Maps.</p>
-          </header>
-          <div>
-            <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API key</label>
-            <% if (masks.pagespeedApiKey) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.pagespeedApiKey %></p><% } %>
-            <input type="password" name="pagespeedApiKey" autocomplete="off" placeholder="Google Cloud API key (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-            <% if (masks.pagespeedApiKey) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="pagespeedApiKey_clear" value="1" /> Remove</label><% } %>
-          </div>
-          <%- include('../../partials/integration_test_row', { provider: 'pagespeed' }) %>
-        </section>
-
-        <section id="integration-dataforseo" class="scroll-mt-28 rounded-2xl border border-brand-border/60 dark:border-white/10 bg-white dark:bg-slate-900/60 p-5 sm:p-6 space-y-4">
-          <header>
-            <h3 class="font-display font-bold text-lg text-brand-dark dark:text-white">DataForSEO</h3>
-            <p class="text-xs text-brand-muted mt-1 leading-relaxed"><a href="https://dataforseo.com/" class="underline hover:text-brand-dark dark:hover:text-white" target="_blank" rel="noopener noreferrer">DataForSEO</a> — powers <strong>Local SEO</strong> (Maps ranks, local search volume, GBP / reviews, category keyword volume), <strong>SEO Gap</strong>, <strong>Backlinks</strong>, <strong>AI Visibility</strong>, and live research from Alex / MCP bots. Use your API login email and API password from the DataForSEO dashboard.</p>
-          </header>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API login (email)</label>
-              <% if (masks.dataforseoLogin) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.dataforseoLogin %></p><% } %>
-              <input type="text" name="dataforseoLogin" autocomplete="off" placeholder="login@example.com" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-              <% if (masks.dataforseoLogin) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="dataforseoLogin_clear" value="1" /> Remove</label><% } %>
-            </div>
-            <div>
-              <label class="block text-[10px] font-black uppercase tracking-widest text-brand-muted mb-1">API password</label>
-              <% if (masks.dataforseoApiPassword) { %><p class="text-xs text-brand-muted mb-1">Saved: <%= masks.dataforseoApiPassword %></p><% } %>
-              <input type="password" name="dataforseoApiPassword" autocomplete="off" placeholder="API password (leave blank to keep)" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-sm" />
-              <% if (masks.dataforseoApiPassword) { %><label class="inline-flex items-center gap-2 text-xs text-brand-muted mt-2"><input type="checkbox" name="dataforseoApiPassword_clear" value="1" /> Remove</label><% } %>
-            </div>
-          </div>
-          <%- include('../../partials/integration_test_row', { provider: 'dataforseo' }) %>
-        </section>
-      </div>
     </div>
 
     <div id="integration-crm" class="scroll-mt-28" data-int-group>
