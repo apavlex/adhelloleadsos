@@ -394,7 +394,24 @@ function slimListingForInbox(row) {
     contactName: row.contactName || '',
     ghlContactId: row.ghlContactId || '',
     ghlSyncedAt: row.ghlSyncedAt || null,
+    instantlyListId: row.instantlyListId || '',
+    instantlyListName: row.instantlyListName || '',
+    instantlyCampaignId: row.instantlyCampaignId || '',
+    instantlyCampaignName: row.instantlyCampaignName || '',
+    instantlySyncedAt: row.instantlySyncedAt || null,
     website: row.website || '',
+    placeId: row.placeId || '',
+    googlePlacesUrl:
+      row.googlePlacesUrl ||
+      directoryStore.googlePlacesUrlFromLead({
+        title: row.name,
+        address: row.address,
+        city: row.city,
+        state: row.state,
+        postalCode: row.postalCode,
+        placeId: row.placeId,
+      }) ||
+      '',
     rating: Number.isFinite(ratingRaw) ? ratingRaw : null,
     reviewCount: Number.isFinite(countRaw) ? Math.max(0, Math.floor(countRaw)) : null,
     reviewSentiment: row.reviewSentiment || '',
@@ -918,6 +935,8 @@ router.post('/listings/:id', async (req, res, next) => {
       contactName: body.contactName,
       contacts: body.contacts,
       website: body.website,
+      placeId: body.placeId,
+      googlePlacesUrl: body.googlePlacesUrl,
       rating: body.rating === '' || body.rating == null ? null : body.rating,
       reviewCount: body.reviewCount === '' || body.reviewCount == null ? null : body.reviewCount,
       description: body.description,
@@ -1021,9 +1040,44 @@ router.get('/listings/:id.json', async (req, res, next) => {
   try {
     const bundle = await directoryStore.load(req.workspaceId);
     const id = String(req.params.id || '');
-    const row = (directoryStore.listListings(bundle) || []).find((r) => r && r.id === id);
+    let row = (directoryStore.listListings(bundle) || []).find((r) => r && r.id === id);
     if (!row) {
       return res.status(404).json({ success: false, error: 'Listing not found.' });
+    }
+    // Backfill Google Places from the linked pipeline lead when the listing is older.
+    if (!row.googlePlacesUrl && row.leadKey) {
+      try {
+        const lead = await dbService.getLead(row.leadKey, req.workspaceId);
+        if (lead) {
+          const fields = directoryStore.leadPublicFields(lead);
+          const googlePlacesUrl = fields.googlePlacesUrl || '';
+          const placeId = fields.placeId || '';
+          if (googlePlacesUrl || placeId) {
+            row = { ...row, googlePlacesUrl, placeId: placeId || row.placeId || '' };
+            try {
+              await directoryStore.updateListing(req.workspaceId, id, {
+                googlePlacesUrl,
+                placeId: placeId || undefined,
+              });
+            } catch (_) {
+              /* read path still returns the link */
+            }
+          }
+        }
+      } catch (_) {
+        /* ignore */
+      }
+    }
+    if (!row.googlePlacesUrl) {
+      const fallback = directoryStore.googlePlacesUrlFromLead({
+        title: row.name,
+        address: row.address,
+        city: row.city,
+        state: row.state,
+        postalCode: row.postalCode,
+        placeId: row.placeId,
+      });
+      if (fallback) row = { ...row, googlePlacesUrl: fallback };
     }
     return res.json({ success: true, listing: row });
   } catch (e) {
