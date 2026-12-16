@@ -100,8 +100,16 @@ describe('pavlexEmployees', () => {
     const src = fs.readFileSync(path.join(__dirname, '../services/pavlex/pavlexGrokHandoff.js'), 'utf8');
     assert.match(src, /full AdHello MCP tool surface/);
     assert.match(src, /list_directory_listings/);
+    assert.match(src, /find_and_add_directory_listings/);
     assert.match(src, /get_seo_overview/);
     assert.match(src, /app_pages/);
     assert.match(src, /\/directory/);
+  });
+
+  it('Grokbot identity covers Directory MCP lookup and add', () => {
+    const grok = getEmployee('grokbot');
+    assert.match(grok.identityPrompt, /list_directory_listings/);
+    assert.match(grok.identityPrompt, /find_and_add_directory_listings/);
+    assert.match(grok.identityPrompt, /unpublished/);
   });
 });

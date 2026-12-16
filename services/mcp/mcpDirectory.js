@@ -1,6 +1,6 @@
 /**
  * Public business directory tools for MCP clients (Grok, Manus, ChatGPT, Claude, in-app assistants).
- * List, add from pipeline leads, edit listing copy, publish, and refresh from the linked lead.
+ * Look up published/unpublished listings, find pipeline leads, and add them — no Directory UI paint required.
  */
 const { z } = require('zod/v3');
 const { zodToJsonSchema } = require('zod-to-json-schema');
@@ -9,6 +9,8 @@ const directoryGhlSync = require('../directoryGhlSync');
 const directoryInstantlyExport = require('../directoryInstantlyExport');
 const directoryContactEnrich = require('../directoryContactEnrich');
 const workspaceIntegrations = require('../workspaceIntegrations');
+const DirectoryListFilter = require('../../public/js/directory-list-filter');
+const { searchLeads } = require('./mcpCrmService');
 
 function toolError(message, code = 'DIRECTORY_ERROR') {
   const err = new Error(message);
@@ -57,13 +59,15 @@ function listingPayload(row) {
   };
 }
 
-function matchesQuery(row, q) {
-  if (!q) return true;
-  const hay = [row.name, row.city, row.state, row.category, row.phone, row.slug, row.website]
-    .filter(Boolean)
-    .join(' ')
+function resolvePublishedFilter(input) {
+  const status = String((input && input.status) || '')
+    .trim()
     .toLowerCase();
-  return hay.includes(q);
+  if (status === 'published') return true;
+  if (status === 'unpublished' || status === 'draft') return false;
+  if (status === 'all') return undefined;
+  if (input && typeof input.published === 'boolean') return input.published;
+  return undefined;
 }
 
 async function loadBundle(ctx) {
@@ -105,18 +109,32 @@ function findListing(bundle, input) {
 
 async function listDirectoryListings(ctx, input) {
   const bundle = await loadBundle(ctx);
-  const published =
-    input.published === true ? true : input.published === false ? false : undefined;
-  const q = String(input.query || '').trim().toLowerCase();
-  let rows = directoryStore.listListings(bundle, { published, light: true }).filter((r) => matchesQuery(r, q));
+  const published = resolvePublishedFilter(input);
+  const allLight = directoryStore.listListings(bundle, { light: true });
+  const publishedCount = allLight.filter((r) => r.published === true).length;
+  const unpublishedCount = allLight.length - publishedCount;
+  let rows = directoryStore.listListings(bundle, { published, light: true });
+  rows = DirectoryListFilter.filterListings(rows, {
+    q: input.query,
+    city: input.city,
+    state: input.state,
+    zip: input.zip,
+  });
   const total = rows.length;
   const limit = input.limit == null ? 50 : input.limit;
   rows = rows.slice(0, limit);
+  const statusLabel =
+    published === true ? 'published' : published === false ? 'unpublished' : 'all';
   return {
     total,
     returned: rows.length,
+    status: statusLabel,
+    published_count: publishedCount,
+    unpublished_count: unpublishedCount,
     listings: rows.map(listingPayload),
     page: '/directory',
+    note:
+      'MCP looks up Directory data directly (no /directory UI table paint). unpublished/draft = published:false. Use find_and_add_directory_listings to search pipeline leads and add them.',
   };
 }
 
@@ -218,6 +236,61 @@ async function refreshDirectoryListing(ctx, input) {
   return { refreshed: true, listing: listingPayload(row) };
 }
 
+/**
+ * Search CRM pipeline leads and add matches to the Directory in one call.
+ * For brand-new businesses not in the CRM yet, use find_leads first, then this tool or add_leads_to_directory.
+ */
+async function findAndAddDirectoryListings(ctx, input) {
+  const query = String(input.query || '').trim();
+  if (query.length < 2) {
+    throw toolError('query must be at least 2 characters.', 'INVALID_ARGUMENTS');
+  }
+  const searchLimit = input.search_limit == null ? 25 : input.search_limit;
+  const found = await searchLeads(ctx, { query, limit: searchLimit, offset: 0 });
+  const leads = Array.isArray(found.leads) ? found.leads : [];
+  if (!leads.length) {
+    return {
+      query,
+      matched_leads: 0,
+      added: 0,
+      refreshed: 0,
+      failed: 0,
+      listings: [],
+      lead_ids: [],
+      page: '/directory',
+      note:
+        'No pipeline leads matched. Discover new businesses with find_leads, then call add_leads_to_directory or find_and_add_directory_listings again.',
+    };
+  }
+  if (input.dry_run === true) {
+    return {
+      query,
+      matched_leads: found.pagination && found.pagination.total != null ? found.pagination.total : leads.length,
+      dry_run: true,
+      leads: leads.map((l) => ({
+        lead_id: l.key || l.id || '',
+        title: l.title || '',
+        city: l.city || '',
+        state: l.state || '',
+        phone: l.phone || '',
+      })),
+      page: '/directory',
+      note: 'dry_run — pass dry_run:false (or omit) to add these leads to the Directory.',
+    };
+  }
+  const leadIds = leads.map((l) => String(l.key || l.id || '').trim()).filter(Boolean);
+  const result = await addLeadsToDirectory(ctx, {
+    lead_ids: leadIds,
+    published: input.published,
+  });
+  return {
+    query,
+    matched_leads: found.pagination && found.pagination.total != null ? found.pagination.total : leadIds.length,
+    lead_ids: leadIds,
+    ...result,
+  };
+}
+
 const identifier = {
   listing_id: z.string().optional().describe('Directory listing id.'),
   slug: z.string().optional().describe('Public slug, e.g. acme-chimney-sweep.'),
@@ -228,13 +301,23 @@ const DIRECTORY_TOOLS = [
   {
     name: 'list_directory_listings',
     description:
-      'List businesses on this workspace public Directory (the /directory page), not lead folders. Filter by name, city, or published state. Use published:false for drafts/unpublished (hidden from the public feed after Unpublish). Use before editing so you have listing_id.',
+      'Look up businesses on this workspace public Directory (/directory) via MCP — does not need the Directory UI table to paint. Filter published vs unpublished/draft, or search by name/city/state/zip. Returns listing_id for follow-up edits. status unpublished|draft = hidden from the public feed after Unpublish.',
     schema: z.object({
-      query: z.string().optional().describe('Match name, city, category, phone, or slug.'),
+      query: z
+        .string()
+        .optional()
+        .describe('Search text: business name, city, state, zip, category, phone, or slug (e.g. "Vancouver, WA").'),
+      status: z
+        .enum(['all', 'published', 'unpublished', 'draft'])
+        .optional()
+        .describe('published = live feed only. unpublished or draft = not on the public feed. all = both. Prefer this over published boolean.'),
       published: z
         .boolean()
         .optional()
-        .describe('true = live/published only. false = drafts and unpublished only. Omit for both.'),
+        .describe('true = published only. false = unpublished/draft only. Ignored when status is set.'),
+      city: z.string().optional().describe('City filter (same as Directory UI City field).'),
+      state: z.string().optional().describe('State/province filter (abbr or full name).'),
+      zip: z.string().optional().describe('Postal / zip filter.'),
       limit: z.number().int().min(1).max(100).optional().describe('Max rows (default 50).'),
     }),
     run: listDirectoryListings,
@@ -242,7 +325,7 @@ const DIRECTORY_TOOLS = [
   {
     name: 'get_directory_listing',
     description:
-      'Get one Directory listing by listing_id, slug, or exact name, including description, reviews, and publish state.',
+      'Get one Directory listing by listing_id, slug, or exact name, including description, reviews, and publish state. Works through MCP without opening /directory.',
     schema: z.object(identifier),
     run: getDirectoryListing,
   },
@@ -293,13 +376,40 @@ const DIRECTORY_TOOLS = [
   {
     name: 'add_leads_to_directory',
     description:
-      'Add pipeline leads to the public Directory, or refresh an existing listing for that lead. New listings are published unless published is false. Same business already listed is updated in place.',
+      'Add known pipeline lead ids to the public Directory, or refresh an existing listing for that lead. New listings are published unless published is false. Same business already listed is updated in place. Prefer find_and_add_directory_listings when you only have a search query.',
     schema: z.object({
       lead_id: z.string().optional().describe('One lead key.'),
       lead_ids: z.array(z.string()).max(200).optional().describe('Lead keys, up to 200.'),
       published: z.boolean().optional().describe('Publish the new or refreshed listings. Default true for new listings.'),
     }),
     run: addLeadsToDirectory,
+  },
+  {
+    name: 'find_and_add_directory_listings',
+    description:
+      'Find pipeline (CRM) leads by search query and add them to the Directory in one MCP call. dry_run:true previews matches without writing. For businesses not yet in the CRM, run find_leads first, then call this again (or add_leads_to_directory with the new lead ids). Does not use the Directory UI paint path.',
+    schema: z.object({
+      query: z
+        .string()
+        .min(2)
+        .describe('Search CRM leads by company, city, phone, email, website, or tags (same as search_leads).'),
+      published: z
+        .boolean()
+        .optional()
+        .describe('Publish new/refreshed listings. Default true for new listings.'),
+      search_limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(100)
+        .optional()
+        .describe('Max CRM matches to consider (default 25).'),
+      dry_run: z
+        .boolean()
+        .optional()
+        .describe('If true, only return matching leads — do not add to Directory.'),
+    }),
+    run: findAndAddDirectoryListings,
   },
   {
     name: 'refresh_directory_listing',
@@ -590,6 +700,8 @@ const DIRECTORY_TOOL_NAMES = DIRECTORY_TOOLS.map((t) => t.name);
 const READ_ONLY_DIRECTORY_TOOLS = ['list_directory_listings', 'get_directory_listing'];
 const DESTRUCTIVE_DIRECTORY_TOOLS = [
   'update_directory_listing',
+  'add_leads_to_directory',
+  'find_and_add_directory_listings',
   'refresh_directory_listing',
   'sync_directory_listings_to_ghl',
   'sync_directory_listings_to_instantly',
