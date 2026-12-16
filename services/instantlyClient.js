@@ -120,6 +120,42 @@ async function listLeadLists(integrationEnv, opts = {}) {
 }
 
 /**
+ * Create an Instantly lead list (folder) to hold exported leads.
+ * @returns {Promise<{ id: string, name: string }>}
+ */
+async function createLeadList(integrationEnv, { name, hasEnrichmentTask = false, fetchImpl } = {}) {
+  const listName = String(name || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  if (!listName) {
+    const err = new Error('Instantly list name is required.');
+    err.code = 'INSTANTLY_LIST_NAME_REQUIRED';
+    throw err;
+  }
+  const data = await request(integrationEnv, '/api/v2/lead-lists', {
+    method: 'POST',
+    body: {
+      name: listName,
+      has_enrichment_task: !!hasEnrichmentTask,
+    },
+    fetchImpl,
+  });
+  const id = String((data && data.id) || '').trim();
+  if (!id) {
+    const err = new Error('Instantly did not return a list id.');
+    err.code = 'INSTANTLY_LIST_CREATE_FAILED';
+    throw err;
+  }
+  return {
+    id,
+    name: String((data && data.name) || listName).trim() || listName,
+    organization_id: data && data.organization_id,
+    timestamp_created: data && data.timestamp_created,
+  };
+}
+
+/**
  * Bulk-add up to 1000 leads. Pass campaignId or listId, not both.
  * @returns {Promise<object>} Instantly import summary
  */
@@ -194,6 +230,7 @@ module.exports = {
   campaignStatusLabel,
   listCampaigns,
   listLeadLists,
+  createLeadList,
   addLeads,
   replyToEmail,
 };
