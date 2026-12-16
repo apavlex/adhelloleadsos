@@ -1,0 +1,27 @@
+<script>
+(function () {
+  var btn = document.getElementById('wsCadenceSettingsSave');
+  var msg = document.getElementById('wsCadenceSettingsMsg');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var autoAttach = document.getElementById('wsCadenceAutoAttach');
+    var paused = document.getElementById('wsCadenceSequencesPaused');
+    fetch('/workspace/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        autoAttachOnLeadCreate: !!(autoAttach && autoAttach.checked),
+        sequencesPaused: !!(paused && paused.checked),
+      }),
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (msg) {
+        msg.classList.remove('hidden');
+        msg.textContent = data && data.success ? 'Saved.' : (data && data.error) || 'Save failed';
+        msg.className = 'text-sm ' + (data && data.success ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600');
+      }
+    }).catch(function () {
+      if (msg) { msg.classList.remove('hidden'); msg.textContent = 'Save failed'; msg.className = 'text-sm text-rose-600'; }
+    });
+  });
+})();
+</script>
