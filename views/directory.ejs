@@ -209,9 +209,29 @@
             </select>
           </label>
         </div>
-        <div class="mt-2 flex items-center justify-between gap-3">
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p id="dirFilterSummary" class="text-[11px] text-brand-muted">Search by business, city, state, or zip. City and state can be typed together, like Vancouver, WA.</p>
-          <button type="button" id="dirFilterClear" class="hidden shrink-0 text-[10px] font-black uppercase tracking-widest text-brand-muted hover:text-brand-dark dark:hover:text-white">Clear</button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="dirFilterClear" class="hidden text-[10px] font-black uppercase tracking-widest text-brand-muted hover:text-brand-dark dark:hover:text-white">Clear</button>
+            <div class="inline-flex rounded-full border border-brand-border/40 dark:border-white/10 p-0.5 bg-brand-cream/30 dark:bg-slate-800/80" role="group" aria-label="Directory row density">
+              <button type="button" class="dir-density-btn px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-colors text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white" data-density="compact" aria-pressed="true">Compact</button>
+              <button type="button" class="dir-density-btn px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-colors text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white" data-density="comfortable" aria-pressed="false">Detail</button>
+            </div>
+            <div class="relative">
+              <button type="button" id="dirColumnsBtn" class="inline-flex items-center gap-2 rounded-full border border-brand-border/40 dark:border-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-brand-muted dark:text-slate-400 hover:text-brand-dark dark:hover:text-white hover:border-brand-yellow/40 transition-colors" aria-expanded="false" aria-haspopup="true" aria-controls="dirColumnsPopover">Columns</button>
+              <div id="dirColumnsPopover" class="hidden absolute right-0 top-full mt-2 z-[60] w-[min(calc(100vw-2rem),17rem)] rounded-2xl border border-brand-border/40 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden" role="menu" aria-label="Choose directory columns" hidden>
+                <div class="px-4 py-3 bg-brand-cream dark:bg-slate-800 border-b border-brand-border/30 dark:border-white/10">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-brand-dark dark:text-white">Visible columns</p>
+                </div>
+                <div class="px-4 py-3 max-h-72 overflow-y-auto custom-scrollbar">
+                  <div id="dirColumnsCheckboxes" class="space-y-2.5 text-sm"></div>
+                </div>
+                <div class="px-4 py-3 border-t border-brand-border/30 dark:border-white/10">
+                  <button type="button" id="dirColumnsReset" class="w-full text-center text-[10px] font-black uppercase tracking-widest text-brand-yellow hover:underline">Reset columns</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <datalist id="dirFilterSuggestions"></datalist>
         <datalist id="dirCityOptions"></datalist>
@@ -221,10 +241,71 @@
       <div id="dirListLoading" class="px-6 py-12 text-center text-sm text-brand-muted<%= (_inboxPending || _inboxHydrate) && !_listings.length ? '' : ' hidden' %>">Loading listings…</div>
       <div id="dirListEmpty" class="px-6 py-12 text-center text-sm text-brand-muted<%= (!_listings.length && !(_inboxPending || _inboxHydrate)) ? '' : ' hidden' %>">No listings yet. Add a Pipeline lead key above.</div>
       <div id="dirFilterEmpty" class="hidden px-6 py-12 text-center text-sm text-brand-muted">No listings match that search.</div>
-      <ul id="dirList" class="divide-y divide-brand-border/30 dark:divide-white/10 m-0 p-0 list-none<%= _listings.length ? '' : ' hidden' %>">
-        <%/* Contact + reviews rows are painted by hydrate (renderRow). Shell stays empty. */%>
-      </ul>
+      <div id="dirListWrap" class="overflow-x-auto<%= _listings.length ? '' : ' hidden' %>" data-dir-density="compact">
+        <table class="w-full text-left border-separate border-spacing-0 min-w-[64rem] dir-listings-table" id="dirListTable">
+          <thead>
+            <tr class="border-b border-brand-border/40 dark:border-white/10 bg-brand-cream/40 dark:bg-slate-950/40">
+              <th data-dir-col="check" class="sticky left-0 z-[1] bg-brand-cream/95 dark:bg-slate-950/95 pl-4 pr-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted w-10" scope="col"><span class="sr-only">Select</span></th>
+              <th data-dir-col="business" class="sticky left-10 z-[1] bg-brand-cream/95 dark:bg-slate-950/95 px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[12rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="business" title="Sort by business name">Business <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="status" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="status" title="Sort by publish status">Status <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="category" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[7rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="category" title="Sort by category">Category <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="city" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="city" title="Sort by city">City <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="state" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="state" title="Sort by state">State <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="phone" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap min-w-[8rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="phone" title="Sort by phone — filled first">Phone <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="email" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[10rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="email" title="Sort by email — listings with email first">Email <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="domain" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted min-w-[9rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="domain" title="Sort by domain — filled first">Domain <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="google" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="google" title="Sort by Google Places link">Google <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="reviews" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap min-w-[7rem]" scope="col">
+                <button type="button" class="dir-sort-btn inline-flex items-center gap-1 hover:text-brand-dark dark:hover:text-white" data-dir-sort="reviews" title="Sort by review rating">Reviews <span class="dir-sort-indicator text-[9px]" aria-hidden="true"></span></button>
+              </th>
+              <th data-dir-col="actions" class="px-2 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted whitespace-nowrap min-w-[14rem]" scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dirList" class="align-top">
+            <%/* Rows painted by hydrate (renderRow). */%>
+          </tbody>
+        </table>
+      </div>
     </section>
+    <style>
+      #dirListWrap[data-dir-density="compact"] #dirListTable tbody td { padding-top: 0.45rem; padding-bottom: 0.45rem; font-size: 12px; }
+      #dirListWrap[data-dir-density="compact"] #dirListTable thead th { padding-top: 0.55rem; padding-bottom: 0.55rem; }
+      #dirListWrap[data-dir-density="compact"] .dir-row-detail { display: none !important; }
+      #dirListWrap[data-dir-density="comfortable"] #dirListTable tbody td { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+      #dirListWrap[data-dir-density="comfortable"] .dir-row-detail { display: block; }
+      #dirListWrap .dir-density-btn.dir-density-btn--active,
+      .dir-density-btn.dir-density-btn--active {
+        background-color: var(--brand-yellow, #f5c518);
+        color: #111827;
+      }
+      #dirListTable [data-dir-col].dir-col-hidden { display: none !important; }
+      #dirListTable tbody tr:hover td { background: rgba(148, 163, 184, 0.06); }
+      #dirListTable tbody tr:hover td[data-dir-col="check"],
+      #dirListTable tbody tr:hover td[data-dir-col="business"] { background: rgba(148, 163, 184, 0.08); }
+      #dirListTable .dir-sort-btn { background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+      #dirListTable .dir-sort-btn.is-active { color: var(--brand-dark, #0f172a); }
+      .dark #dirListTable .dir-sort-btn.is-active { color: #fff; }
+      #dirListTable .dir-sort-indicator { opacity: 0.35; min-width: 0.75rem; }
+      #dirListTable .dir-sort-btn.is-active .dir-sort-indicator { opacity: 1; color: var(--brand-yellow, #f5c518); }
+    </style>
   </main>
 
   <div id="dirEditBackdrop" class="fixed inset-0 z-[400] bg-brand-dark/60 backdrop-blur-md hidden opacity-0 transition-opacity duration-300" aria-hidden="true"></div>
@@ -833,18 +914,227 @@
       }
       return { href: href, label: label };
     }
+    function domainLabel(website) {
+      var web = webParts(website);
+      if (!web.href) return '';
+      try {
+        return new URL(web.href).hostname.replace(/^www\./i, '');
+      } catch (_) {
+        return String(web.label || '').split('/')[0].replace(/^www\./i, '');
+      }
+    }
     function ratingLabel(row) {
       var n = row && row.rating != null && row.rating !== '' ? Number(row.rating) : NaN;
-      if (!Number.isFinite(n)) return { text: 'No review score yet', ok: false };
+      if (!Number.isFinite(n)) return { text: 'No reviews', ok: false };
       var text = n.toFixed(1) + '\u2605';
       var count = row.reviewCount != null ? Number(row.reviewCount) : NaN;
       if (Number.isFinite(count)) {
-        text += ' (' + String(Math.max(0, Math.floor(count))) + ' review' + (count === 1 ? '' : 's') + ')';
-      }
-      if (row.reviewSentiment) {
-        text += ' \u00b7 ' + String(row.reviewSentiment).replace(/_/g, ' ');
+        text += ' (' + String(Math.max(0, Math.floor(count))) + ')';
       }
       return { text: text, ok: true };
+    }
+    var DIR_COL_DEFS = [
+      { id: 'status', label: 'Status', defaultOn: true },
+      { id: 'category', label: 'Category', defaultOn: true },
+      { id: 'city', label: 'City', defaultOn: true },
+      { id: 'state', label: 'State', defaultOn: true },
+      { id: 'phone', label: 'Phone', defaultOn: true },
+      { id: 'email', label: 'Email', defaultOn: true },
+      { id: 'domain', label: 'Domain', defaultOn: true },
+      { id: 'google', label: 'Google', defaultOn: true },
+      { id: 'reviews', label: 'Reviews', defaultOn: true },
+      { id: 'actions', label: 'Actions', defaultOn: true },
+    ];
+    var DIR_COLS_KEY = 'adhello.directory.visibleColumns.v1';
+    var DIR_DENSITY_KEY = 'adhello.directory.density.v1';
+    /** Contact-like columns: first click puts filled values first (email with addresses on top). */
+    var DIR_PRESENCE_SORT = { email: 1, phone: 1, domain: 1, google: 1 };
+    var dirSort = { key: '', dir: 'desc' };
+    function dirHasValue(v) {
+      var s = String(v == null ? '' : v).trim();
+      if (!s) return false;
+      var lower = s.toLowerCase();
+      return lower !== 'n/a' && lower !== '—' && lower !== '-' && lower !== '[object object]';
+    }
+    function dirSortValue(row, key) {
+      if (!row) return '';
+      if (key === 'business') return String(row.name || '');
+      if (key === 'status') return row.published ? '1' : '0';
+      if (key === 'category') return String(row.category || '');
+      if (key === 'city') return String(row.city || '');
+      if (key === 'state') return String(row.state || '');
+      if (key === 'phone') return String(row.phone || '');
+      if (key === 'email') return String(row.email || '');
+      if (key === 'domain') return domainLabel(row.website) || String(row.website || '');
+      if (key === 'google') return String(row.googlePlacesUrl || '');
+      if (key === 'reviews') {
+        var n = row.rating != null && row.rating !== '' ? Number(row.rating) : NaN;
+        return Number.isFinite(n) ? n : -1;
+      }
+      return '';
+    }
+    function compareDirectoryRows(a, b, key, dir) {
+      var presenceFirst = !!DIR_PRESENCE_SORT[key];
+      var av = dirSortValue(a, key);
+      var bv = dirSortValue(b, key);
+      if (presenceFirst) {
+        var ah = dirHasValue(av);
+        var bh = dirHasValue(bv);
+        if (ah !== bh) {
+          // desc = filled first; asc = empty first
+          if (dir === 'desc') return ah ? -1 : 1;
+          return ah ? 1 : -1;
+        }
+      }
+      if (key === 'reviews' || key === 'status') {
+        var an = Number(av);
+        var bn = Number(bv);
+        if (an !== bn) return dir === 'asc' ? an - bn : bn - an;
+      } else {
+        var as = String(av || '').toLowerCase();
+        var bs = String(bv || '').toLowerCase();
+        if (as !== bs) {
+          var cmp = as.localeCompare(bs, undefined, { sensitivity: 'base', numeric: true });
+          return dir === 'asc' ? cmp : -cmp;
+        }
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+    }
+    function sortedListingRows(rows) {
+      var list = Array.isArray(rows) ? rows.slice() : [];
+      if (!dirSort.key) return list;
+      list.sort(function (a, b) {
+        return compareDirectoryRows(a, b, dirSort.key, dirSort.dir);
+      });
+      return list;
+    }
+    function updateDirSortIndicators() {
+      document.querySelectorAll('#dirListTable .dir-sort-btn').forEach(function (btn) {
+        var key = btn.getAttribute('data-dir-sort');
+        var on = key && key === dirSort.key;
+        btn.classList.toggle('is-active', !!on);
+        var ind = btn.querySelector('.dir-sort-indicator');
+        if (!ind) return;
+        if (!on) {
+          ind.textContent = '';
+          return;
+        }
+        ind.textContent = dirSort.dir === 'asc' ? '↑' : '↓';
+      });
+    }
+    function paintDirectoryRows(rows) {
+      var list = document.getElementById('dirList');
+      var wrap = document.getElementById('dirListWrap');
+      if (!list) return;
+      var ordered = sortedListingRows(rows);
+      if (wrap) wrap.classList.toggle('hidden', ordered.length === 0);
+      var CHUNK = 48;
+      var paintOffset = 0;
+      function paintChunk() {
+        try {
+          if (paintOffset === 0) {
+            list.innerHTML = ordered.slice(0, CHUNK).map(renderRow).join('');
+            paintOffset = Math.min(CHUNK, ordered.length);
+            fillFilterSuggestions(ordered);
+            applyDirColumns();
+            applyListingFilter();
+            updateDirSortIndicators();
+          } else {
+            var html = ordered.slice(paintOffset, paintOffset + CHUNK).map(renderRow).join('');
+            if (html) list.insertAdjacentHTML('beforeend', html);
+            paintOffset = Math.min(paintOffset + CHUNK, ordered.length);
+            applyDirColumns();
+            applyListingFilter();
+          }
+        } catch (err) {
+          try { console.warn('[directory] paintDirectoryRows failed', err); } catch (_) {}
+          return;
+        }
+        if (paintOffset < ordered.length) {
+          var schedule = typeof requestAnimationFrame === 'function'
+            ? requestAnimationFrame
+            : function (fn) { setTimeout(fn, 16); };
+          schedule(paintChunk);
+        }
+      }
+      paintChunk();
+    }
+    function sortDirectoryBy(key) {
+      key = String(key || '').trim();
+      if (!key) return;
+      if (dirSort.key === key) {
+        dirSort.dir = dirSort.dir === 'desc' ? 'asc' : 'desc';
+      } else {
+        dirSort.key = key;
+        // Email/phone/domain/google: first click = filled on top.
+        dirSort.dir = DIR_PRESENCE_SORT[key] ? 'desc' : 'asc';
+      }
+      var rows = Object.keys(listingsById).map(function (id) { return listingsById[id]; }).filter(Boolean);
+      paintDirectoryRows(rows);
+      var summary = document.getElementById('dirFilterSummary');
+      if (summary && DIR_PRESENCE_SORT[key] && dirSort.dir === 'desc') {
+        var label = key === 'email' ? 'email' : key === 'phone' ? 'phone' : key === 'domain' ? 'website' : 'Google Places';
+        summary.textContent = 'Sorted by ' + label + ' — listings with a ' + label + ' first.';
+      }
+    }
+    function loadDirColumnMap() {
+      var map = {};
+      DIR_COL_DEFS.forEach(function (c) { map[c.id] = !!c.defaultOn; });
+      try {
+        var raw = localStorage.getItem(DIR_COLS_KEY);
+        if (!raw) return map;
+        var parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return map;
+        DIR_COL_DEFS.forEach(function (c) {
+          if (Object.prototype.hasOwnProperty.call(parsed, c.id)) map[c.id] = !!parsed[c.id];
+        });
+      } catch (_) { /* ignore */ }
+      return map;
+    }
+    function saveDirColumnMap(map) {
+      try { localStorage.setItem(DIR_COLS_KEY, JSON.stringify(map || {})); } catch (_) { /* ignore */ }
+    }
+    function applyDirColumns(map) {
+      var m = map || loadDirColumnMap();
+      var table = document.getElementById('dirListTable');
+      if (!table) return;
+      table.querySelectorAll('[data-dir-col]').forEach(function (el) {
+        var key = el.getAttribute('data-dir-col');
+        if (!key || key === 'check' || key === 'business') {
+          el.classList.remove('dir-col-hidden');
+          return;
+        }
+        el.classList.toggle('dir-col-hidden', m[key] === false);
+      });
+    }
+    function renderDirColumnCheckboxes() {
+      var host = document.getElementById('dirColumnsCheckboxes');
+      if (!host) return;
+      var map = loadDirColumnMap();
+      host.innerHTML = DIR_COL_DEFS.map(function (c) {
+        return (
+          '<label class="flex items-center gap-2 text-xs text-brand-dark dark:text-slate-200 cursor-pointer">' +
+          '<input type="checkbox" class="dir-col-toggle rounded border-brand-border" data-dir-col-toggle="' +
+          esc(c.id) +
+          '"' +
+          (map[c.id] !== false ? ' checked' : '') +
+          ' />' +
+          '<span>' +
+          esc(c.label) +
+          '</span></label>'
+        );
+      }).join('');
+    }
+    function setDirDensity(density) {
+      var d = density === 'comfortable' ? 'comfortable' : 'compact';
+      var wrap = document.getElementById('dirListWrap');
+      if (wrap) wrap.setAttribute('data-dir-density', d);
+      try { localStorage.setItem(DIR_DENSITY_KEY, d); } catch (_) { /* ignore */ }
+      document.querySelectorAll('.dir-density-btn').forEach(function (btn) {
+        var on = btn.getAttribute('data-density') === d;
+        btn.classList.toggle('dir-density-btn--active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
     }
     function renderRow(row) {
       try {
@@ -860,98 +1150,93 @@
         }
         var phone = String(row.phone || '').trim();
         if (phone === '[object Object]') phone = '';
+        var email = String(row.email || '').trim();
+        if (email === '[object Object]' || email.toLowerCase() === 'n/a') email = '';
         var web = webParts(row.website);
-        var contactBits = [];
-        if (addr) contactBits.push('<span>' + esc(addr) + '</span>');
-        if (phone) {
-          contactBits.push(
-            '<a class="underline-offset-2 hover:underline" href="tel:' +
-              esc(digPhone(phone)) +
-              '">' +
-              esc(phone) +
-              '</a>'
-          );
-        }
-        if (web.href) {
-          contactBits.push(
-            '<a class="underline-offset-2 hover:underline break-all" href="' +
-              esc(web.href) +
-              '" target="_blank" rel="noopener noreferrer">' +
-              esc(web.label) +
-              '</a>'
-          );
-        }
+        var domain = domainLabel(row.website);
         var placesHref = String(row.googlePlacesUrl || '').trim();
-        if (placesHref) {
-          contactBits.push(
-            '<a class="underline-offset-2 hover:underline font-semibold text-sky-800 dark:text-sky-300" href="' +
-              esc(placesHref) +
-              '" target="_blank" rel="noopener noreferrer">Google Places</a>'
-          );
-        }
+        var city = String(row.city || '').trim();
+        var state = String(row.state || '').trim();
+        var category = String(row.category || '').trim();
         var rating = ratingLabel(row);
         var ratingClass = rating.ok
           ? 'text-brand-dark dark:text-slate-200 font-semibold'
-          : 'text-brand-muted';
-        return '<li class="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3" data-listing-id="' + esc(row.id) + '">'
-          + '<div class="flex items-start gap-3 min-w-0">'
-          + '<input type="checkbox" class="dir-select mt-1.5 rounded border-brand-border shrink-0" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '" />'
-          + '<div class="min-w-0">'
-          + '<button type="button" class="js-dir-open font-display font-bold text-left text-brand-dark dark:text-white hover:text-brand-yellow underline-offset-2 hover:underline" data-id="' + esc(row.id) + '">' + esc(row.name) + '</button>'
-          + '<p class="text-[11px] text-brand-muted mt-0.5">'
-          + '<span class="font-black uppercase tracking-widest ' + pubClass + '">' + (row.published ? 'Published' : 'Draft') + '</span>'
-          + ' · /' + esc(row.slug || '')
-          + (row.category ? ' · ' + esc(row.category) : '')
-          + (row.memberId
-            ? ' · <span class="font-semibold text-emerald-700 dark:text-emerald-300">Reviews app linked</span>'
-            : '')
-          + (row.ghlContactId
-            ? ' · <span class="font-semibold text-orange-700 dark:text-orange-300">In GHL</span>'
-            : '')
-          + (row.instantlyListId || row.instantlyCampaignId
-            ? ' · <span class="font-semibold text-sky-700 dark:text-sky-300">In Instantly</span>'
-            : '')
-          + (row.email ? ' · ' + esc(row.email) : '')
-          + (row.contactName ? ' · ' + esc(row.contactName) : '')
-          + (row.licenseNumber
-            ? ' · ' + esc((row.licenseLabel || 'License') + ' ' + row.licenseNumber)
-            : '')
-          + '</p>'
-          + (contactBits.length
-            ? ('<p class="text-[11px] text-brand-dark/80 dark:text-slate-300 mt-1.5 leading-relaxed break-words">' +
-                contactBits.join(' · ') +
-                '</p>')
-            : '')
-          + '<p class="text-[11px] mt-1.5 ' + ratingClass + '">' + esc(rating.text) + '</p>'
-          + (summary
-            ? ('<p class="text-xs text-brand-dark/80 dark:text-slate-300 mt-1.5 leading-relaxed line-clamp-3">' + esc(summary) + '</p>')
-            : '<p class="text-[11px] text-brand-muted mt-1.5 italic">No review summary yet - use Pull reviews</p>')
-          + '<p class="js-dir-scrape-status hidden mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
-          + '<p class="js-dir-enrich-status hidden mt-2 text-[11px] font-semibold text-violet-800 dark:text-violet-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
-          + '<p class="js-dir-ghl-status hidden mt-2 text-[11px] font-semibold text-orange-800 dark:text-orange-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
-          + '<p class="js-dir-instantly-status hidden mt-2 text-[11px] font-semibold text-sky-800 dark:text-sky-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
-          + '</div></div>'
-          + '<div class="flex flex-wrap gap-2 shrink-0">'
-          + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-open" data-id="' + esc(row.id) + '">Edit</button>'
-          + '<button type="button" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-enrich" data-id="' + esc(row.id) + '" title="Hunt emails and phones for this listing">Enrich</button>'
-          + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-scrape" data-id="' + esc(row.id) + '" title="Pull Google reviews for this business">Reviews</button>'
-          + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-publish" data-id="' + esc(row.id) + '" data-published="' + (row.published ? '0' : '1') + '">' + (row.published ? 'Unpublish' : 'Publish') + '</button>'
-          + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-refresh" data-id="' + esc(row.id) + '">Refresh</button>'
-          + '<button type="button" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-sync-ghl" data-id="' + esc(row.id) + '" data-idle-label="Sync GHL">Sync GHL</button>'
-          + '<button type="button" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-sync-instantly" data-id="' + esc(row.id) + '" data-idle-label="Instantly">Instantly</button>'
-          + '<button type="button" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-remove" data-id="' + esc(row.id) + '">Remove</button>'
-          + '</div></li>';
+          : 'text-rose-600 dark:text-rose-300';
+        var letter = String(row.name || '?').charAt(0).toUpperCase();
+        var badges = [];
+        if (row.ghlContactId) badges.push('<span class="text-[9px] font-black uppercase tracking-widest text-orange-700 dark:text-orange-300">GHL</span>');
+        if (row.instantlyListId || row.instantlyCampaignId) badges.push('<span class="text-[9px] font-black uppercase tracking-widest text-sky-700 dark:text-sky-300">Instantly</span>');
+        if (row.memberId) badges.push('<span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-300">Reviews</span>');
+        var dash = '<span class="text-brand-muted">—</span>';
+        return (
+          '<tr class="border-b border-brand-border/15 dark:border-white/[0.07] group/row" data-listing-id="' + esc(row.id) + '">' +
+          '<td data-dir-col="check" class="sticky left-0 z-[1] bg-white dark:bg-slate-900 pl-4 pr-2 align-middle">' +
+          '<input type="checkbox" class="dir-select rounded border-brand-border" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '" />' +
+          '</td>' +
+          '<td data-dir-col="business" class="sticky left-10 z-[1] bg-white dark:bg-slate-900 px-2 align-middle min-w-[12rem]">' +
+          '<div class="flex items-start gap-2 min-w-0">' +
+          '<div class="w-7 h-7 shrink-0 rounded-lg bg-brand-yellow/20 border border-brand-yellow/30 flex items-center justify-center font-display font-extrabold text-[11px] text-brand-dark dark:text-white">' + esc(letter) + '</div>' +
+          '<div class="min-w-0">' +
+          '<button type="button" class="js-dir-open font-bold text-left text-sm text-brand-dark dark:text-white hover:text-brand-yellow truncate max-w-[14rem] block" data-id="' + esc(row.id) + '" title="' + esc(row.name) + '">' + esc(row.name) + '</button>' +
+          '<p class="dir-row-detail text-[10px] text-brand-muted mt-0.5 truncate">/' + esc(row.slug || '') + (addr ? ' · ' + esc(addr) : '') + '</p>' +
+          (badges.length ? '<p class="dir-row-detail mt-1 flex flex-wrap gap-1.5">' + badges.join('') + '</p>' : '') +
+          '<p class="js-dir-scrape-status hidden mt-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300" data-id="' + esc(row.id) + '" role="status"></p>' +
+          '<p class="js-dir-enrich-status hidden mt-1 text-[10px] font-semibold text-violet-800 dark:text-violet-200" data-id="' + esc(row.id) + '" role="status"></p>' +
+          '<p class="js-dir-ghl-status hidden mt-1 text-[10px] font-semibold text-orange-800 dark:text-orange-200" data-id="' + esc(row.id) + '" role="status"></p>' +
+          '<p class="js-dir-instantly-status hidden mt-1 text-[10px] font-semibold text-sky-800 dark:text-sky-200" data-id="' + esc(row.id) + '" role="status"></p>' +
+          '</div></div></td>' +
+          '<td data-dir-col="status" class="px-2 align-middle whitespace-nowrap">' +
+          '<span class="text-[10px] font-black uppercase tracking-widest ' + pubClass + '">' + (row.published ? 'Published' : 'Draft') + '</span></td>' +
+          '<td data-dir-col="category" class="px-2 align-middle text-[12px] text-brand-dark dark:text-slate-200 max-w-[9rem] truncate" title="' + esc(category) + '">' + (category ? esc(category) : dash) + '</td>' +
+          '<td data-dir-col="city" class="px-2 align-middle text-[12px] text-brand-dark dark:text-slate-200 whitespace-nowrap">' + (city ? esc(city) : dash) + '</td>' +
+          '<td data-dir-col="state" class="px-2 align-middle text-[12px] text-brand-dark dark:text-slate-200 whitespace-nowrap">' + (state ? esc(state) : dash) + '</td>' +
+          '<td data-dir-col="phone" class="px-2 align-middle text-[12px] whitespace-nowrap">' +
+          (phone
+            ? ('<a class="font-semibold tabular-nums text-brand-dark dark:text-white hover:text-brand-yellow" href="tel:' + esc(digPhone(phone)) + '">' + esc(phone) + '</a>')
+            : dash) +
+          '</td>' +
+          '<td data-dir-col="email" class="px-2 align-middle text-[12px] max-w-[12rem]">' +
+          (email
+            ? ('<a class="text-brand-dark dark:text-slate-200 hover:text-brand-yellow truncate block" href="mailto:' + esc(email) + '" title="' + esc(email) + '">' + esc(email) + '</a>')
+            : dash) +
+          (row.contactName ? '<span class="dir-row-detail text-[10px] text-brand-muted block mt-0.5 truncate">' + esc(row.contactName) + '</span>' : '') +
+          '</td>' +
+          '<td data-dir-col="domain" class="px-2 align-middle text-[12px] max-w-[12rem]">' +
+          (web.href
+            ? ('<a class="text-brand-dark dark:text-slate-200 hover:text-brand-yellow truncate block" href="' + esc(web.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(web.label) + '">' + esc(domain || web.label) + '</a>')
+            : dash) +
+          '</td>' +
+          '<td data-dir-col="google" class="px-2 align-middle whitespace-nowrap">' +
+          (placesHref
+            ? ('<a class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-brand-border/40 dark:border-white/15 text-[11px] font-black text-sky-700 dark:text-sky-300 hover:border-sky-400/60" href="' + esc(placesHref) + '" target="_blank" rel="noopener noreferrer" title="Open Google Places">G</a>')
+            : dash) +
+          '</td>' +
+          '<td data-dir-col="reviews" class="px-2 align-middle text-[12px] whitespace-nowrap ' + ratingClass + '">' + esc(rating.text) +
+          (summary ? '<span class="dir-row-detail block text-[10px] text-brand-muted mt-0.5 max-w-[12rem] truncate" title="' + esc(summary) + '">' + esc(summary) + '</span>' : '') +
+          '</td>' +
+          '<td data-dir-col="actions" class="px-2 align-middle">' +
+          '<div class="flex flex-wrap gap-1.5 max-w-[18rem]">' +
+          '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-open" data-id="' + esc(row.id) + '">Edit</button>' +
+          '<button type="button" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-enrich" data-id="' + esc(row.id) + '" title="Hunt emails and phones">Enrich</button>' +
+          '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-scrape" data-id="' + esc(row.id) + '" title="Pull Google reviews">Reviews</button>' +
+          '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-publish" data-id="' + esc(row.id) + '" data-published="' + (row.published ? '0' : '1') + '">' + (row.published ? 'Unpublish' : 'Publish') + '</button>' +
+          '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-refresh" data-id="' + esc(row.id) + '">Refresh</button>' +
+          '<button type="button" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-sync-ghl" data-id="' + esc(row.id) + '" data-idle-label="Sync GHL">Sync GHL</button>' +
+          '<button type="button" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-sync-instantly" data-id="' + esc(row.id) + '" data-idle-label="Instantly">Instantly</button>' +
+          '<button type="button" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest js-dir-remove" data-id="' + esc(row.id) + '">Remove</button>' +
+          '</div></td></tr>'
+        );
       } catch (err) {
         try { console.warn('[directory] renderRow failed', err); } catch (_) {}
         return '';
       }
     }
     function listingBoxes(visibleOnly) {
-      var nodes = document.querySelectorAll('#dirList li[data-listing-id]');
+      var nodes = document.querySelectorAll('#dirList tr[data-listing-id]');
       var out = [];
-      Array.prototype.forEach.call(nodes, function (li) {
-        if (visibleOnly && li.classList.contains('hidden')) return;
-        var box = li.querySelector('.dir-select');
+      Array.prototype.forEach.call(nodes, function (tr) {
+        if (visibleOnly && tr.classList.contains('hidden')) return;
+        var box = tr.querySelector('.dir-select');
         if (box) out.push(box);
       });
       return out;
@@ -1015,6 +1300,7 @@
     }
     function applyListingFilter() {
       var list = document.getElementById('dirList');
+      var wrap = document.getElementById('dirListWrap');
       var empty = document.getElementById('dirListEmpty');
       var filterEmpty = document.getElementById('dirFilterEmpty');
       var countEl = document.getElementById('dirListCount');
@@ -1022,17 +1308,17 @@
       var clearBtn = document.getElementById('dirFilterClear');
       var filters = readListingFilters();
       var active = listingFiltersActive(filters);
-      var items = list ? list.querySelectorAll('li[data-listing-id]') : [];
+      var items = list ? list.querySelectorAll('tr[data-listing-id]') : [];
       var total = items.length;
       var shown = 0;
       var canFilter = !!(window.DirectoryListFilter && typeof DirectoryListFilter.matchesListing === 'function');
-      Array.prototype.forEach.call(items, function (li) {
-        var id = li.getAttribute('data-listing-id');
+      Array.prototype.forEach.call(items, function (tr) {
+        var id = tr.getAttribute('data-listing-id');
         var row = (id && listingsById[id]) || {};
         var ok = !active || !canFilter || DirectoryListFilter.matchesListing(row, filters);
-        li.classList.toggle('hidden', !ok);
+        tr.classList.toggle('hidden', !ok);
         if (!ok) {
-          var box = li.querySelector('.dir-select');
+          var box = tr.querySelector('.dir-select');
           if (box) box.checked = false;
         } else {
           shown += 1;
@@ -1043,7 +1329,7 @@
           ? (shown + ' of ' + total)
           : (total + ' item' + (total === 1 ? '' : 's'));
       }
-      if (list) list.classList.toggle('hidden', total === 0 || shown === 0);
+      if (wrap) wrap.classList.toggle('hidden', total === 0 || shown === 0);
       if (empty) empty.classList.toggle('hidden', total > 0);
       if (filterEmpty) filterEmpty.classList.toggle('hidden', !(active && total > 0 && shown === 0));
       if (clearBtn) clearBtn.classList.toggle('hidden', !active);
@@ -1052,6 +1338,7 @@
           ? ('Showing ' + shown + ' of ' + total + ' listings.')
           : 'Search by business, city, state, or zip. City and state can be typed together, like Vancouver, WA.';
       }
+      applyDirColumns();
       syncBulkBar();
     }
     function syncBulkBar() {
@@ -1072,7 +1359,7 @@
         var raw = String(id || '');
         var list = document.getElementById('dirList');
         if (!list) return null;
-        var rows = list.querySelectorAll('li[data-listing-id]');
+        var rows = list.querySelectorAll('tr[data-listing-id]');
         for (var i = 0; i < rows.length; i++) {
           if (String(rows[i].getAttribute('data-listing-id') || '') === raw) return rows[i];
         }
@@ -1735,6 +2022,7 @@
         if (row && row.id) listingsById[row.id] = row;
       });
       var list = document.getElementById('dirList');
+      var wrap = document.getElementById('dirListWrap');
       var empty = document.getElementById('dirListEmpty');
       var loading = document.getElementById('dirListLoading');
       var countEl = document.getElementById('dirListCount');
@@ -1750,38 +2038,13 @@
         fillFilterSuggestions(rows);
         return;
       }
-      list.classList.toggle('hidden', rows.length === 0);
-      var CHUNK = 48;
-      var paintOffset = 0;
-      function paintChunk() {
-        try {
-          if (paintOffset === 0) {
-            list.innerHTML = rows.slice(0, CHUNK).map(renderRow).join('');
-            paintOffset = Math.min(CHUNK, rows.length);
-            fillFilterSuggestions(rows);
-            applyListingFilter();
-          } else {
-            var html = rows.slice(paintOffset, paintOffset + CHUNK).map(renderRow).join('');
-            if (html) list.insertAdjacentHTML('beforeend', html);
-            paintOffset = Math.min(paintOffset + CHUNK, rows.length);
-            applyListingFilter();
-          }
-        } catch (err) {
-          try { console.warn('[directory] applyInbox list render failed', err); } catch (_) {}
-          if (paintOffset === 0) {
-            list.innerHTML = '';
-            say('Could not render listings — refresh the page.', false);
-          }
-          return;
-        }
-        if (paintOffset < rows.length) {
-          var schedule = typeof requestAnimationFrame === 'function'
-            ? requestAnimationFrame
-            : function (fn) { setTimeout(fn, 16); };
-          schedule(paintChunk);
-        }
+      try {
+        paintDirectoryRows(rows);
+      } catch (err) {
+        try { console.warn('[directory] applyInbox list render failed', err); } catch (_) {}
+        list.innerHTML = '';
+        say('Could not render listings — refresh the page.', false);
       }
-      paintChunk();
       loadDirectoryActivity();
     }
     loadDirectoryActivity();
@@ -2764,6 +3027,69 @@
         void runRemoveBulk();
       });
     }
+    (function initDirTablePrefs() {
+      var savedDensity = 'compact';
+      try { savedDensity = localStorage.getItem(DIR_DENSITY_KEY) || 'compact'; } catch (_) { /* ignore */ }
+      setDirDensity(savedDensity);
+      renderDirColumnCheckboxes();
+      applyDirColumns();
+      document.querySelectorAll('.dir-density-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setDirDensity(btn.getAttribute('data-density'));
+        });
+      });
+      var colBtn = document.getElementById('dirColumnsBtn');
+      var colPop = document.getElementById('dirColumnsPopover');
+      var colHost = document.getElementById('dirColumnsCheckboxes');
+      var colReset = document.getElementById('dirColumnsReset');
+      function closeDirColumns() {
+        if (!colPop) return;
+        colPop.classList.add('hidden');
+        colPop.hidden = true;
+        if (colBtn) colBtn.setAttribute('aria-expanded', 'false');
+      }
+      function openDirColumns() {
+        if (!colPop) return;
+        renderDirColumnCheckboxes();
+        colPop.classList.remove('hidden');
+        colPop.hidden = false;
+        if (colBtn) colBtn.setAttribute('aria-expanded', 'true');
+      }
+      if (colBtn && colPop) {
+        colBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (colPop.classList.contains('hidden')) openDirColumns();
+          else closeDirColumns();
+        });
+      }
+      if (colHost) {
+        colHost.addEventListener('change', function (e) {
+          var t = e.target;
+          if (!t || !t.classList.contains('dir-col-toggle')) return;
+          var key = t.getAttribute('data-dir-col-toggle');
+          if (!key) return;
+          var map = loadDirColumnMap();
+          map[key] = !!t.checked;
+          saveDirColumnMap(map);
+          applyDirColumns(map);
+        });
+      }
+      if (colReset) {
+        colReset.addEventListener('click', function () {
+          var map = {};
+          DIR_COL_DEFS.forEach(function (c) { map[c.id] = true; });
+          saveDirColumnMap(map);
+          renderDirColumnCheckboxes();
+          applyDirColumns(map);
+        });
+      }
+      document.addEventListener('click', function (e) {
+        if (!colPop || colPop.classList.contains('hidden')) return;
+        if (e.target.closest('#dirColumnsPopover') || e.target.closest('#dirColumnsBtn')) return;
+        closeDirColumns();
+      });
+    })();
     syncBulkBar();
     ['dirFilterQuery', 'dirFilterCity', 'dirFilterState', 'dirFilterZip'].forEach(function (id) {
       var el = document.getElementById(id);
@@ -2785,6 +3111,12 @@
     }
 
     document.addEventListener('click', function (e) {
+      var sortBtn = e.target.closest('.dir-sort-btn');
+      if (sortBtn) {
+        e.preventDefault();
+        sortDirectoryBy(sortBtn.getAttribute('data-dir-sort'));
+        return;
+      }
       var openBtn = e.target.closest('.js-dir-open');
       if (openBtn) {
         e.preventDefault();
