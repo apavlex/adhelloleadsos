@@ -23,6 +23,13 @@ describe('toSyncDisplayName', () => {
     assert.equal(toSyncDisplayName('North Se Roofing'), 'North SE Roofing');
     assert.equal(toSyncDisplayName('YAVA INC'), 'Yava INC');
   });
+
+  it('title-cases company names the same way (Dollar, Swift — not ALL CAPS)', () => {
+    assert.equal(toSyncDisplayName('DOLLAR'), 'Dollar');
+    assert.equal(toSyncDisplayName('SWIFT'), 'Swift');
+    assert.equal(toSyncDisplayName('DOLLAR TRANSPORT LLC'), 'Dollar Transport LLC');
+    assert.equal(toSyncDisplayName('swift inc'), 'Swift INC');
+  });
 });
 
 describe('GHL / Instantly / Directory sync display names', () => {
