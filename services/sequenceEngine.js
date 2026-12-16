@@ -127,6 +127,10 @@ async function pauseSequence(leadKey) {
   const key = fullLeadKey(leadKey);
   const lead = await dbService.getLead(key);
   if (!lead || !lead.sequenceState) return null;
+  if (lead.sequenceState.status === 'paused') return true;
+  if (lead.sequenceState.status === 'completed') {
+    throw new Error('Cadence is already completed');
+  }
   await dbService.updateLead(key, {
     sequenceState: {
       ...lead.sequenceState,
@@ -137,6 +141,55 @@ async function pauseSequence(leadKey) {
       {
         type: 'sequence_pause',
         message: 'Cadence paused',
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  });
+  return true;
+}
+
+/**
+ * Resume a paused in-app cadence. Does not restart completed sequences.
+ */
+async function resumeSequence(leadKey) {
+  const key = fullLeadKey(leadKey);
+  const lead = await dbService.getLead(key);
+  if (!lead || !lead.sequenceState) return null;
+  const st = lead.sequenceState;
+  if (st.status === 'active') return true;
+  if (st.status === 'completed') {
+    throw new Error('Cadence is already completed — start a new one instead of resuming');
+  }
+  if (lead.ghlCadence && lead.ghlCadence.status === 'active') {
+    throw new Error(`This lead is on the GHL cadence "${lead.ghlCadence.name}". Stop it on the Cadences page first.`);
+  }
+
+  const tpl = getTemplate(st.templateId);
+  const idx = typeof st.stepIndex === 'number' ? st.stepIndex : 0;
+  let nextDueAt = st.nextDueAt;
+  if (!nextDueAt && tpl && tpl.steps[idx] && st.anchorTime) {
+    nextDueAt = dueAtIso(st.anchorTime, tpl.steps[idx].dayOffset);
+  }
+  if (!nextDueAt) nextDueAt = new Date().toISOString();
+
+  const sequenceState = {
+    ...st,
+    status: 'active',
+    nextDueAt,
+    resumedAt: new Date().toISOString(),
+  };
+  delete sequenceState.pausedAt;
+  delete sequenceState.pauseReason;
+  delete sequenceState.sendClaimId;
+  delete sequenceState.sendClaimStep;
+  delete sequenceState.sendClaimAt;
+
+  await dbService.updateLead(key, {
+    sequenceState,
+    logs: [
+      {
+        type: 'sequence_resume',
+        message: 'Cadence resumed',
         timestamp: new Date().toISOString(),
       },
     ],
@@ -465,6 +518,7 @@ async function runDueSequenceSteps() {
 module.exports = {
   startSequence,
   pauseSequence,
+  resumeSequence,
   pauseActiveSequencesForWorkspace,
   processLeadSequence,
   runDueSequenceSteps,

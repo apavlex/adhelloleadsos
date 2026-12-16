@@ -73,8 +73,8 @@ test('score_leads ranks best first and refuses leads from another workspace', as
   assert.equal(res.errors[0].lead_id, foreign);
 });
 
-test('manage_sequence lists templates, starts one on a lead and pauses it', async () => {
-  const { ctx, lead } = await setup();
+test('manage_sequence lists templates, starts/pauses/resumes a lead, and pauses the workspace', async () => {
+  const { ctx, lead, wid } = await setup();
   const key = await lead({ title: 'Seq Painting', email: 'owner@seqpainting.com' });
   const list = await executeCrmTool(ctx, 'manage_sequence', { action: 'list_templates' });
   assert.equal(list.success, true, list.error);
@@ -90,6 +90,27 @@ test('manage_sequence lists templates, starts one on a lead and pauses it', asyn
   const paused = await executeCrmTool(ctx, 'manage_sequence', { action: 'pause', lead_ids: [key] });
   assert.equal(paused.done, 1);
   assert.notEqual((await dbService.getLead(key)).sequenceState.status, 'active');
+
+  const resumed = await executeCrmTool(ctx, 'manage_sequence', { action: 'resume', lead_ids: [key] });
+  assert.equal(resumed.success, true, resumed.error);
+  assert.equal(resumed.done, 1, JSON.stringify(resumed.results));
+  assert.equal((await dbService.getLead(key)).sequenceState.status, 'active');
+
+  const status = await executeCrmTool(ctx, 'manage_sequence', { action: 'workspace_status' });
+  assert.equal(status.success, true, status.error);
+  assert.equal(status.sequences_paused, false);
+  assert.equal(status.active_sequences, 1);
+
+  const pauseWs = await executeCrmTool(ctx, 'manage_sequence', { action: 'pause_workspace' });
+  assert.equal(pauseWs.success, true, pauseWs.error);
+  assert.equal(pauseWs.sequences_paused, true);
+  assert.equal((await dbService.getWorkspace(wid)).cadenceSettings.sequencesPaused, true);
+  // Workspace pause must not flip each lead’s sequence status.
+  assert.equal((await dbService.getLead(key)).sequenceState.status, 'active');
+
+  const resumeWs = await executeCrmTool(ctx, 'manage_sequence', { action: 'resume_workspace' });
+  assert.equal(resumeWs.success, true, resumeWs.error);
+  assert.equal(resumeWs.sequences_paused, false);
 
   const unknown = await executeCrmTool(ctx, 'manage_sequence', { action: 'start', lead_ids: [key], template_id: 'nope' });
   assert.equal(unknown.success, false);
