@@ -507,10 +507,43 @@ async function patchContactCustomFields(contactId, customFields, integrationEnv)
   return data.contact || data;
 }
 
-async function updateContact(contactId, lead, integrationEnv) {
+/**
+ * Drop payload keys that already have a non-empty value on the remote GHL contact.
+ * Used so Directory / lead sync fills blanks without overwriting existing CRM data.
+ */
+function payloadFillMissingOnly(remoteContact, payload) {
+  const remote = remoteContact && typeof remoteContact === 'object' ? remoteContact : {};
+  const out = payload && typeof payload === 'object' ? { ...payload } : {};
+  const keepRemote = {
+    email: remote.email,
+    phone: remote.phone,
+    website: remote.website,
+    address1: remote.address1,
+    city: remote.city,
+    state: remote.state,
+    postalCode: remote.postalCode,
+    companyName: remote.companyName,
+    firstName: remote.firstName,
+    lastName: remote.lastName,
+    name: remote.name,
+    source: remote.source,
+  };
+  Object.keys(keepRemote).forEach((key) => {
+    if (String(keepRemote[key] || '').trim()) delete out[key];
+  });
+  return out;
+}
+
+async function updateContact(contactId, lead, integrationEnv, opts = {}) {
   const { locationId } = resolveConfig(integrationEnv);
-  const payload = leadToGhlContactPayload(lead, locationId, { includeTags: false });
+  let payload = leadToGhlContactPayload(lead, locationId, { includeTags: false });
   delete payload.locationId;
+  if (opts.fillMissingOnly) {
+    payload = payloadFillMissingOnly(opts.remoteContact || null, payload);
+  }
+  if (!payload || !Object.keys(payload).length) {
+    return opts.remoteContact || null;
+  }
   const data = await ghlRequest('PUT', `/contacts/${encodeURIComponent(contactId)}`, {
     integrationEnv,
     body: payload,
@@ -943,6 +976,7 @@ module.exports = {
   collectLeadPhonesForGhl,
   leadToGhlContactPayload,
   ghlContactToLeadPatch,
+  payloadFillMissingOnly,
   createContact,
   updateContact,
   updateContactChannels,

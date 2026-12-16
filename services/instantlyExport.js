@@ -174,6 +174,81 @@ function num(value) {
   return Number.isFinite(n) ? n : 0;
 }
 
+function blank(value) {
+  return !String(value == null ? '' : value).trim();
+}
+
+/** Only keys Instantly is missing — never overwrite existing Instantly values. */
+function fillMissingLeadPatch(remoteLead, desiredPayload) {
+  const remote = remoteLead && typeof remoteLead === 'object' ? remoteLead : {};
+  const desired = desiredPayload && typeof desiredPayload === 'object' ? desiredPayload : {};
+  const patch = {};
+  [
+    ['first_name', 'first_name'],
+    ['last_name', 'last_name'],
+    ['company_name', 'company_name'],
+    ['job_title', 'job_title'],
+    ['phone', 'phone'],
+    ['website', 'website'],
+    ['personalization', 'personalization'],
+  ].forEach(([remoteKey, desiredKey]) => {
+    if (blank(remote[remoteKey]) && !blank(desired[desiredKey])) {
+      patch[desiredKey] = desired[desiredKey];
+    }
+  });
+  return patch;
+}
+
+/**
+ * For leads Instantly already had (skip/duplicate), PATCH only blank fields from our payload.
+ */
+async function fillMissingOnExistingLeads({
+  api,
+  integrationEnv,
+  campaignId,
+  listId,
+  prepared,
+  fetchImpl,
+} = {}) {
+  const byEmail = new Map();
+  (Array.isArray(prepared) ? prepared : []).forEach((row) => {
+    const email = normalizeEmail(row && row.payload && row.payload.email);
+    if (!email || byEmail.has(email)) return;
+    byEmail.set(email, row.payload);
+  });
+  if (!byEmail.size) return { updated: 0, checked: 0 };
+
+  const emails = [...byEmail.keys()];
+  let updated = 0;
+  let checked = 0;
+  for (let i = 0; i < emails.length; i += 50) {
+    const slice = emails.slice(i, i + 50);
+    // eslint-disable-next-line no-await-in-loop
+    const found = await api.listLeads(integrationEnv, {
+      campaignId,
+      listId,
+      contacts: slice,
+      limit: 100,
+      fetchImpl,
+    });
+    for (const remote of found || []) {
+      const email = normalizeEmail(remote && remote.email);
+      if (!email || !byEmail.has(email)) continue;
+      checked += 1;
+      const patch = fillMissingLeadPatch(remote, byEmail.get(email));
+      if (!Object.keys(patch).length) continue;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await api.patchLead(integrationEnv, remote.id, patch, { fetchImpl });
+        updated += 1;
+      } catch (_) {
+        /* skip — add already landed; fill-missing is best-effort */
+      }
+    }
+  }
+  return { updated, checked };
+}
+
 async function exportLeads({
   leads,
   campaignId,
@@ -182,6 +257,7 @@ async function exportLeads({
   client,
   fetchImpl,
   markLead,
+  fillMissing = true,
 } = {}) {
   const api = client || instantlyClient;
   if (!api.isConfigured(integrationEnv)) {
@@ -268,6 +344,23 @@ async function exportLeads({
     }
   }
 
+  let filledMissing = { updated: 0, checked: 0 };
+  // Instantly skips duplicates via skip_if_in_*; patch blank fields on existing rows.
+  if (fillMissing !== false && prepared.length && typeof api.listLeads === 'function' && typeof api.patchLead === 'function') {
+    try {
+      filledMissing = await fillMissingOnExistingLeads({
+        api,
+        integrationEnv,
+        campaignId: campaign,
+        listId: list,
+        prepared,
+        fetchImpl,
+      });
+    } catch (_) {
+      filledMissing = { updated: 0, checked: 0 };
+    }
+  }
+
   return {
     destinationType: campaign ? 'campaign' : 'list',
     destinationId: campaign || list,
@@ -276,6 +369,8 @@ async function exportLeads({
     skippedNoEmail: skipped.filter((row) => row.reason === 'no_email').length,
     skippedIncomplete: skipped.filter((row) => row.reason !== 'no_email').length,
     skipped,
+    filledMissing: filledMissing.updated || 0,
+    filledMissingChecked: filledMissing.checked || 0,
     ...totals,
   };
 }
@@ -284,5 +379,6 @@ module.exports = {
   MAX_LEADS,
   normalizeEmail,
   rowsForLead,
+  fillMissingLeadPatch,
   exportLeads,
 };

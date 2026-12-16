@@ -336,10 +336,16 @@ async function syncOneListing(workspaceId, listing, integrationEnv) {
     contacts,
   );
 
-  await ghlClient.updateContact(contactId, leadLike, integrationEnv);
+  // Existing GHL contacts: only fill blank fields — never overwrite CRM values.
+  // New contacts get the full Directory/lead payload.
+  await ghlClient.updateContact(contactId, leadLike, integrationEnv, {
+    fillMissingOnly: !resolved.created,
+    remoteContact: remote,
+  });
 
   const postal = clean(listing.postalCode || (remote && remote.postalCode), 20);
-  if (postal) {
+  const remotePostal = clean(remote && remote.postalCode, 20);
+  if (postal && !remotePostal) {
     try {
       await ghlClient.ghlRequest('PUT', `/contacts/${encodeURIComponent(contactId)}`, {
         integrationEnv,
