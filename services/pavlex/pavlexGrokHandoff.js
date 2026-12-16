@@ -76,7 +76,7 @@ async function buildGrokHandoff(req, auth, opts = {}) {
     '',
     'You have the full AdHello MCP tool surface for this workspace — CRM, Pipeline, Directory, and SEO — not a subset.',
     'Start with get_workspace_overview (includes app_pages for every sidebar URL: /directory, /directory-seo, /local-seo, /seo-gap, /backlinks, /business-reviews, /seo-qa, and the rest).',
-    'Directory listings live at /directory — use list_directory_listings (published:false = unpublished/draft), get_directory_listing, update_directory_listing, add_leads_to_directory, refresh_directory_listing, enrich_directory_listing_contacts, sync_directory_listings_to_ghl, sync_directory_listings_to_instantly.',
+    'Directory listings live at /directory — look them up with list_directory_listings (status: published|unpublished|draft), get_directory_listing, find_and_add_directory_listings (search CRM then add; dry_run supported), add_leads_to_directory, update_directory_listing, refresh_directory_listing, enrich_directory_listing_contacts, sync_directory_listings_to_ghl, sync_directory_listings_to_instantly. Prefer MCP over waiting for the Directory UI table to paint.',
     'SEO / Local Rank — use get_seo_overview plus get_local_seo, get_seo_gap, get_backlinks, get_business_reviews_inbox, get_directory_seo, and the research_* tools when DataForSEO is connected.',
     '',
     'Role instructions:',
