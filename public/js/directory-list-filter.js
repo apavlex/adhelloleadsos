@@ -124,8 +124,10 @@
       /\b(?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|P[AR]|RI|S[CD]|T[NX]|UT|V[AIT]|W[AIVY]|AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\s+(\d{5})(?:-\d{4})?\b/i,
     );
     if (afterAnyState) return afterAnyState[1];
-    var zips = addr.match(/\b\d{5}(?:-\d{4})?\b/g);
-    if (zips && zips.length) return zips[zips.length - 1].slice(0, 5);
+    // Trailing ", 97214" / ", 97214-1234" only — never a bare 5-digit street number
+    // like "10304 NE Foo St" (that polluted the Zip / search datalist).
+    var trailing = addr.match(/,\s*(\d{5})(?:-\d{4})?\s*$/);
+    if (trailing) return trailing[1];
     var ca = addr.match(/\b([A-Za-z]\d[A-Za-z])\s*(\d[A-Za-z]\d)\b/);
     if (ca) return (ca[1] + ca[2]).toUpperCase();
     return '';
