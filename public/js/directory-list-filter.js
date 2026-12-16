@@ -250,7 +250,8 @@
     var zip = String(opts.zip || '').trim() || parsed.zip;
     var status = String(opts.status || '').trim().toLowerCase();
     if (status === 'published' && src.published !== true) return false;
-    if (status === 'draft' && src.published === true) return false;
+    // draft + unpublished are the same store state (published !== true)
+    if ((status === 'draft' || status === 'unpublished') && src.published === true) return false;
     if (!cityMatches(src, city)) return false;
     if (!stateMatches(src, state)) return false;
     if (zip && !zipMatches(src, zip)) return false;

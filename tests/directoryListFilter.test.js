@@ -147,6 +147,10 @@ describe('directory listing filter', () => {
       ['3'],
     );
     assert.deepEqual(
+      filter.filterListings([vancouverWa, portland], { status: 'unpublished' }).map((r) => r.id),
+      ['3'],
+    );
+    assert.deepEqual(
       filter.filterListings([vancouverWa, portland], { q: 'remodelers', status: 'published' }).map((r) => r.id),
       ['1'],
     );
@@ -159,6 +163,7 @@ describe('directory listing filter', () => {
     assert.match(view, /function applyListingFilter/);
     assert.match(view, /Vancouver, WA/);
     assert.match(view, /listingBoxes\(true\)/);
+    assert.match(view, /option value="unpublished">Unpublished</);
   });
 
   it('combines a city field with a zip field', () => {

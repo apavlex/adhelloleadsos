@@ -228,10 +228,13 @@ const DIRECTORY_TOOLS = [
   {
     name: 'list_directory_listings',
     description:
-      'List businesses on this workspace public Directory (the /directory page), not lead folders. Filter by name, city, or published state. Use before editing so you have listing_id.',
+      'List businesses on this workspace public Directory (the /directory page), not lead folders. Filter by name, city, or published state. Use published:false for drafts/unpublished (hidden from the public feed after Unpublish). Use before editing so you have listing_id.',
     schema: z.object({
       query: z.string().optional().describe('Match name, city, category, phone, or slug.'),
-      published: z.boolean().optional().describe('true = live listings only. false = drafts only. Omit for both.'),
+      published: z
+        .boolean()
+        .optional()
+        .describe('true = live/published only. false = drafts and unpublished only. Omit for both.'),
       limit: z.number().int().min(1).max(100).optional().describe('Max rows (default 50).'),
     }),
     run: listDirectoryListings,

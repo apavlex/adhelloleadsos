@@ -28,6 +28,7 @@ const { resolveLeadKey, resolveFolderRef, buildReqLike } = require('./mcpCrmServ
 const { listTeamMembers, matchMember } = require('./mcpPavlexOps');
 const { resolvePerson } = require('./mcpLeadPeople');
 const { buildSeoFocusSnapshot } = require('./mcpSeo');
+const rolePermissions = require('../rolePermissions');
 
 const MAX_BULK = 100;
 const MAX_DELETE = 50;
@@ -837,6 +838,13 @@ async function getWorkspaceOverview(ctx) {
     tags: tags.map((t) => ({ name: t.name, lead_count: tagCounts[t.key] || 0 })).sort((a, b) => b.lead_count - a.lead_count),
     folders: (await dbService.listFolders(ctx.workspaceId)).length,
     members: Object.keys(ws.members || {}).length,
+    // Every sidebar page Grok / MCP clients can reference (Directory + SEO included).
+    app_pages: (rolePermissions.PAGES || []).map((p) => ({
+      id: p.id,
+      label: p.label,
+      group: p.group,
+      path: Array.isArray(p.paths) && p.paths[0] ? p.paths[0] : '',
+    })),
     seo: seo
       ? {
           focus_suggestions: seo.focus_suggestions || [],
@@ -860,13 +868,16 @@ async function getWorkspaceOverview(ctx) {
             projects: (seo.directory_seo && seo.directory_seo.projects) || [],
           },
           pages: {
+            directory: '/directory',
+            directory_seo: '/directory-seo',
             local_seo: '/local-seo',
             seo_gap: '/seo-gap',
             backlinks: '/backlinks',
             business_reviews: '/business-reviews',
-            directory_seo: '/directory-seo',
+            seo_qa: '/seo-qa',
           },
-          note: 'For deeper SEO advice use get_seo_overview, get_local_seo, get_seo_gap, get_backlinks, get_business_reviews_inbox, or get_directory_seo.',
+          note:
+            'For SEO use get_seo_overview, get_local_seo, get_seo_gap, get_backlinks, get_business_reviews_inbox, or get_directory_seo. For public Directory listings (/directory) use list_directory_listings, get_directory_listing, update_directory_listing, add_leads_to_directory, refresh_directory_listing, enrich_directory_listing_contacts, sync_directory_listings_to_ghl, and sync_directory_listings_to_instantly. Unpublished/draft listings are published:false.',
         }
       : undefined,
     ...trialSummary(ws),
@@ -899,7 +910,7 @@ const WORKSPACE_TOOLS = [
   {
     name: 'get_workspace_overview',
     description:
-      'One-call snapshot of the whole workspace to plan work: lead totals by status, new this week, assigned to you, replies (last 24h, awaiting our reply), prospecting stage counts, every opportunity pipeline with per-stage card counts and deal value, your open/overdue/due-today tasks, tags with lead counts, folders and members, plus a compact SEO block (Local SEO scores/actions, SEO Gap, Backlinks, Business Reviews unreplied, and focus_suggestions). For deeper SEO use get_seo_overview.',
+      'One-call snapshot of the whole workspace to plan work: lead totals by status, new this week, assigned to you, replies (last 24h, awaiting our reply), prospecting stage counts, every opportunity pipeline with per-stage card counts and deal value, your open/overdue/due-today tasks, tags with lead counts, folders and members, app_pages (every AdHello sidebar page path including /directory and all SEO pages), plus a compact SEO block (Local SEO scores/actions, SEO Gap, Backlinks, Business Reviews unreplied, Directory SEO, and focus_suggestions). For Directory listings use list_directory_listings; for deeper SEO use get_seo_overview.',
     schema: z.object({}),
     run: getWorkspaceOverview,
   },
