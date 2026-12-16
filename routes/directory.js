@@ -21,6 +21,7 @@ const directoryMemberLink = require('../services/directoryMemberLink');
 const directoryGhlSync = require('../services/directoryGhlSync');
 const directoryInstantlyExport = require('../services/directoryInstantlyExport');
 const directorySyncJobs = require('../services/directorySyncJobs');
+const directoryBgStatus = require('../services/directoryBgStatus');
 const directoryContactEnrich = require('../services/directoryContactEnrich');
 const directoryWebsiteEnrich = require('../services/directoryWebsiteEnrich');
 const ghlClient = require('../services/ghlClient');
@@ -1207,6 +1208,20 @@ function clearStaleEnrichBusy(workspaceId) {
   return true;
 }
 
+function getActiveEnrichJob(workspaceId) {
+  const wid = String(workspaceId || '');
+  clearStaleEnrichBusy(wid);
+  for (const job of _enrichJobs.values()) {
+    if (String(job.workspaceId) === wid && job.status === 'running') return job;
+  }
+  return null;
+}
+
+directoryBgStatus.registerEnrichActiveGetter((wid) => {
+  const job = getActiveEnrichJob(wid);
+  return job ? enrichJobPublic(job) : null;
+});
+
 async function runDirectoryEnrichJob(job) {
   const wid = job.workspaceId;
   const watchdog = setTimeout(() => {
@@ -1320,6 +1335,11 @@ async function runDirectoryEnrichJob(job) {
   } finally {
     clearTimeout(watchdog);
     _enrichBusyByWs.delete(String(wid));
+    try {
+      directoryBgStatus.logDirectoryJobFinished(wid, 'enrich', job);
+    } catch (_) {
+      /* ignore */
+    }
     setTimeout(() => _enrichJobs.delete(job.id), 30 * 60 * 1000);
   }
 }
@@ -1451,6 +1471,17 @@ router.post('/listings/enrich-contacts', async (req, res) => {
       error: (e && e.message) || 'Contact enrich failed',
     });
   }
+});
+
+router.get('/listings/enrich-contacts/active.json', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const job = getActiveEnrichJob(req.workspaceId);
+  return res.json({
+    success: true,
+    active: !!job,
+    jobId: job ? job.id : null,
+    job: job ? enrichJobPublic(job) : null,
+  });
 });
 
 router.get('/listings/enrich-contacts/:jobId.json', (req, res) => {

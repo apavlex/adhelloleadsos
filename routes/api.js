@@ -653,6 +653,7 @@ router.post('/leads/signal-ingest', validateApiKey, async (req, res, next) => {
 });
 
 const { getActiveAutoOutreachSummary } = require('../services/folderOutreachAutomation');
+const directoryBgStatus = require('../services/directoryBgStatus');
 
 /** Active workspace from session (this router mounts before withWorkspace). */
 function sessionWorkspaceId(req) {
@@ -683,9 +684,19 @@ router.get('/status', async (req, res) => {
       console.warn('[api/status] autoOutreach summary skipped:', e && e.message);
     }
 
+    let directoryJobs = [];
+    try {
+      if (wid) directoryJobs = directoryBgStatus.listActiveDirectoryJobs(wid);
+    } catch (e) {
+      console.warn('[api/status] directoryJobs skipped:', e && e.message);
+    }
+
     res.json({
+      // Lead-search only — Directory enrich/sync jobs are listed separately so
+      // the nav does not treat them as a Find Prospects run.
       isProcessing: !!activeJob,
       activeJob: activeJob || null,
+      directoryJobs,
       notification: latestFinished || null,
       autoOutreach,
       workspaceId: wid || null,
