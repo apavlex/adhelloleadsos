@@ -129,7 +129,7 @@ async function getReEnrichQueue({ folderName, limit = 150, workspaceId }) {
   return apiFetch(`/autonomous/re-enrich-queue?${params.toString()}`, {}, workspaceId);
 }
 
-async function getWebsiteEnrichQueue({ limit = 150, workspaceId } = {}) {
+async function getWebsiteEnrichQueue({ limit = 2000, workspaceId } = {}) {
   const params = new URLSearchParams({ limit: String(limit) });
   return apiFetch(`/autonomous/website-enrich-queue?${params.toString()}`, {}, workspaceId);
 }
@@ -515,7 +515,7 @@ async function parallelReEnrichFolder({
 }
 
 async function parallelWebsiteEnrichQueue({
-  limit = 150,
+  limit = 2000,
   concurrency = PARALLEL_ENRICH_CONCURRENCY,
   workspaceId,
   clearWhenDone = false,
