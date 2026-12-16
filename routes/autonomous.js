@@ -50,6 +50,7 @@ const { scoreLocalProspect } = require('../services/localProspectScore');
 const { normalizeDomain } = require('../services/leadDedupe');
 const workspaceBootstrap = require('../services/workspaceBootstrap');
 const websiteEnrichQueue = require('../services/websiteEnrichQueue');
+const directoryWebsiteEnrich = require('../services/directoryWebsiteEnrich');
 const { resolveLeadsBySelectedKeys } = require('../services/bulkSelectionKeys');
 
 function isMissingWebsiteValue(website) {
@@ -578,7 +579,8 @@ router.get('/website-enrich-queue', apiKeyAuth, async (req, res, next) => {
       keyOrder: stored.leadKeys,
     });
     const limit = Math.min(parseInt(req.query.limit, 10) || 150, websiteEnrichQueue.MAX_QUEUE_KEYS);
-    const needing = websiteEnrichQueue.buildWebsiteEnrichQueueItems(resolved, { limit });
+    const force = stored.force === true;
+    const needing = websiteEnrichQueue.buildWebsiteEnrichQueueItems(resolved, { limit, force });
 
     res.json({
       success: true,
@@ -586,6 +588,7 @@ router.get('/website-enrich-queue', apiKeyAuth, async (req, res, next) => {
       count: needing.length,
       totalQueued: stored.leadKeys.length,
       totalNeeding: needing.length,
+      force,
       createdAt: stored.createdAt || null,
       leads: needing,
     });
@@ -733,12 +736,30 @@ router.patch('/leads/:leadKey', apiKeyAuth, express.json(), async (req, res, nex
     ];
 
     await dbService.updateLead(key, patch, wid);
+
+    let directoryListing = null;
+    if (
+      logType === 'website_enrich' ||
+      fieldList.some((f) => ['email', 'phone', 'contacts'].includes(f))
+    ) {
+      try {
+        directoryListing = await directoryWebsiteEnrich.fillListingContactsFromLead(
+          wid,
+          key,
+          { ...lead, ...patch },
+        );
+      } catch (_) {
+        /* Directory write-back is best-effort */
+      }
+    }
+
     res.json({
       success: true,
       key,
       updated: true,
       fields: Object.keys(patch).filter((k) => k !== 'logs'),
       websiteStatusLabel: patch.websiteStatusLabel,
+      directoryListingId: directoryListing && directoryListing.id ? directoryListing.id : null,
     });
   } catch (err) {
     next(err);

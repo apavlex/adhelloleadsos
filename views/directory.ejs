@@ -173,14 +173,15 @@
           <button type="button" id="dirRemoveSelectedBtn" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Remove the checked listings from this directory. Pipeline leads stay.">Remove</button>
           <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts" data-idle-label="Sync to GHL">Sync to GHL</button>
           <button type="button" id="dirSyncInstantlyBtn" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Choose or create an Instantly campaign and/or list, then push selected listings — or all if none are checked" data-idle-label="Send to Instantly">Send to Instantly</button>
-          <button type="button" id="dirEnrichContactsBtn" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Hunt emails and phones on linked pipeline leads (up to 2000 selected). Skips listings that already have contacts." data-idle-label="Enrich contacts">Enrich contacts</button>
+          <button type="button" id="dirEnrichContactsBtn" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Hunt emails and phones on linked pipeline leads via Outscraper / BetterContact / MoltSets (up to 2000). Skips listings that already have contacts." data-idle-label="Enrich contacts">Enrich contacts</button>
+          <button type="button" id="dirScrapeWebsitesBtn" class="btn-pill border border-emerald-500/50 text-emerald-800 dark:text-emerald-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Chrome extension opens each business website (~8 tabs at a time), checks Contact/About/Team pages, and fills missing emails/phones. Needs the AdHello Chrome extension. Max 150 per run." data-idle-label="Scrape websites">Scrape websites</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirInstantlyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
       <p id="dirEnrichBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-800 dark:text-violet-200" role="status" aria-live="assertive"></p>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (finds existing contacts by email/phone — fills missing fields only, never duplicates), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (skips leads already in the campaign/list and fills blank Instantly fields), <strong class="text-brand-dark dark:text-white">Enrich contacts</strong> (hunt emails/phones on linked leads — all selected, up to 2000, with live Enriching X of Y), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (finds existing contacts by email/phone — fills missing fields only, never duplicates), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (skips leads already in the campaign/list and fills blank Instantly fields), <strong class="text-brand-dark dark:text-white">Enrich contacts</strong> (paid hunt APIs on linked leads, up to 2000), <strong class="text-brand-dark dark:text-white">Scrape websites</strong> (Chrome opens ~8 sites at a time and checks Contact/About/Team pages — max 150; free, needs the AdHello extension), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -468,6 +469,7 @@
       <button type="button" id="dirEditSyncGhl" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Sync to GHL">Sync to GHL</button>
       <button type="button" id="dirEditSyncInstantly" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Send to Instantly">Send to Instantly</button>
       <button type="button" id="dirEditEnrichContacts" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Enrich contacts">Enrich contacts</button>
+      <button type="button" id="dirEditScrapeWebsites" class="btn-pill border border-emerald-500/50 text-emerald-800 dark:text-emerald-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Scrape website" title="Chrome opens this business site and Contact/About/Team pages for emails/phones">Scrape website</button>
       <p id="dirEditGhlSyncStatus" class="hidden w-full text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirEditInstantlyStatus" class="hidden w-full text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
       <p id="dirEditEnrichStatus" class="hidden w-full text-sm font-semibold text-violet-800 dark:text-violet-200" role="status" aria-live="assertive"></p>
@@ -1470,6 +1472,153 @@
           });
         });
     }
+
+    var websiteScrapeBusy = false;
+    var websiteScrapeListingIds = [];
+    function setWebsiteScrapeBusy(busy, label) {
+      websiteScrapeBusy = !!busy;
+      var btns = [
+        document.getElementById('dirScrapeWebsitesBtn'),
+        document.getElementById('dirEditScrapeWebsites'),
+      ];
+      btns.forEach(function (el) {
+        if (!el) return;
+        el.disabled = !!busy;
+        el.textContent = busy
+          ? (label || 'Scraping…')
+          : (el.getAttribute('data-idle-label') || 'Scrape websites');
+      });
+    }
+    function onWebsiteEnrichMessage(event) {
+      if (!event || event.source !== window) return;
+      var data = event.data;
+      if (!data || data.source !== 'adhello-extension') return;
+      if (data.type === 'WEBSITE_ENRICH_PROGRESS') {
+        var cur = Number(data.current) || 0;
+        var tot = Number(data.total) || websiteScrapeListingIds.length || 0;
+        setEnrichBanner('Chrome scraping websites… ' + cur + ' of ' + tot + ' (~8 tabs at a time)');
+        setWebsiteScrapeBusy(true, 'Scraping… ' + cur + '/' + tot);
+        markRowsEnriching(websiteScrapeListingIds, 'working', 'Chrome opening site…');
+        return;
+      }
+      if (data.type !== 'WEBSITE_ENRICH_DONE') return;
+      var doneIds = websiteScrapeListingIds.slice();
+      websiteScrapeListingIds = [];
+      if (!data.ok) {
+        markRowsEnriching(doneIds, 'error', data.error || 'Website scrape failed');
+        setEnrichBanner(
+          (data.error || 'Website scrape failed') +
+            ' — install/reload AdHello Chrome extension (v1.9.17+) from Workspace → Integrations.',
+          false,
+        );
+        setWebsiteScrapeBusy(false);
+        return;
+      }
+      var updated = Number(data.updated) || 0;
+      var attempted = Number(data.current) || Number(data.total) || doneIds.length;
+      setEnrichBanner(
+        'Website scrape done — updated ' + updated + ' of ' + attempted + ' (fill-missing only). Refreshing…',
+        true,
+      );
+      fetch('/directory/inbox.json', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (inbox) {
+          if (inbox && inbox.success) applyInbox(inbox);
+          markRowsEnriching(doneIds, 'done', 'Website scrape finished');
+          syncBulkBar();
+          var openId = editForm && editForm.querySelector('[name="id"]')
+            ? editForm.querySelector('[name="id"]').value
+            : '';
+          if (openId && doneIds.indexOf(String(openId)) !== -1) {
+            var updatedRow = (STATE.listings || []).find(function (r) {
+              return String(r.id) === String(openId);
+            });
+            if (updatedRow) fillEditForm(updatedRow);
+          }
+        })
+        .catch(function () {
+          markRowsEnriching(doneIds, 'done', 'Website scrape finished — reload if contacts look stale');
+        })
+        .finally(function () {
+          setWebsiteScrapeBusy(false);
+          doneIds.forEach(function (id) {
+            var row = listingRowEl(id);
+            if (row) row.setAttribute('data-enriching', '0');
+          });
+        });
+    }
+    window.addEventListener('message', onWebsiteEnrichMessage);
+
+    function scrapeWebsites(ids, options) {
+      options = options || {};
+      var listingIds = (ids || []).map(String).filter(Boolean);
+      if (!listingIds.length) {
+        setEnrichBanner('Select at least one listing with a website.', false);
+        return Promise.resolve();
+      }
+      if (listingIds.length > 150) {
+        setEnrichBanner('Select at most 150 listings per Chrome website scrape (opens tabs in your browser).', false);
+        return Promise.resolve();
+      }
+      if (websiteScrapeBusy) {
+        setEnrichBanner('A website scrape is already running.', false);
+        return Promise.resolve();
+      }
+      websiteScrapeListingIds = listingIds.slice();
+      setWebsiteScrapeBusy(true, 'Queuing…');
+      markRowsEnriching(listingIds, 'starting', 'Queuing Chrome website scrape…');
+      setEnrichBanner(
+        listingIds.length === 1
+          ? 'Queuing this site for Chrome scrape…'
+          : ('Queuing ' + listingIds.length + ' sites for Chrome scrape (~8 at a time)…'),
+      );
+      return postJson('/directory/listings/website-enrich-queue', {
+        listingIds: listingIds,
+        force: !!options.force,
+      })
+        .then(function (data) {
+          if (!data || !data.success) {
+            throw new Error((data && data.error) || 'Could not queue website scrape');
+          }
+          if (data.empty || !data.queued) {
+            markRowsEnriching(listingIds, 'done', data.message || 'Nothing to scrape');
+            setEnrichBanner(data.message || 'Nothing to scrape', true);
+            websiteScrapeListingIds = [];
+            setWebsiteScrapeBusy(false);
+            return data;
+          }
+          setEnrichBanner(
+            (data.message || ('Queued ' + data.queued + ' sites')) +
+              ' — Chrome should open tabs now. If nothing happens, reload the AdHello extension (v1.9.17+).',
+          );
+          setWebsiteScrapeBusy(true, 'Scraping… 0/' + data.queued);
+          try {
+            window.postMessage(
+              {
+                source: 'adhello-app',
+                type: 'START_WEBSITE_ENRICH_QUEUE',
+                workspaceId: window.__ADHELLO_WORKSPACE_ID__ || undefined,
+                limit: 150,
+                queued: data.queued,
+              },
+              '*',
+            );
+          } catch (err) {
+            throw new Error('Could not talk to the Chrome extension. Is AdHello Leads installed?');
+          }
+          return data;
+        })
+        .catch(function (err) {
+          websiteScrapeListingIds = [];
+          markRowsEnriching(listingIds, 'error', err.message || 'Website scrape failed');
+          setEnrichBanner(err.message || 'Website scrape failed', false);
+          setWebsiteScrapeBusy(false);
+        });
+    }
+
     function fillActivityList(id, rows, emptyText, line) {
       var list = document.getElementById(id);
       if (!list) return;
@@ -2533,6 +2682,12 @@
         void enrichContacts(selectedListingIds());
       });
     }
+    var scrapeWebsitesBtn = document.getElementById('dirScrapeWebsitesBtn');
+    if (scrapeWebsitesBtn) {
+      scrapeWebsitesBtn.addEventListener('click', function () {
+        void scrapeWebsites(selectedListingIds());
+      });
+    }
     var editEnrichBtn = document.getElementById('dirEditEnrichContacts');
     if (editEnrichBtn) {
       editEnrichBtn.addEventListener('click', function () {
@@ -2544,6 +2699,19 @@
           return;
         }
         void enrichContacts([id], { force: true });
+      });
+    }
+    var editScrapeWebsitesBtn = document.getElementById('dirEditScrapeWebsites');
+    if (editScrapeWebsitesBtn) {
+      editScrapeWebsitesBtn.addEventListener('click', function () {
+        var id = editForm && editForm.querySelector('[name="id"]')
+          ? editForm.querySelector('[name="id"]').value
+          : '';
+        if (!id) {
+          setEnrichBanner('Open a listing first.', false);
+          return;
+        }
+        void scrapeWebsites([id], { force: true });
       });
     }
     var pullBtn = document.getElementById('dirPullReviewsBtn');

@@ -84,8 +84,15 @@ Yelp and other directories do **not** support in-browser bulk scrape yet — use
 3. Enter a **folder name** (created automatically in Pipeline if new).
 4. Leave **Scroll to load all results** checked to auto-scroll the list, or uncheck to scrape only what is already loaded.
 5. Click **Scrape & import to AdHello** — while scrolling, the button becomes **Stop scrolling**.
-6. Optional: leave **Fetch websites in parallel** checked — scrapes the full list first, then opens **5 hidden Maps tabs at once** for websites/domains (about 4–5× faster than one-by-one).
+6. Optional: leave **Fetch websites in parallel** checked — scrapes the full list first, then opens **8 hidden Maps tabs at once** for websites/domains (about 4–5× faster than one-by-one).
 7. Uncheck that box for the fastest import (name, phone, address, reviews only) — use **Re-enrich folder** later for websites.
+
+### Directory / Pipeline — Scrape websites (emails & phones)
+
+1. In AdHello **Directory** (or Pipeline), select businesses that already have a **website**.
+2. Click **Scrape websites** (Directory) or queue **Enrich leads** website scrape (Pipeline).
+3. With the AdHello Chrome extension installed and API key set, it opens **~8 company sites at a time**, scrapes each page, then fetches **Contact / About / Team** pages on that site for more emails and phones.
+4. Found contacts **fill missing fields only** on the pipeline lead and copy onto the Directory listing.
 
 ### Bulk scrape Zillow search results (agent cards)
 
