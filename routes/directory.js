@@ -915,11 +915,12 @@ router.get('/listings/scrape-reviews/:jobId.json', (req, res) => {
 /** In-memory contact-enrich jobs (same pattern as review scrape — never block HTTP). */
 const _enrichJobs = new Map();
 const _enrichBusyByWs = new Set();
+/** Large Directory enrich runs (1000+ listings) need a long wall-clock budget. */
 const ENRICH_JOB_MAX_MS = Math.min(
-  30 * 60 * 1000,
+  3 * 60 * 60 * 1000,
   Math.max(
     60 * 1000,
-    parseInt(process.env.DIRECTORY_ENRICH_JOB_MAX_MS || String(20 * 60 * 1000), 10) || 20 * 60 * 1000,
+    parseInt(process.env.DIRECTORY_ENRICH_JOB_MAX_MS || String(2 * 60 * 60 * 1000), 10) || 2 * 60 * 60 * 1000,
   ),
 );
 
