@@ -892,6 +892,8 @@
   (function () {
     var statusEl = document.getElementById('dirStatus');
     var listingsById = {};
+    /** Selection is keyed by listing id — not limited to painted DOM rows. */
+    var dirSelectedIds = Object.create(null);
     var editOpenId = '';
     var reviewsMembers = null;
     var reviewsMembersPromise = null;
@@ -1619,12 +1621,16 @@
             var html = ordered.slice(paintOffset, paintOffset + CHUNK).map(renderRow).join('');
             if (html) list.insertAdjacentHTML('beforeend', html);
             paintOffset = Math.min(paintOffset + CHUNK, ordered.length);
-            applyDirColumns();
-            applyDirWidths(Object.assign({}, DIR_DEFAULT_WIDTH, loadDirWidthMap()));
-            applyListingFilter();
-            paintDirReviewStars(list);
-            syncBulkBar();
-            scheduleSyncDirStickyOffsets();
+            // Heavy layout work only every few chunks + once at the end (keeps 5k-row paint moving).
+            var done = paintOffset >= ordered.length;
+            if (done || paintOffset % (CHUNK * 4) === 0) {
+              applyDirColumns();
+              applyDirWidths(Object.assign({}, DIR_DEFAULT_WIDTH, loadDirWidthMap()));
+              applyListingFilter();
+              paintDirReviewStars(list);
+              syncBulkBar();
+              scheduleSyncDirStickyOffsets();
+            }
           }
         } catch (err) {
           try { console.warn('[directory] paintDirectoryRows failed', err); } catch (_) {}
@@ -1953,10 +1959,10 @@
           )
           : '<span class="w-6 h-6 shrink-0 inline-flex" aria-hidden="true"></span>';
         return (
-          '<tr class="dir-result-row group/row" data-listing-id="' + esc(row.id) + '" data-lead-key="' + esc(leadKey) + '" data-bookmarked="' + (bookmarked ? '1' : '0') + '" data-has-email="' + (email ? '1' : '0') + '" aria-selected="false">' +
+          '<tr class="dir-result-row group/row' + (dirSelectedIds[row.id] ? ' bulk-selected' : '') + '" data-listing-id="' + esc(row.id) + '" data-lead-key="' + esc(leadKey) + '" data-bookmarked="' + (bookmarked ? '1' : '0') + '" data-has-email="' + (email ? '1' : '0') + '" aria-selected="' + (dirSelectedIds[row.id] ? 'true' : 'false') + '">' +
           '<td data-dir-col="check" class="dir-sticky-check sticky left-0 z-[1] pl-3 pr-1 align-middle border-b border-brand-border/15 dark:border-white/[0.07]">' +
           '<div class="flex items-center gap-1">' +
-          '<input type="checkbox" class="dir-select w-4 h-4 rounded-md border-brand-border dark:border-slate-500 text-brand-yellow focus:ring-brand-yellow cursor-pointer" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '" />' +
+          '<input type="checkbox" class="dir-select w-4 h-4 rounded-md border-brand-border dark:border-slate-500 text-brand-yellow focus:ring-brand-yellow cursor-pointer" value="' + esc(row.id) + '" aria-label="Select ' + esc(row.name) + '"' + (dirSelectedIds[row.id] ? ' checked' : '') + ' />' +
           bookmarkBtn +
           '</div></td>' +
           '<td data-dir-col="business" class="dir-sticky-business sticky z-[1] px-2 align-middle border-b border-brand-border/15 dark:border-white/[0.07]" style="left:var(--dir-check-sticky-w,3.75rem);">' +
@@ -2027,10 +2033,68 @@
       });
       return out;
     }
+    function listingMatchesCurrentFilters(row) {
+      var filters = readListingFilters();
+      if (!listingFiltersActive(filters)) return true;
+      if (!(window.DirectoryListFilter && typeof DirectoryListFilter.matchesListing === 'function')) return true;
+      return !!DirectoryListFilter.matchesListing(row || {}, filters);
+    }
+    function filteredListingIds() {
+      return Object.keys(listingsById || {}).filter(function (id) {
+        return listingMatchesCurrentFilters(listingsById[id]);
+      });
+    }
     function selectedListingIds() {
-      return listingBoxes(true).filter(function (el) { return el.checked; }).map(function (el) {
-        return String(el.value || '').trim();
-      }).filter(Boolean);
+      return Object.keys(dirSelectedIds).filter(function (id) {
+        return !!dirSelectedIds[id] && !!listingsById[id];
+      });
+    }
+    function pruneDirSelection() {
+      Object.keys(dirSelectedIds).forEach(function (id) {
+        if (!listingsById[id]) delete dirSelectedIds[id];
+      });
+    }
+    function setListingSelected(id, on) {
+      id = String(id || '').trim();
+      if (!id) return;
+      if (on) dirSelectedIds[id] = true;
+      else delete dirSelectedIds[id];
+      var box = null;
+      try {
+        box = document.querySelector('#dirList .dir-select[value="' + id.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]');
+      } catch (_) {
+        box = null;
+      }
+      if (!box) {
+        var nodes = document.querySelectorAll('#dirList .dir-select');
+        for (var i = 0; i < nodes.length; i += 1) {
+          if (String(nodes[i].value || '') === id) { box = nodes[i]; break; }
+        }
+      }
+      if (box) {
+        box.checked = !!on;
+        if (on) box.setAttribute('checked', 'checked');
+        else box.removeAttribute('checked');
+        var tr = box.closest('tr');
+        if (tr) {
+          tr.classList.toggle('bulk-selected', !!on);
+          tr.setAttribute('aria-selected', on ? 'true' : 'false');
+        }
+      }
+    }
+    function selectAllFilteredListings(on) {
+      var ids = filteredListingIds();
+      ids.forEach(function (id) {
+        if (on) dirSelectedIds[id] = true;
+        else delete dirSelectedIds[id];
+      });
+      listingBoxes(false).forEach(function (el) {
+        var id = String(el.value || '').trim();
+        if (!id) return;
+        if (!listingMatchesCurrentFilters(listingsById[id])) return;
+        setListingSelected(id, on);
+      });
+      syncBulkBar();
     }
     function listingFiltersActive(filters) {
       if (!filters) return false;
@@ -2129,14 +2193,7 @@
     }
     function setDirCheckboxChecked(cb, checked) {
       if (!cb) return;
-      cb.checked = !!checked;
-      if (checked) cb.setAttribute('checked', 'checked');
-      else cb.removeAttribute('checked');
-      var tr = cb.closest('tr');
-      if (tr) {
-        tr.classList.toggle('bulk-selected', !!checked);
-        tr.setAttribute('aria-selected', checked ? 'true' : 'false');
-      }
+      setListingSelected(String(cb.value || '').trim(), !!checked);
     }
     function syncDirRowHighlights() {
       document.querySelectorAll('#dirList tr[data-listing-id]').forEach(function (tr) {
@@ -2146,9 +2203,11 @@
         tr.setAttribute('aria-selected', on ? 'true' : 'false');
       });
     }
-    function syncSelectAllHeaders(boxes, n) {
-      var checkedAll = boxes.length > 0 && n === boxes.length;
-      var indeterminate = n > 0 && n < boxes.length;
+    function syncSelectAllHeaders(boxes, selectedAmongFiltered, filteredTotal) {
+      var total = filteredTotal != null ? filteredTotal : (boxes ? boxes.length : 0);
+      var n = selectedAmongFiltered != null ? selectedAmongFiltered : 0;
+      var checkedAll = total > 0 && n === total;
+      var indeterminate = n > 0 && n < total;
       ['dirSelectAll', 'dirSelectAllHeader'].forEach(function (id) {
         var all = document.getElementById(id);
         if (!all) return;
@@ -2160,11 +2219,19 @@
       var bar = document.getElementById('dirBulkBar');
       var countEl = document.getElementById('dirSelectedCount');
       var boxes = listingBoxes(true);
+      var filtered = filteredListingIds();
       var n = selectedListingIds().length;
-      if (bar) bar.classList.toggle('hidden', !boxes.length);
-      if (countEl) countEl.textContent = n + ' selected';
+      var filteredSelected = 0;
+      filtered.forEach(function (id) { if (dirSelectedIds[id]) filteredSelected += 1; });
+      // Keep bulk bar available once listings exist in memory (not only painted rows).
+      if (bar) bar.classList.toggle('hidden', Object.keys(listingsById || {}).length === 0);
+      if (countEl) {
+        countEl.textContent = (filtered.length && filteredSelected === filtered.length && n > 0)
+          ? (n + ' selected (all matching)')
+          : (n + ' selected');
+      }
       syncDirRowHighlights();
-      syncSelectAllHeaders(boxes, n);
+      syncSelectAllHeaders(boxes, filteredSelected, filtered.length);
     }
     var dirSelectAnchorIndex = -1;
     function dirVisibleCheckboxIndex(cb) {
@@ -2927,6 +2994,7 @@
       rows.forEach(function (row) {
         if (row && row.id) listingsById[row.id] = row;
       });
+      pruneDirSelection();
       var list = document.getElementById('dirList');
       var wrap = document.getElementById('dirListWrap');
       var empty = document.getElementById('dirListEmpty');
@@ -3088,9 +3156,8 @@
       if (!e.target) return;
       if (e.target.id === 'dirSelectAll' || e.target.id === 'dirSelectAllHeader') {
         var on = !!e.target.checked;
-        listingBoxes(true).forEach(function (el) { setDirCheckboxChecked(el, on); });
+        selectAllFilteredListings(on);
         dirSelectAnchorIndex = -1;
-        syncBulkBar();
         return;
       }
       if (e.target.classList.contains('dir-select')) {
@@ -3330,32 +3397,96 @@
       }
       say(label);
     }
+    function delayMs(ms) {
+      return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+    function postGhlSyncBatch(batch) {
+      return fetch('/directory/listings/sync-ghl', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ listingIds: batch }),
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          return { res: res, data: data || {} };
+        });
+      });
+    }
+    function syncGhlBatchWithRetry(batch, triesLeft) {
+      return postGhlSyncBatch(batch).then(function (pack) {
+        var res = pack.res;
+        var data = pack.data;
+        // Soft batch results (even success:false with per-row errors) should not abort the run.
+        if (res.ok || res.status === 400) {
+          if (typeof data.synced === 'number' || typeof data.failed === 'number' || Array.isArray(data.errors)) {
+            return data;
+          }
+          if (data.success === false && data.error) {
+            var softErr = new Error(data.error || 'Request failed');
+            softErr.retryable = res.status >= 500;
+            throw softErr;
+          }
+          return data;
+        }
+        var err = new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+        err.retryable = res.status >= 500 || res.status === 429 || res.status === 408;
+        throw err;
+      }).catch(function (err) {
+        if (triesLeft > 0 && (err.retryable || /failed to fetch|network|timeout/i.test(String(err && err.message || '')))) {
+          return delayMs(1200).then(function () {
+            return syncGhlBatchWithRetry(batch, triesLeft - 1);
+          });
+        }
+        return {
+          synced: 0,
+          failed: batch.length,
+          errors: [{ error: (err && err.message) || 'Request failed' }],
+          _batchError: true,
+        };
+      });
+    }
     function runSyncGhl(ids) {
-      var listingIds = (ids || []).filter(Boolean);
+      var listingIds = (ids || []).map(String).map(function (s) { return s.trim(); }).filter(Boolean);
       if (!listingIds.length) {
         showGhlNotice('Select at least one listing, then click Sync to GHL.');
         return Promise.resolve();
       }
       if (ghlSyncBusy) return Promise.resolve();
+      if (listingIds.length >= 100) {
+        var ok = window.confirm(
+          'Sync ' + listingIds.length + ' listings to GoHighLevel?\n\n' +
+          'This runs in small batches and can take several minutes. Keep this tab open.'
+        );
+        if (!ok) return Promise.resolve();
+      }
       ghlSyncBusy = true;
       var btn = document.getElementById('dirSyncGhlBtn');
       showGhlSyncing(listingIds, btn);
       var synced = 0;
       var failed = 0;
       var firstError = '';
-      var batchSize = 25;
+      var batchSize = 10;
       function syncNext(offset) {
         if (offset >= listingIds.length) return Promise.resolve();
         var batch = listingIds.slice(offset, offset + batchSize);
         setGhlSyncProgress(offset, listingIds.length);
-        return postJson('/directory/listings/sync-ghl', { listingIds: batch }).then(function (data) {
-          synced += data && data.synced != null ? data.synced : 0;
-          failed += data && data.failed != null ? data.failed : 0;
+        return syncGhlBatchWithRetry(batch, 2).then(function (data) {
+          var got = data && data.synced != null ? Number(data.synced) : 0;
+          var miss = data && data.failed != null ? Number(data.failed) : 0;
+          if (!Number.isFinite(got)) got = 0;
+          if (!Number.isFinite(miss)) miss = data && data._batchError ? batch.length : 0;
+          synced += got;
+          failed += miss;
           if (!firstError && data && data.errors && data.errors[0] && data.errors[0].error) {
             firstError = data.errors[0].error;
+          } else if (!firstError && data && data.error) {
+            firstError = data.error;
           }
           setGhlSyncProgress(Math.min(listingIds.length, offset + batch.length), listingIds.length);
-          return syncNext(offset + batchSize);
+          // Brief pause between batches to reduce GHL / proxy timeouts on large runs.
+          return delayMs(250).then(function () {
+            return syncNext(offset + batchSize);
+          });
         });
       }
       return paintThen(function () {
@@ -3365,15 +3496,17 @@
           var msg = 'Synced ' + synced + ' listing' + (synced === 1 ? '' : 's') + ' to GHL with listing details and contacts.';
           if (failed) msg += ' ' + failed + ' failed' + (firstError ? ': ' + firstError : '') + '.';
           return refreshInboxAfterBulk().then(function () {
-            finishGhlSyncing(listingIds, msg, synced > 0 && !failed);
+            finishGhlSyncing(listingIds, msg, synced > 0);
           });
         })
         .catch(function (err) {
           var msg = err.message || 'GHL sync failed';
           if (synced || failed) {
-            msg = 'Synced ' + synced + ' listing' + (synced === 1 ? '' : 's') + ' before stopping. ' + msg;
+            msg = 'Synced ' + synced + ' listing' + (synced === 1 ? '' : 's') +
+              (failed ? (', ' + failed + ' failed') : '') +
+              ' before stopping. ' + msg;
           }
-          finishGhlSyncing(listingIds, msg, false);
+          finishGhlSyncing(listingIds, msg, synced > 0);
         });
     }
     var syncGhlBtn = document.getElementById('dirSyncGhlBtn');
