@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AdHello Leads",
-  "version": "1.9.18",
-  "description": "Save leads from business websites, social profiles, and directories into AdHello. Bulk scrape Google Maps and Zillow; Directory Scrape websites opens ~8 company sites at a time (up to 2000 queued) and checks Contact/About/Team pages for emails and phones.",
+  "version": "1.9.19",
+  "description": "Save leads from business websites, social profiles, and directories into AdHello. Directory Scrape websites opens ~8 company sites at a time with per-site timeouts so progress keeps moving.",
   "permissions": ["storage", "activeTab", "scripting", "tabs", "clipboardWrite"],
   "host_permissions": [
     "https://*/*",
