@@ -1,6 +1,10 @@
 {
   "name": "google-maps-lead-agent",
+<<<<<<< HEAD
   "version": "1.0.937",
+=======
+  "version": "1.0.938",
+>>>>>>> 758f902f (Directory Find/Enrich: phone→email and name+address→domain (1.0.938).)
   "description": "Google Maps lead generation tool using Apify",
   "main": "server.js",
   "scripts": {
