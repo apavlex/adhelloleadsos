@@ -47,6 +47,34 @@ describe('directory listing filter', () => {
       }),
       '97214',
     );
+    assert.equal(
+      filter.postalCodeOf({
+        address: '10304 NE Foo St, Portland',
+        state: 'OR',
+      }),
+      '',
+      'street number must not become a zip',
+    );
+    assert.equal(
+      filter.postalCodeOf({
+        address: '100 Main St, Vancouver, 98661',
+      }),
+      '98661',
+      'trailing comma zip still works without a state abbr',
+    );
+  });
+
+  it('directory search inputs have a visible outline and zip stays off the main datalist', () => {
+    const view = fs.readFileSync(path.join(__dirname, '../views/directory.ejs'), 'utf8');
+    assert.match(view, /id="dirFilterQuery"[^>]*border-2 border-brand-border/);
+    assert.match(view, /id="dirFilterCity"[^>]*border-2 border-brand-border/);
+    assert.match(view, /id="dirFilterZip"[^>]*border-2 border-brand-border/);
+    assert.match(view, /Keep zips on the Zip field only/);
+    assert.doesNotMatch(
+      view,
+      /places\[zip\]\s*=\s*true/,
+      'main search datalist must not include bare zip codes',
+    );
   });
 
   it('reads a Canadian postal code', () => {

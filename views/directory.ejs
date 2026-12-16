@@ -235,24 +235,24 @@
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
-          <input id="dirFilterQuery" type="search" list="dirFilterSuggestions" autocomplete="off" placeholder="Search listings — Vancouver, WA or a zip code" class="w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm" />
+          <input id="dirFilterQuery" type="search" list="dirFilterSuggestions" autocomplete="off" placeholder="Search listings — Vancouver, WA or a zip code" class="w-full rounded-xl border-2 border-brand-border dark:border-white/30 bg-brand-cream/30 dark:bg-slate-950/40 px-3 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/50 focus:border-brand-yellow" />
         </label>
         <div class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
           <label class="block">
             <span class="sr-only">City</span>
-            <input id="dirFilterCity" type="text" list="dirCityOptions" autocomplete="off" placeholder="City" class="w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm" />
+            <input id="dirFilterCity" type="text" list="dirCityOptions" autocomplete="off" placeholder="City" class="w-full rounded-xl border-2 border-brand-border dark:border-white/30 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/50 focus:border-brand-yellow" />
           </label>
           <label class="block">
             <span class="sr-only">State</span>
-            <input id="dirFilterState" type="text" list="dirStateOptions" autocomplete="off" placeholder="State" class="w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm" />
+            <input id="dirFilterState" type="text" list="dirStateOptions" autocomplete="off" placeholder="State" class="w-full rounded-xl border-2 border-brand-border dark:border-white/30 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/50 focus:border-brand-yellow" />
           </label>
           <label class="block">
             <span class="sr-only">Zip code</span>
-            <input id="dirFilterZip" type="text" list="dirZipOptions" autocomplete="off" inputmode="text" placeholder="Zip" class="w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm" />
+            <input id="dirFilterZip" type="text" list="dirZipOptions" autocomplete="off" inputmode="text" placeholder="Zip" class="w-full rounded-xl border-2 border-brand-border dark:border-white/30 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/50 focus:border-brand-yellow" />
           </label>
           <label class="block">
             <span class="sr-only">Published or draft</span>
-            <select id="dirFilterStatus" class="w-full rounded-xl border border-brand-border/50 dark:border-white/15 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm">
+            <select id="dirFilterStatus" class="w-full rounded-xl border-2 border-brand-border dark:border-white/30 bg-white dark:bg-slate-950/40 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/50 focus:border-brand-yellow">
               <option value="">All statuses</option>
               <option value="published">Published</option>
               <option value="draft">Draft</option>
@@ -2296,10 +2296,9 @@
         var state = DirectoryListFilter.stateLabel(row.state);
         if (state) states[state] = true;
         var zip = DirectoryListFilter.postalCodeOf(row);
-        if (zip) {
-          zips[zip] = true;
-          places[zip] = true;
-        }
+        // Keep zips on the Zip field only — putting them in the main search
+        // datalist made empty focus show a column of 5-digit street numbers.
+        if (zip) zips[zip] = true;
       });
       function fill(id, values) {
         var el = document.getElementById(id);
