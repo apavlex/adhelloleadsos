@@ -7,6 +7,7 @@ const { zodToJsonSchema } = require('zod-to-json-schema');
 const directoryStore = require('../directoryStore');
 const directoryGhlSync = require('../directoryGhlSync');
 const directoryInstantlyExport = require('../directoryInstantlyExport');
+const directoryContactEnrich = require('../directoryContactEnrich');
 const workspaceIntegrations = require('../workspaceIntegrations');
 
 function toolError(message, code = 'DIRECTORY_ERROR') {
@@ -447,7 +448,139 @@ const DIRECTORY_TOOLS_INSTANTLY = {
   run: syncDirectoryListingsToInstantly,
 };
 
-DIRECTORY_TOOLS.push(DIRECTORY_TOOLS_SYNC, DIRECTORY_TOOLS_INSTANTLY);
+async function enrichDirectoryListingContacts(ctx, input) {
+  const wid = workspaceId(ctx);
+  let listingIds = [
+    ...new Set(
+      [...(Array.isArray(input.listing_ids) ? input.listing_ids : []), input.listing_id]
+        .map((id) => String(id || '').trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!listingIds.length && (input.slug || input.name || input.listing_id)) {
+    const bundle = await directoryStore.load(wid);
+    listingIds = [findListing(bundle, input).id];
+  }
+  if (!listingIds.length && input.all === true) {
+    const bundle = await directoryStore.load(wid);
+    listingIds = directoryStore
+      .listListings(bundle, { light: true })
+      .map((r) => r.id)
+      .slice(0, directoryContactEnrich.ENRICH_MAX);
+  }
+  if (!listingIds.length) {
+    throw toolError('Pass listing_id, listing_ids, slug, name, or all: true.', 'INVALID_ARGUMENTS');
+  }
+  if (listingIds.length > directoryContactEnrich.ENRICH_MAX) {
+    throw toolError(
+      `Select at most ${directoryContactEnrich.ENRICH_MAX} listings per run (enrichment cost).`,
+      'INVALID_ARGUMENTS',
+    );
+  }
+  const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(wid);
+  if (!directoryContactEnrich.enrichProvidersReady(integrationEnv)) {
+    throw toolError(
+      'Connect Outscraper, BetterContact, or MoltSets under Workspace → Integrations to find contacts.',
+      'NOT_CONFIGURED',
+    );
+  }
+  const bundle = await directoryStore.load(wid);
+  const byId = bundle && bundle.listings && typeof bundle.listings === 'object' ? bundle.listings : {};
+  const force = input.force === true;
+  const results = [];
+  let enriched = 0;
+  let skipped = 0;
+  let failed = 0;
+  for (const id of listingIds) {
+    const prev = byId[id];
+    if (!prev) {
+      failed += 1;
+      results.push({ listing_id: id, ok: false, error: 'Listing not found.' });
+      continue;
+    }
+    try {
+      const result = await directoryContactEnrich.enrichOneListing(wid, prev, {
+        integrationEnv,
+        force,
+      });
+      if (result && result.listing) byId[id] = result.listing;
+      if (result && result.ok && result.skipped) {
+        skipped += 1;
+        results.push({
+          listing_id: id,
+          ok: true,
+          skipped: true,
+          reason: result.reason || '',
+          email: result.email || '',
+          phone: result.phone || '',
+          message: result.message || 'Skipped.',
+        });
+      } else if (result && result.ok) {
+        enriched += 1;
+        results.push({
+          listing_id: id,
+          ok: true,
+          skipped: false,
+          found: result.found || 0,
+          filled: result.filled || [],
+          sources: result.sources || [],
+          email: result.email || '',
+          phone: result.phone || '',
+          contacts: result.contacts || 0,
+          message: result.message || 'Enriched.',
+        });
+      } else {
+        failed += 1;
+        results.push({
+          listing_id: id,
+          ok: false,
+          error: (result && result.error) || 'Contact enrich failed.',
+        });
+      }
+    } catch (e) {
+      failed += 1;
+      results.push({
+        listing_id: id,
+        ok: false,
+        error: (e && e.message) || 'Contact enrich failed.',
+      });
+    }
+  }
+  return {
+    enriched,
+    skipped,
+    failed,
+    results,
+    page: '/directory',
+  };
+}
+
+const DIRECTORY_TOOLS_ENRICH = {
+  name: 'enrich_directory_listing_contacts',
+  description:
+    'Hunt emails and phones for Directory listings via each linked pipeline lead (same Find contacts / BetterContact / Outscraper / MoltSets path), then copy found contacts onto the listing. Skips listings that already have email/phone contacts unless force is true. Max 25 per call. Needs a website on the lead (or BetterContact + a person name).',
+  schema: z.object({
+    listing_id: z.string().optional().describe('One Directory listing id.'),
+    listing_ids: z
+      .array(z.string())
+      .max(25)
+      .optional()
+      .describe('Listing ids, up to 25.'),
+    slug: z.string().optional().describe('Public slug when listing_id is unknown.'),
+    name: z.string().optional().describe('Exact business name when listing_id is unknown.'),
+    all: z
+      .boolean()
+      .optional()
+      .describe('Enrich up to 25 listings in this directory when no ids are passed.'),
+    force: z
+      .boolean()
+      .optional()
+      .describe('Re-hunt even when the listing already has email/phone contacts.'),
+  }),
+  run: enrichDirectoryListingContacts,
+};
+
+DIRECTORY_TOOLS.push(DIRECTORY_TOOLS_SYNC, DIRECTORY_TOOLS_INSTANTLY, DIRECTORY_TOOLS_ENRICH);
 
 const BY_NAME = Object.fromEntries(DIRECTORY_TOOLS.map((t) => [t.name, t]));
 const DIRECTORY_TOOL_NAMES = DIRECTORY_TOOLS.map((t) => t.name);
@@ -457,6 +590,7 @@ const DESTRUCTIVE_DIRECTORY_TOOLS = [
   'refresh_directory_listing',
   'sync_directory_listings_to_ghl',
   'sync_directory_listings_to_instantly',
+  'enrich_directory_listing_contacts',
 ];
 
 async function executeDirectoryTool(ctx, name, input) {

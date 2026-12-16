@@ -162,12 +162,14 @@
           <button type="button" id="dirRemoveSelectedBtn" class="btn-pill border border-rose-400/40 text-rose-700 dark:text-rose-300 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Remove the checked listings from this directory. Pipeline leads stay.">Remove</button>
           <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts" data-idle-label="Sync to GHL">Sync to GHL</button>
           <button type="button" id="dirSyncInstantlyBtn" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Choose or create an Instantly campaign and/or list, then push selected listings — or all if none are checked" data-idle-label="Send to Instantly">Send to Instantly</button>
+          <button type="button" id="dirEnrichContactsBtn" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Hunt emails and phones on linked pipeline leads (max 25 per run). Skips listings that already have contacts." data-idle-label="Enrich contacts">Enrich contacts</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
       </div>
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirInstantlyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
-      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (pick or create a campaign and/or list, then push with live Sending X of Y status), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
+      <p id="dirEnrichBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-800 dark:text-violet-200" role="status" aria-live="assertive"></p>
+      <p class="px-5 sm:px-6 pt-3 text-[11px] text-brand-muted">Select listings → <strong class="text-brand-dark dark:text-white">Publish / Unpublish</strong>, <strong class="text-brand-dark dark:text-white">Unpublish others</strong> (keep selected, draft the rest), <strong class="text-brand-dark dark:text-white">Remove</strong> (drop them from the directory; pipeline leads stay), <strong class="text-brand-dark dark:text-white">Sync to GHL</strong> (listing details plus emails, phones, and named contacts; syncs every selected listing), <strong class="text-brand-dark dark:text-white">Send to Instantly</strong> (pick or create a campaign and/or list, then push with live Sending X of Y status), <strong class="text-brand-dark dark:text-white">Enrich contacts</strong> (hunt emails/phones on linked leads, max 25 per run), or <strong class="text-brand-dark dark:text-white">Pull reviews</strong> (max 15 per run).</p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -454,8 +456,10 @@
       <button type="button" id="dirEditRefresh" class="btn-pill border border-brand-border dark:border-white/20 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest">Refresh from lead</button>
       <button type="button" id="dirEditSyncGhl" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Sync to GHL">Sync to GHL</button>
       <button type="button" id="dirEditSyncInstantly" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Send to Instantly">Send to Instantly</button>
+      <button type="button" id="dirEditEnrichContacts" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest" data-idle-label="Enrich contacts">Enrich contacts</button>
       <p id="dirEditGhlSyncStatus" class="hidden w-full text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirEditInstantlyStatus" class="hidden w-full text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
+      <p id="dirEditEnrichStatus" class="hidden w-full text-sm font-semibold text-violet-800 dark:text-violet-200" role="status" aria-live="assertive"></p>
     </div>
   </aside>
 
@@ -910,11 +914,13 @@
             ? ('<p class="text-xs text-brand-dark/80 dark:text-slate-300 mt-1.5 leading-relaxed line-clamp-3">' + esc(summary) + '</p>')
             : '<p class="text-[11px] text-brand-muted mt-1.5 italic">No review summary yet - use Pull reviews</p>')
           + '<p class="js-dir-scrape-status hidden mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
+          + '<p class="js-dir-enrich-status hidden mt-2 text-[11px] font-semibold text-violet-800 dark:text-violet-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
           + '<p class="js-dir-ghl-status hidden mt-2 text-[11px] font-semibold text-orange-800 dark:text-orange-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
           + '<p class="js-dir-instantly-status hidden mt-2 text-[11px] font-semibold text-sky-800 dark:text-sky-200" data-id="' + esc(row.id) + '" role="status" aria-live="polite"></p>'
           + '</div></div>'
           + '<div class="flex flex-wrap gap-2 shrink-0">'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-open" data-id="' + esc(row.id) + '">Edit</button>'
+          + '<button type="button" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-enrich" data-id="' + esc(row.id) + '" title="Hunt emails and phones for this listing">Enrich</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-scrape" data-id="' + esc(row.id) + '" title="Pull Google reviews for this business">Reviews</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-publish" data-id="' + esc(row.id) + '" data-published="' + (row.published ? '0' : '1') + '">' + (row.published ? 'Unpublish' : 'Publish') + '</button>'
           + '<button type="button" class="btn-pill border border-brand-border dark:border-white/20 px-3 py-2 text-[10px] font-black uppercase tracking-widest js-dir-refresh" data-id="' + esc(row.id) + '">Refresh</button>'
@@ -1253,6 +1259,202 @@
               btnOne.title = 'Pull Google reviews for this business';
             }
             row.setAttribute('data-scraping', '0');
+          });
+        });
+    }
+    function setRowEnrichUi(id, state, message) {
+      var row = listingRowEl(id);
+      if (!row) return;
+      var status = row.querySelector('.js-dir-enrich-status');
+      var btn = row.querySelector('.js-dir-enrich');
+      if (status) {
+        status.textContent = message || '';
+        status.className = 'js-dir-enrich-status mt-2 text-[11px] font-semibold';
+        if (state === 'error') status.classList.add('text-rose-700', 'dark:text-rose-300');
+        else if (state === 'done') status.classList.add('text-emerald-700', 'dark:text-emerald-300');
+        else if (state === 'skipped') status.classList.add('text-brand-muted');
+        else status.classList.add('text-violet-800', 'dark:text-violet-200');
+        status.classList.toggle('hidden', !message);
+      }
+      if (btn) {
+        var busy = state === 'starting' || state === 'working';
+        btn.disabled = busy;
+        btn.classList.toggle('opacity-60', busy);
+        btn.classList.toggle('cursor-wait', busy);
+        btn.textContent = busy ? 'Enriching…' : 'Enrich';
+        btn.title = busy ? 'Hunting emails and phones…' : 'Hunt emails and phones for this listing';
+      }
+      row.setAttribute('data-enriching', busy ? '1' : '0');
+    }
+    function markRowsEnriching(ids, state, message) {
+      (ids || []).forEach(function (id) {
+        setRowEnrichUi(id, state, message);
+      });
+    }
+    function applyEnrichJobProgress(job, listingIds) {
+      try {
+        var byId = {};
+        (job && job.results ? job.results : []).forEach(function (r) {
+          if (r && r.id) byId[String(r.id)] = r;
+        });
+        var current = job && job.currentListingId ? String(job.currentListingId) : '';
+        (listingIds || []).forEach(function (id) {
+          var r = byId[String(id)];
+          if (r) {
+            if (r.ok && r.skipped) {
+              setRowEnrichUi(id, 'skipped', r.message || 'Already has contacts — skipped.');
+            } else if (r.ok) {
+              var bits = [];
+              if (r.email) bits.push(r.email);
+              if (r.phone) bits.push(r.phone);
+              if (r.contacts) bits.push(r.contacts + ' contact' + (r.contacts === 1 ? '' : 's'));
+              setRowEnrichUi(id, 'done', r.message || (bits.length ? bits.join(' · ') : 'Enriched.'));
+            } else {
+              setRowEnrichUi(id, 'error', r.error || 'Contact enrich failed.');
+            }
+            return;
+          }
+          if (current && String(id) === current) {
+            setRowEnrichUi(id, 'working', 'Hunting emails and phones…');
+          } else if (job && job.status === 'running') {
+            setRowEnrichUi(id, 'working', 'Queued…');
+          }
+        });
+      } catch (err) {
+        try { console.warn('[directory] applyEnrichJobProgress failed', err); } catch (_) {}
+      }
+    }
+    function setEnrichBanner(text, ok) {
+      var banner = document.getElementById('dirEnrichBanner');
+      var editStatus = document.getElementById('dirEditEnrichStatus');
+      [banner, editStatus].forEach(function (el) {
+        if (!el) return;
+        if (!text) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        el.textContent = text;
+        el.classList.remove('hidden');
+        if (ok === false) {
+          el.classList.add('text-rose-700', 'dark:text-rose-300');
+        } else {
+          el.classList.remove('text-rose-700', 'dark:text-rose-300');
+        }
+      });
+      if (text) say(text, ok !== false);
+    }
+    function enrichContacts(ids, opts) {
+      var options = opts || {};
+      var listingIds = (ids || []).map(String).filter(Boolean);
+      if (!listingIds.length) {
+        setEnrichBanner('Select at least one listing.', false);
+        return Promise.resolve();
+      }
+      if (listingIds.length > 25) {
+        setEnrichBanner('Select at most 25 listings per run.', false);
+        return Promise.resolve();
+      }
+      var btn = document.getElementById('dirEnrichContactsBtn');
+      var editBtn = document.getElementById('dirEditEnrichContacts');
+      function setBusy(busy, label) {
+        [btn, editBtn].forEach(function (el) {
+          if (!el) return;
+          el.disabled = !!busy;
+          el.textContent = busy ? (label || 'Enriching…') : (el.getAttribute('data-idle-label') || 'Enrich contacts');
+        });
+      }
+      setBusy(true, 'Starting…');
+      markRowsEnriching(listingIds, 'starting', 'Launching contact enrich…');
+      setEnrichBanner(
+        listingIds.length === 1
+          ? 'Launching contact enrich for this business…'
+          : ('Launching contact enrich for ' + listingIds.length + ' businesses…')
+      );
+      return postJson('/directory/listings/enrich-contacts', {
+        listingIds: listingIds,
+        force: !!options.force,
+      })
+        .then(function (data) {
+          var jobId = data && data.jobId;
+          if (!jobId) throw new Error((data && data.error) || 'Could not start enrich');
+          markRowsEnriching(listingIds, 'working', 'Hunting emails and phones…');
+          if (data.job) applyEnrichJobProgress(data.job, listingIds);
+          setBusy(true, 'Enriching…');
+          return new Promise(function (resolve, reject) {
+            var tries = 0;
+            function poll() {
+              tries += 1;
+              fetch('/directory/listings/enrich-contacts/' + encodeURIComponent(jobId) + '.json', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+              })
+                .then(function (r) {
+                  return r.json()
+                    .then(function (d) { return { ok: r.ok, status: r.status, data: d }; })
+                    .catch(function () { return { ok: false, status: r.status, data: {} }; });
+                })
+                .then(function (parsed) {
+                  var job = parsed.data && parsed.data.job;
+                  if (!parsed.ok || !job) throw new Error((parsed.data && parsed.data.error) || 'Job missing');
+                  applyEnrichJobProgress(job, listingIds);
+                  setEnrichBanner('Enriching contacts… ' + (job.done || 0) + ' of ' + (job.total || listingIds.length));
+                  if (job.status === 'running') {
+                    if (tries > 400) throw new Error('Contact enrich is taking too long — refresh Directory later.');
+                    setTimeout(poll, 1500);
+                    return;
+                  }
+                  if (job.status === 'error') throw new Error(job.error || 'Contact enrich failed');
+                  resolve(job);
+                })
+                .catch(reject);
+            }
+            setTimeout(poll, 1000);
+          });
+        })
+        .then(function (job) {
+          applyEnrichJobProgress(job, listingIds);
+          var enriched = job && job.enriched != null ? job.enriched : 0;
+          var skipped = job && job.skipped != null ? job.skipped : 0;
+          var failed = job && job.failed != null ? job.failed : 0;
+          var msg = 'Contacts done — ' + enriched + ' enriched';
+          if (skipped) msg += ', ' + skipped + ' skipped';
+          if (failed) msg += ', ' + failed + ' failed';
+          msg += '.';
+          setEnrichBanner(msg, !failed);
+          return fetch('/directory/inbox.json', {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+          }).then(function (r) { return r.json().then(function (d) { return { inbox: d, job: job }; }); });
+        })
+        .then(function (pack) {
+          if (pack.inbox && pack.inbox.success) applyInbox(pack.inbox);
+          applyEnrichJobProgress(pack.job, listingIds);
+          syncBulkBar();
+          var openId = editForm && editForm.querySelector('[name="id"]')
+            ? editForm.querySelector('[name="id"]').value
+            : '';
+          if (openId && listingIds.indexOf(String(openId)) !== -1) {
+            var updated = (STATE.listings || []).find(function (r) { return String(r.id) === String(openId); });
+            if (updated) fillEditForm(updated);
+          }
+        })
+        .catch(function (err) {
+          markRowsEnriching(listingIds, 'error', err.message || 'Contact enrich failed');
+          setEnrichBanner(err.message || 'Enrich contacts failed', false);
+        })
+        .finally(function () {
+          setBusy(false);
+          listingIds.forEach(function (id) {
+            var row = listingRowEl(id);
+            if (!row) return;
+            var btnOne = row.querySelector('.js-dir-enrich');
+            if (btnOne && row.getAttribute('data-enriching') === '1') {
+              btnOne.disabled = false;
+              btnOne.classList.remove('opacity-60', 'cursor-wait');
+              btnOne.textContent = 'Enrich';
+            }
+            row.setAttribute('data-enriching', '0');
           });
         });
     }
@@ -2313,6 +2515,25 @@
         beginDirInstantly({ listingIds: [id], button: btn });
       });
     }
+    var enrichBtn = document.getElementById('dirEnrichContactsBtn');
+    if (enrichBtn) {
+      enrichBtn.addEventListener('click', function () {
+        void enrichContacts(selectedListingIds());
+      });
+    }
+    var editEnrichBtn = document.getElementById('dirEditEnrichContacts');
+    if (editEnrichBtn) {
+      editEnrichBtn.addEventListener('click', function () {
+        var id = editForm && editForm.querySelector('[name="id"]')
+          ? editForm.querySelector('[name="id"]').value
+          : '';
+        if (!id) {
+          setEnrichBanner('Open a listing first.', false);
+          return;
+        }
+        void enrichContacts([id], { force: true });
+      });
+    }
     var pullBtn = document.getElementById('dirPullReviewsBtn');
     if (pullBtn) {
       pullBtn.addEventListener('click', function () {
@@ -2350,6 +2571,15 @@
       if (openBtn) {
         e.preventDefault();
         openEdit(openBtn.getAttribute('data-id'));
+        return;
+      }
+      var enrichOne = e.target.closest('.js-dir-enrich');
+      if (enrichOne) {
+        e.preventDefault();
+        if (enrichOne.disabled) return;
+        var enrichId = enrichOne.getAttribute('data-id');
+        setRowEnrichUi(enrichId, 'starting', 'Launching contact enrich for this business…');
+        void enrichContacts([enrichId], { force: true });
         return;
       }
       var scrapeOne = e.target.closest('.js-dir-scrape');
