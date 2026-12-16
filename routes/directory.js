@@ -26,6 +26,12 @@ const directoryWebsiteEnrich = require('../services/directoryWebsiteEnrich');
 const ghlClient = require('../services/ghlClient');
 const instantlyClient = require('../services/instantlyClient');
 const networkNotify = require('../services/networkNotify');
+const {
+  setLeadKeys: setQualifyLeadKeys,
+  runFill: runQualifyFill,
+  isRunning: isQualifyRunning,
+  MAX_LEADS: QUALIFY_MAX_LEADS,
+} = require('../services/signalQualifierJob');
 
 /** Cap per request — Outscraper is ~$0.08/business after free tier. */
 const SCRAPE_REVIEWS_MAX = Math.min(
@@ -943,6 +949,108 @@ router.post('/listings/remove-bulk', async (req, res) => {
     });
   } catch (e) {
     return res.status(400).json({ success: false, error: e.message || 'Bulk remove failed' });
+  }
+});
+
+/**
+ * Send checked Directory listings into Signal Qualifier (linked pipeline leads).
+ * Body: { listingIds: string[], fill?: boolean }
+ * Loads lead keys onto the Qualify board and optionally starts Fill Signals.
+ * Registered before /listings/:id so "qualify" is not captured as an id.
+ */
+router.post('/listings/qualify', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const wid = String(req.workspaceId || '');
+    if (isQualifyRunning(wid)) {
+      return res.status(409).json({
+        success: false,
+        error: 'Signal Qualifier is already filling. Stop it on /qualify, then try again.',
+      });
+    }
+    const body = req.body || {};
+    const rawIds = Array.isArray(body.listingIds)
+      ? body.listingIds
+      : Array.isArray(body.ids)
+        ? body.ids
+        : String(body.listingIds || body.ids || '')
+            .split(/[\n,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+    const listingIds = [...new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))];
+    if (!listingIds.length) {
+      return res.status(400).json({ success: false, error: 'Select at least one listing.' });
+    }
+
+    const bundle = await directoryStore.load(wid);
+    const byId = (bundle && bundle.listings) || {};
+    const leadKeys = [];
+    const missingLead = [];
+    const missingListing = [];
+    for (const id of listingIds) {
+      const row = byId[id];
+      if (!row) {
+        missingListing.push(id);
+        continue;
+      }
+      const key = String(row.leadKey || '').trim();
+      if (!key) {
+        missingLead.push(id);
+        continue;
+      }
+      leadKeys.push(key);
+    }
+    const uniqueKeys = [...new Set(leadKeys)];
+    if (!uniqueKeys.length) {
+      return res.status(400).json({
+        success: false,
+        error: 'None of the selected listings have a linked pipeline lead to qualify.',
+        missingLead: missingLead.length,
+        missingListing: missingListing.length,
+      });
+    }
+
+    const truncated = uniqueKeys.length > QUALIFY_MAX_LEADS;
+    await setQualifyLeadKeys(wid, uniqueKeys, {
+      sourceLabel: 'Directory selection',
+    });
+
+    let fill = null;
+    const wantFill = body.fill === true || body.fill === '1' || body.fill === 'true';
+    if (wantFill) {
+      try {
+        fill = await runQualifyFill(wid);
+      } catch (err) {
+        return res.status(err && (err.code === 'NO_LEADS' || err.code === 'NO_CRITERIA') ? 400 : 500).json({
+          success: false,
+          error: err && err.message ? err.message : 'Loaded into Qualify, but Fill Signals could not start.',
+          loaded: Math.min(uniqueKeys.length, QUALIFY_MAX_LEADS),
+          requested: uniqueKeys.length,
+          truncated,
+          redirect: '/qualify',
+          loadedOnly: true,
+        });
+      }
+    }
+
+    return res.json({
+      success: true,
+      loaded: Math.min(uniqueKeys.length, QUALIFY_MAX_LEADS),
+      requested: uniqueKeys.length,
+      selected: listingIds.length,
+      missingLead: missingLead.length,
+      missingListing: missingListing.length,
+      truncated,
+      maxLeads: QUALIFY_MAX_LEADS,
+      fill: fill || null,
+      redirect: '/qualify',
+    });
+  } catch (e) {
+    const status = e && e.code === 'NO_LEADS' ? 400 : 400;
+    return res.status(status).json({
+      success: false,
+      error: (e && e.message) || 'Could not send listings to Signal Qualifier.',
+    });
   }
 });
 

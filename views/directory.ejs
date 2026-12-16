@@ -174,6 +174,7 @@
           <button type="button" id="dirSyncGhlBtn" class="btn-pill border border-orange-500/50 text-orange-800 dark:text-orange-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send the checked listings to GoHighLevel with listing details and contacts" data-idle-label="Sync to GHL">Sync to GHL</button>
           <button type="button" id="dirSyncInstantlyBtn" class="btn-pill border border-sky-500/50 text-sky-800 dark:text-sky-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Choose or create an Instantly campaign and/or list, then push selected listings — or all if none are checked" data-idle-label="Send to Instantly">Send to Instantly</button>
           <button type="button" id="dirEnrichContactsBtn" class="btn-pill border border-violet-500/50 text-violet-800 dark:text-violet-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Uses Workspace → Integrations (Outscraper / BetterContact / MoltSets). If phone exists, hunts emails. If domain/website is missing, finds it from business name + address via Outscraper Maps. Checked listings only (up to 2000). Skips rows that already have an email." data-idle-label="Enrich contacts">Enrich contacts</button>
+          <button type="button" id="dirQualifyBtn" class="btn-pill border border-lime-500/50 text-lime-900 dark:text-lime-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Send checked listings’ linked pipeline leads into Signal Qualifier (reviews, ads, BuiltWith, website live). Max 100 per run." data-idle-label="Qualify">Qualify</button>
           <button type="button" id="dirScrapeWebsitesBtn" class="btn-pill border border-emerald-500/50 text-emerald-800 dark:text-emerald-200 px-3 py-2 text-[10px] font-black uppercase tracking-widest" title="Chrome extension opens each selected business website (~8 tabs at a time), checks Contact/About/Team pages, and fills missing emails/phones. Needs AdHello Chrome extension v1.9.19+. Up to 2000 selected." data-idle-label="Scrape websites">Scrape websites</button>
           <button type="button" id="dirPullReviewsBtn" class="btn-pill btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest" title="Outscraper pulls ~25 Google reviews per business (~$0.08 after free tier)">Pull reviews</button>
         </div>
@@ -181,6 +182,7 @@
       <p id="dirGhlSyncBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-800 dark:text-orange-200" role="status" aria-live="assertive"></p>
       <p id="dirInstantlyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-200" role="status" aria-live="assertive"></p>
       <p id="dirEnrichBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-800 dark:text-violet-200" role="status" aria-live="assertive"></p>
+      <p id="dirQualifyBanner" class="hidden mx-5 sm:mx-6 mt-3 rounded-xl border border-lime-400/50 bg-lime-500/10 px-3 py-2 text-sm font-semibold text-lime-900 dark:text-lime-200" role="status" aria-live="assertive"></p>
       <div class="px-5 sm:px-6 py-3 border-b border-brand-border/30 dark:border-white/10">
         <label class="block">
           <span class="sr-only">Search listings</span>
@@ -4223,6 +4225,72 @@
     if (enrichBtn) {
       enrichBtn.addEventListener('click', function () {
         void enrichContacts(selectedListingIds());
+      });
+    }
+    function setQualifyBanner(message, ok) {
+      var banner = document.getElementById('dirQualifyBanner');
+      if (banner) {
+        banner.textContent = message || '';
+        banner.classList.toggle('hidden', !message);
+        banner.className = 'mx-5 sm:mx-6 mt-3 rounded-xl border px-3 py-2 text-sm font-semibold ' + (ok === false
+          ? 'border-rose-400/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+          : 'border-lime-400/50 bg-lime-500/10 text-lime-900 dark:text-lime-200') + (message ? '' : ' hidden');
+      }
+      if (message) say(message, ok !== false);
+    }
+    function runQualifySelected(ids) {
+      var listingIds = (ids || []).map(String).filter(Boolean);
+      if (!listingIds.length) {
+        setQualifyBanner('Select at least one listing to send to Signal Qualifier.', false);
+        return Promise.resolve();
+      }
+      var maxHint = 100;
+      var msg =
+        'Send ' + listingIds.length + ' listing' + (listingIds.length === 1 ? '' : 's') +
+        ' into Signal Qualifier?\n\n' +
+        'Linked pipeline leads load onto the Qualify board' +
+        (listingIds.length > maxHint ? ' (first ' + maxHint + ')' : '') +
+        ' and Fill Signals starts for the selected criteria.';
+      if (!window.confirm(msg)) return Promise.resolve();
+      var btn = document.getElementById('dirQualifyBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Launching…';
+      }
+      setQualifyBanner('Loading ' + listingIds.length + ' listing' + (listingIds.length === 1 ? '' : 's') + ' into Signal Qualifier…');
+      return postJson('/directory/listings/qualify', { listingIds: listingIds, fill: true })
+        .then(function (data) {
+          var loaded = data && data.loaded != null ? data.loaded : 0;
+          var note = 'Loaded ' + loaded + ' lead' + (loaded === 1 ? '' : 's') + ' into Signal Qualifier';
+          if (data && data.truncated) note += ' (capped at ' + (data.maxLeads || maxHint) + ')';
+          if (data && data.missingLead) note += '. ' + data.missingLead + ' had no linked pipeline lead';
+          note += '. Opening Qualify…';
+          setQualifyBanner(note, true);
+          var dest = (data && data.redirect) || '/qualify';
+          window.location.href = dest;
+        })
+        .catch(function (err) {
+          if (err && err.data && err.data.redirect && err.data.loadedOnly) {
+            setQualifyBanner(
+              (err.message || 'Fill could not start') + ' — opening Qualify with loaded leads…',
+              false
+            );
+            window.location.href = err.data.redirect;
+            return;
+          }
+          setQualifyBanner((err && err.message) || 'Could not send listings to Signal Qualifier.', false);
+        })
+        .finally(function () {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = btn.getAttribute('data-idle-label') || 'Qualify';
+          }
+        });
+    }
+    var qualifyBtn = document.getElementById('dirQualifyBtn');
+    if (qualifyBtn) {
+      qualifyBtn.addEventListener('click', function () {
+        void runQualifySelected(selectedListingIds());
       });
     }
     var findContactsBtn = document.getElementById('dirFindContactsBtn');

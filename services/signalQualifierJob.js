@@ -305,6 +305,33 @@ async function setFolder(workspaceId, folderKey) {
   return saveBoard(workspaceId, board);
 }
 
+/**
+ * Load an explicit lead-key list onto the Signal Qualifier board
+ * (e.g. Directory selection). Clears folder binding so the board is
+ * driven by leadKeys alone.
+ */
+async function setLeadKeys(workspaceId, leadKeys, opts = {}) {
+  const board = healStaleJob(await loadBoard(workspaceId), workspaceId);
+  const keys = [
+    ...new Set(
+      (Array.isArray(leadKeys) ? leadKeys : [])
+        .map((k) => String(k || '').trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, MAX_LEADS);
+  if (!keys.length) {
+    const err = new Error('Select at least one lead with a linked pipeline record.');
+    err.code = 'NO_LEADS';
+    throw err;
+  }
+  board.folderKey = '';
+  board.folderName = String(opts.sourceLabel || 'Directory selection').slice(0, 120);
+  board.leadKeys = keys;
+  board.cells = {};
+  board.job = emptyJob();
+  return saveBoard(workspaceId, board);
+}
+
 module.exports = {
   runFill,
   cancelFill,
@@ -314,6 +341,8 @@ module.exports = {
   loadBoardLive,
   setCriteria,
   setFolder,
+  setLeadKeys,
   loadFolderLeads,
   PACE_MS,
+  MAX_LEADS,
 };
