@@ -85,11 +85,17 @@ describe('Directory background status for notifications', () => {
     const api = fs.readFileSync(path.join(__dirname, '../routes/api.js'), 'utf8');
     const nav = fs.readFileSync(path.join(__dirname, '../public/js/nav-notifications.js'), 'utf8');
     const dirRoutes = fs.readFileSync(path.join(__dirname, '../routes/directory.js'), 'utf8');
+    const dirView = fs.readFileSync(path.join(__dirname, '../views/directory.ejs'), 'utf8');
     assert.match(api, /directoryJobs/);
     assert.match(api, /listActiveDirectoryJobs/);
     assert.match(nav, /buildDirectoryJobsBellHtml/);
     assert.match(nav, /hasDirectoryJobsRunning/);
     assert.match(nav, /lastDirectoryJobs/);
+    assert.match(nav, /shouldKeepStatusPolling/);
+    assert.match(nav, /window\.refreshNavStatus/);
+    assert.match(nav, /scheduleStatusPoll/);
+    assert.match(dirView, /function kickNavStatus/);
+    assert.match(dirView, /kickNavStatus\(\)/);
     assert.match(dirRoutes, /enrich-contacts\/active\.json/);
     assert.match(dirRoutes, /registerEnrichActiveGetter/);
     assert.match(dirRoutes, /logDirectoryJobFinished/);
