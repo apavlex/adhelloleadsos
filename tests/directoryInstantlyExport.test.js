@@ -17,6 +17,7 @@ const {
   defaultListName,
   exportListingsToInstantly,
   listingToInstantlyLead,
+  sumResults,
 } = require('../services/directoryInstantlyExport');
 
 const WID = 'ws_directory_instantly';
@@ -215,5 +216,23 @@ describe('directory Instantly export', () => {
     assert.ok(result.uploaded >= 1 || result.sent >= 1);
     const stamped = (await directoryStore.load(WID)).listings[listingId];
     assert.equal(stamped.instantlyCampaignId, 'camp-dir-1');
+  });
+
+  it('sums Instantly uploads across campaign+list but does not double-count skips', () => {
+    const totals = sumResults([
+      { uploaded: 1200, skippedNoEmail: 388, skippedIncomplete: 10, sent: 1200 },
+      { uploaded: 1534, skippedNoEmail: 388, skippedIncomplete: 12, sent: 1534 },
+    ]);
+    assert.equal(totals.uploaded, 2734);
+    assert.equal(totals.skippedNoEmail, 388);
+    assert.equal(totals.skippedIncomplete, 12);
+  });
+
+  it('directory Instantly summary copy counts Instantly contacts, not listings', () => {
+    const view = fs.readFileSync(path.join(__dirname, '../views/directory.ejs'), 'utf8');
+    assert.match(view, /Uploaded ' \+\s*\n?\s*uploaded/);
+    assert.match(view, /Instantly contact/);
+    assert.match(view, /Campaign and list each get a copy/);
+    assert.doesNotMatch(view, /Sent ' \+ uploaded \+ ' of ' \+ considered \+ ' listing/);
   });
 });

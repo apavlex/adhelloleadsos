@@ -104,8 +104,9 @@ function sumResults(parts) {
     skippedNoEmail: 0,
     skippedIncomplete: 0,
   };
-  for (const part of parts) {
-    if (!part) continue;
+  const present = (Array.isArray(parts) ? parts : []).filter(Boolean);
+  for (const part of present) {
+    // Dual campaign+list intentionally uploads twice — sum Instantly row counts.
     out.uploaded += Number(part.uploaded) || 0;
     out.duplicated += Number(part.duplicated) || 0;
     out.skippedByInstantly += Number(part.skippedByInstantly) || 0;
@@ -113,8 +114,16 @@ function sumResults(parts) {
     out.inBlocklist += Number(part.inBlocklist) || 0;
     out.sent += Number(part.sent) || 0;
     out.payloadsSent += Number(part.payloadsSent) || 0;
-    out.skippedNoEmail += Number(part.skippedNoEmail) || 0;
-    out.skippedIncomplete += Number(part.skippedIncomplete) || 0;
+  }
+  // Skip reasons come from the same listing set on each destination — take the
+  // max so dual campaign+list does not double-count "388 skipped".
+  if (present.length) {
+    out.skippedNoEmail = Math.max(
+      ...present.map((part) => Number(part.skippedNoEmail) || 0),
+    );
+    out.skippedIncomplete = Math.max(
+      ...present.map((part) => Number(part.skippedIncomplete) || 0),
+    );
   }
   return out;
 }
@@ -329,4 +338,5 @@ module.exports = {
   defaultCampaignName,
   listingToInstantlyLead,
   exportListingsToInstantly,
+  sumResults,
 };
