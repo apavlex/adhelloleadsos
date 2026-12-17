@@ -2939,6 +2939,44 @@
     window.markAllNotificationsReviewed = markAllNotificationsReviewed;
     window.clearOsNotifications = clearOsNotifications;
 
+    /** Adaptive poll: paused when idle (1.0.871), resumes while Directory enrich/sync
+     *  (or other server work) is active so the bell badge/ring stay live. */
+    let statusPollTimer = null;
+    const STATUS_POLL_ACTIVE_MS = 4000;
+
+    function clearStatusPollTimer() {
+      if (statusPollTimer) {
+        clearTimeout(statusPollTimer);
+        statusPollTimer = null;
+      }
+    }
+
+    function scheduleStatusPoll(delayMs) {
+      clearStatusPollTimer();
+      const ms = Math.max(1000, Number(delayMs) || STATUS_POLL_ACTIVE_MS);
+      statusPollTimer = setTimeout(function () {
+        statusPollTimer = null;
+        void pollStatus();
+      }, ms);
+    }
+
+    function shouldKeepStatusPolling(data) {
+      if (data && data.isProcessing) return true;
+      if (data && data.autoOutreach && data.autoOutreach.active) return true;
+      if (Array.isArray(data && data.directoryJobs) && data.directoryJobs.length) return true;
+      try {
+        if (typeof getIsSearching === 'function' && getIsSearching()) return true;
+      } catch (_) {
+        /* ignore */
+      }
+      try {
+        if (typeof clientNavbarWorkActive === 'function' && clientNavbarWorkActive()) return true;
+      } catch (_) {
+        /* ignore */
+      }
+      return hasDirectoryJobsRunning();
+    }
+
     const pollStatus = async function () {
       try {
         const res = await fetch('/api/status');
@@ -3123,13 +3161,32 @@
             renderRecentIntoList(notificationList, null, autoOutreachHtml);
           });
         }
+        if (shouldKeepStatusPolling(data)) {
+          scheduleStatusPoll(STATUS_POLL_ACTIVE_MS);
+        } else {
+          clearStatusPollTimer();
+        }
       } catch (err) {
         console.warn('[STATUS-POLL] Failed to fetch status:', err);
+        // Soft retry only while we already believe work is active — avoid
+        // spinning forever if /api/status is down on an idle tab.
+        if (shouldKeepStatusPolling(null)) {
+          scheduleStatusPoll(STATUS_POLL_ACTIVE_MS * 2);
+        } else {
+          clearStatusPollTimer();
+        }
       }
     };
 
-    // Paused: /api/status every 5s ran on every open tab. One read on load
-    // still shows a search that is already running. GHL sync stays on the server.
+    // Idle tabs stay quiet. While Directory enrich/sync (or a search) is active,
+    // poll every few seconds so the bell badge/ring track progress after login.
+    window.refreshNavStatus = function refreshNavStatus() {
+      clearStatusPollTimer();
+      return pollStatus();
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) void pollStatus();
+    });
     pollStatus();
     loadRecentBellNotifications(true);
 

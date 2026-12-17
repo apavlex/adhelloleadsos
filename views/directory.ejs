@@ -1050,6 +1050,12 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
+    /** Wake the nav bell poll so Directory enrich/sync shows while this page is open. */
+    function kickNavStatus() {
+      try {
+        if (typeof window.refreshNavStatus === 'function') void window.refreshNavStatus();
+      } catch (_) { /* ignore */ }
+    }
     async function postJson(url, body) {
       var res = await fetch(url, {
         method: 'POST',
@@ -2890,6 +2896,7 @@
           markRowsEnriching(listingIds, 'working', 'Hunting emails and phones…');
           if (data.job) applyEnrichJobProgress(data.job, listingIds);
           setBusy(true, 'Enriching…');
+          kickNavStatus();
           return new Promise(function (resolve, reject) {
             var tries = 0;
             function poll() {
@@ -2910,6 +2917,7 @@
                   setEnrichBanner('Enriching contacts… ' + (job.done || 0) + ' of ' + (job.total || listingIds.length));
                   if (job.status === 'running') {
                     if (tries > maxPollTries) throw new Error('Contact enrich is taking too long — refresh Directory later.');
+                    if (tries === 1 || tries % 4 === 0) kickNavStatus();
                     setTimeout(poll, 1500);
                     return;
                   }
@@ -3742,6 +3750,7 @@
           var jobId = data && data.jobId;
           if (!jobId && data && data.job && data.job.id) jobId = data.job.id;
           if (!jobId) throw new Error((data && data.error) || 'Could not start GHL sync');
+          kickNavStatus();
           if (data.job) setGhlSyncProgress(data.job.done || 0, data.job.total || listingIds.length, '(safe to close this tab)');
           return pollGhlSyncJob(jobId, listingIds);
         })
@@ -4211,6 +4220,7 @@
           var jobId = data && data.jobId;
           if (!jobId && data && data.job && data.job.id) jobId = data.job.id;
           if (!jobId) throw new Error((data && data.error) || 'Could not start Instantly sync');
+          kickNavStatus();
           if (data.job) setInstantlyProgress(data.job.done || 0, data.job.total || total, instantlyJobDestLabel(data.job));
           return pollInstantlySyncJob(jobId, listingIds);
         })
