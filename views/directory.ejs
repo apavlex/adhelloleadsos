@@ -3925,7 +3925,24 @@
       var considered = totals.considered || 0;
       var skipped = (totals.skippedNoEmail || 0) + (totals.skippedIncomplete || 0);
       var duped = totals.duplicated || 0;
-      var msg = 'Sent ' + uploaded + ' of ' + considered + ' listing' + (considered === 1 ? '' : 's') + ' to ' + dest + '.';
+      var dual = !!(totals.campaignId || totals.campaignName) && !!(totals.listId || totals.listName);
+      // uploaded = Instantly contact rows (emails), not Directory listings — and dual
+      // campaign+list uploads each contact twice, so the first number can exceed listings.
+      var msg =
+        'Uploaded ' +
+        uploaded +
+        ' Instantly contact' +
+        (uploaded === 1 ? '' : 's') +
+        ' from ' +
+        considered +
+        ' listing' +
+        (considered === 1 ? '' : 's') +
+        ' to ' +
+        dest +
+        '.';
+      if (dual) {
+        msg += ' Campaign and list each get a copy, so Instantly contacts can exceed the listing total.';
+      }
       if (duped) msg += ' ' + duped + ' already there.';
       if (skipped) msg += ' ' + skipped + ' skipped (campaigns need email; lists need email or a name).';
       return { msg: msg, ok: uploaded > 0 || considered === 0 };
