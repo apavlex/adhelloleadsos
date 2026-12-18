@@ -151,6 +151,18 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-18 — MCP Marketing designs + GHL media sync (1.0.950)
+
+### What
+- MCP tools: `save_marketing_design`, `list_marketing_designs`, `get_marketing_design`, `delete_marketing_design`, `list_ghl_media_folders`, `sync_marketing_design_to_ghl`.
+- Designs persist under workspace creative disk + KV `mkt_design:{wid}:{id}`.
+- GHL sync uses Media Storage (`/medias/folder`, `/medias/upload-file`); default folder `AdHello Designs`. Needs `medias.write`.
+- MCP manifest version **1.12.0**. Lob send + AI image gen still UI-only.
+
+### Key files
+- `services/marketingDesignStorage.js`, `services/ghlMedia.js`, `services/mcp/mcpMarketing.js`
+- `tests/mcpMarketingSocialSops.test.js`, `tests/ghlMedia.test.js`
+
 ## 2026-12-18 — Shared Lob + Instantly (1.0.949)
 
 ### What

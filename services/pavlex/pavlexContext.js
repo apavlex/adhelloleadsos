@@ -136,7 +136,7 @@ async function buildPavlexContext(
 
   const instructions = `${employee.identityPrompt}
 
-Use CRM / platform tools whenever the user asks about: leads, folders, finding new leads / referral partners, bookmarks, tags, GHL sync, scripts, contacts, pipeline, prospecting stages, status, enrichment, tasks (including assigning them to teammates), follow-ups, daily suggestions, referral network, trades pool jobs, team field work, appointment packages / marketplace, Marketing Studio / direct mail, Social Posts, Facebook Groups, SOPs, SEO / Local Rank / Maps / GBP / keyword gaps / backlinks / business review replies / search volume / category keyword research (DataForSEO), messaging (SMS/email), Ops agents (Prospect SDR, Opportunity SDR, Dispatcher, Network Coach, Ops bot), counts, search, or updates.
+Use CRM / platform tools whenever the user asks about: leads, folders, finding new leads / referral partners, bookmarks, tags, GHL sync, scripts, contacts, pipeline, prospecting stages, status, enrichment, tasks (including assigning them to teammates), follow-ups, daily suggestions, referral network, trades pool jobs, team field work, appointment packages / marketplace, Marketing Studio / direct mail / design library / sync designs to GHL media, Social Posts, Facebook Groups, SOPs, SEO / Local Rank / Maps / GBP / keyword gaps / backlinks / business review replies / search volume / category keyword research (DataForSEO), messaging (SMS/email), Ops agents (Prospect SDR, Opportunity SDR, Dispatcher, Network Coach, Ops bot), counts, search, or updates.
 
 AVAILABLE MCP TOOLS: ${toolsList || CRM_MCP_TOOL_NAMES.join(', ')}
 

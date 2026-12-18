@@ -1,6 +1,6 @@
 /**
  * Marketing Studio (Direct Mail) tools for MCP clients and in-app Alex:
- * status, brand kit, playbooks, and the direct-mail lead queue.
+ * status, brand kit, playbooks, direct-mail queue, design library, and GHL media sync.
  * Physical Lob sends and AI image generation stay in the Marketing Studio UI.
  */
 const { z } = require('zod/v3');
@@ -19,6 +19,9 @@ const {
 const { DM_PLATFORMS } = require('../dmPlatforms');
 const brandKitLogo = require('../brandKitLogo');
 const notify = require('../networkNotify');
+const marketingDesignStorage = require('../marketingDesignStorage');
+const ghlMedia = require('../ghlMedia');
+const ghlClient = require('../ghlClient');
 
 function toolError(message, code = 'MARKETING_ERROR') {
   const err = new Error(message);
@@ -83,8 +86,10 @@ async function getMarketingStudioStatus(ctx) {
       aspect_ratio: (p && p.aspectRatio) || null,
     })),
     note:
-      'Physical postcard/letter sends and AI image generation run in Marketing Studio UI (/direct-mail). Use queue tools to stage leads here.',
+      'Save designs with save_marketing_design, list with list_marketing_designs, sync to GHL Media Library with sync_marketing_design_to_ghl. Physical postcard/letter sends and AI image generation stay in /direct-mail UI.',
     marketing_studio_page: pageUrl(ctx),
+    designs_folder: 'workspace creative library (disk + metadata)',
+    ghl_designs_folder: ghlMedia.DEFAULT_FOLDER_NAME,
   };
 }
 
@@ -191,6 +196,185 @@ async function updateMarketingBrandKit(ctx, input) {
   };
 }
 
+async function listMarketingDesigns(ctx, input) {
+  const rows = await marketingDesignStorage.listDesigns(ctx.workspaceId, { limit: input.limit });
+  return {
+    count: rows.length,
+    designs: rows.map((d) => marketingDesignStorage.toPublicDesign(d, ctx.baseUrl)),
+    marketing_studio_page: pageUrl(ctx),
+  };
+}
+
+async function getMarketingDesign(ctx, input) {
+  const doc = await marketingDesignStorage.getDesign(ctx.workspaceId, input.design_id);
+  if (!doc) throw toolError('Design not found.', 'NOT_FOUND');
+  return {
+    design: marketingDesignStorage.toPublicDesign(doc, ctx.baseUrl),
+    marketing_studio_page: pageUrl(ctx),
+  };
+}
+
+async function saveMarketingDesign(ctx, input) {
+  await requireEditor(ctx);
+  if (!input.image_url && !input.image_base64) {
+    throw toolError('Pass image_url or image_base64.', 'INVALID_ARGUMENTS');
+  }
+  try {
+    const doc = await marketingDesignStorage.saveDesign(ctx.workspaceId, {
+      imageUrl: input.image_url,
+      imageBase64: input.image_base64,
+      mimeType: input.mime_type,
+      fileName: input.file_name,
+      label: input.label,
+      platform: input.platform,
+      slot: input.slot,
+      userEmail: ctx.userEmail,
+    });
+    return {
+      message: 'Design saved to the workspace Marketing Studio library.',
+      design: marketingDesignStorage.toPublicDesign(doc, ctx.baseUrl),
+      marketing_studio_page: pageUrl(ctx),
+    };
+  } catch (err) {
+    throw toolError((err && err.message) || 'Could not save design.', 'SAVE_FAILED');
+  }
+}
+
+async function deleteMarketingDesign(ctx, input) {
+  await requireEditor(ctx);
+  const result = await marketingDesignStorage.deleteDesign(ctx.workspaceId, input.design_id);
+  if (!result.deleted) throw toolError('Design not found.', 'NOT_FOUND');
+  return {
+    message: 'Design deleted from the workspace library.',
+    design_id: input.design_id,
+    marketing_studio_page: pageUrl(ctx),
+  };
+}
+
+async function listGhlMediaFolders(ctx, input) {
+  const env = await workspaceIntegrations.getResolvedIntegrationEnv(ctx.workspaceId);
+  if (!ghlClient.isConfigured(env)) {
+    throw toolError(
+      'GHL is not connected. Add API key + location ID under Workspace → Integrations.',
+      'GHL_NOT_CONNECTED',
+    );
+  }
+  try {
+    const folders = await ghlMedia.listMediaFiles(env, {
+      type: 'folder',
+      parentId: input.parent_id || undefined,
+      query: input.query || undefined,
+      limit: input.limit || 50,
+    });
+    return {
+      count: folders.length,
+      folders: folders.map((f) => ({
+        id: String(f.id || f._id || ''),
+        name: String(f.name || f.fileName || ''),
+        parent_id: f.parentId || f.parent_id || null,
+        type: f.type || 'folder',
+      })),
+      default_designs_folder: ghlMedia.DEFAULT_FOLDER_NAME,
+    };
+  } catch (err) {
+    throw toolError((err && err.message) || 'Could not list GHL media folders.', 'GHL_ERROR');
+  }
+}
+
+async function syncMarketingDesignToGhl(ctx, input) {
+  await requireEditor(ctx);
+  const env = await workspaceIntegrations.getResolvedIntegrationEnv(ctx.workspaceId);
+  if (!ghlClient.isConfigured(env)) {
+    throw toolError(
+      'GHL is not connected. Add API key + location ID under Workspace → Integrations.',
+      'GHL_NOT_CONNECTED',
+    );
+  }
+
+  let doc = null;
+  let buffer = null;
+  let mimeType = 'image/jpeg';
+  let fileName = String(input.file_name || '').trim();
+  let absoluteUrl = '';
+
+  if (input.design_id) {
+    try {
+      const loaded = await marketingDesignStorage.loadDesignBuffer(ctx.workspaceId, input.design_id);
+      doc = loaded.doc;
+      buffer = loaded.buffer;
+      mimeType = loaded.contentType || doc.mimeType || mimeType;
+      if (!fileName) fileName = doc.fileName || doc.filename || `AdHello_${doc.id}.jpg`;
+      absoluteUrl = marketingDesignStorage.toPublicDesign(doc, ctx.baseUrl).image_absolute_url;
+    } catch (err) {
+      throw toolError((err && err.message) || 'Design not found.', 'NOT_FOUND');
+    }
+  } else if (input.image_url || input.image_base64) {
+    try {
+      const resolved = await marketingDesignStorage.resolveImageBuffer(ctx.workspaceId, {
+        imageUrl: input.image_url,
+        imageBase64: input.image_base64,
+        mimeType: input.mime_type,
+      });
+      buffer = resolved.buffer;
+      mimeType = resolved.contentType;
+      if (!fileName) {
+        fileName = input.file_name || `AdHello_Design_${Date.now()}.${resolved.ext || 'jpg'}`;
+      }
+      if (input.image_url && /^https?:\/\//i.test(String(input.image_url))) {
+        absoluteUrl = String(input.image_url).trim();
+      }
+    } catch (err) {
+      throw toolError((err && err.message) || 'Could not load image.', 'INVALID_ARGUMENTS');
+    }
+  } else {
+    throw toolError('Pass design_id, or image_url / image_base64.', 'INVALID_ARGUMENTS');
+  }
+
+  const folderName = String(input.folder_name || ghlMedia.DEFAULT_FOLDER_NAME).trim() || ghlMedia.DEFAULT_FOLDER_NAME;
+  let folderId = String(input.folder_id || '').trim();
+  let folderCreated = false;
+  try {
+    if (!folderId) {
+      const folder = await ghlMedia.findOrCreateMediaFolder(env, folderName);
+      folderId = folder.id;
+      folderCreated = folder.created;
+    }
+    const preferHosted = Boolean(input.use_hosted_url && absoluteUrl && /^https?:\/\//i.test(absoluteUrl));
+    const uploaded = await ghlMedia.uploadMediaFile(env, {
+      buffer: preferHosted ? null : buffer,
+      mimeType,
+      fileName,
+      parentId: folderId,
+      fileUrl: preferHosted ? absoluteUrl : undefined,
+      hosted: preferHosted,
+    });
+    if (doc && doc.id) {
+      doc = await marketingDesignStorage.patchDesignGhl(ctx.workspaceId, doc.id, {
+        fileId: uploaded.fileId,
+        url: uploaded.url,
+        folderId,
+        folderName,
+      });
+    }
+    return {
+      message: `Synced design to GHL Media Library folder "${folderName}".`,
+      ghl: {
+        file_id: uploaded.fileId,
+        url: uploaded.url,
+        folder_id: folderId,
+        folder_name: folderName,
+        folder_created: folderCreated,
+      },
+      design: doc ? marketingDesignStorage.toPublicDesign(doc, ctx.baseUrl) : null,
+      note:
+        'File lands in the GHL sub-account Media Storage (drive). Token needs medias.write. Open Media Storage in that location to confirm.',
+      marketing_studio_page: pageUrl(ctx),
+    };
+  } catch (err) {
+    throw toolError((err && err.message) || 'GHL sync failed.', 'GHL_ERROR');
+  }
+}
+
 const MARKETING_TOOLS = [
   {
     name: 'get_marketing_studio_status',
@@ -259,6 +443,90 @@ const MARKETING_TOOLS = [
     }),
     run: updateMarketingBrandKit,
   },
+  {
+    name: 'list_marketing_designs',
+    description:
+      'List designs saved in this workspace Marketing Studio library (uploaded/saved creatives).',
+    schema: z.object({
+      limit: z.number().int().min(1).max(100).optional(),
+    }),
+    run: listMarketingDesigns,
+  },
+  {
+    name: 'get_marketing_design',
+    description: 'Get one saved Marketing Studio design by design_id (URL, platform, GHL sync state).',
+    schema: z.object({
+      design_id: z.string().min(1),
+    }),
+    run: getMarketingDesign,
+  },
+  {
+    name: 'save_marketing_design',
+    description:
+      'Save an image into the workspace Marketing Studio design library (creative folder). ' +
+      'Pass image_url (http(s) or /uploads/creative/…) or image_base64. Viewers cannot save.',
+    schema: z.object({
+      image_url: z.string().min(1).optional().describe('Public or workspace creative URL.'),
+      image_base64: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('Raw or data-URL base64 image bytes (max ~12 MB decoded).'),
+      mime_type: z.string().max(80).optional(),
+      file_name: z.string().max(120).optional(),
+      label: z.string().max(160).optional().describe('Friendly name shown in the library.'),
+      platform: z
+        .string()
+        .max(64)
+        .optional()
+        .describe('Format id from get_marketing_studio_status (postcard, instagram_feed, …).'),
+      slot: z.enum(['front', 'back']).optional(),
+    }),
+    run: saveMarketingDesign,
+  },
+  {
+    name: 'delete_marketing_design',
+    description: 'Delete a design from the workspace Marketing Studio library (file + metadata).',
+    schema: z.object({
+      design_id: z.string().min(1),
+    }),
+    run: deleteMarketingDesign,
+  },
+  {
+    name: 'list_ghl_media_folders',
+    description:
+      'List folders in the connected GHL sub-account Media Storage (drive). Needs medias.readonly.',
+    schema: z.object({
+      parent_id: z.string().optional().describe('Parent folder id; omit for root.'),
+      query: z.string().max(120).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    }),
+    run: listGhlMediaFolders,
+  },
+  {
+    name: 'sync_marketing_design_to_ghl',
+    description:
+      'Upload a Marketing Studio design (or image_url / image_base64) into the GHL sub-account Media Storage folder. ' +
+      `Creates "${ghlMedia.DEFAULT_FOLDER_NAME}" by default. Needs medias.write on the location token.`,
+    schema: z.object({
+      design_id: z.string().min(1).optional().describe('Saved design from list_marketing_designs / save_marketing_design.'),
+      image_url: z.string().min(1).optional(),
+      image_base64: z.string().min(1).optional(),
+      mime_type: z.string().max(80).optional(),
+      file_name: z.string().max(120).optional(),
+      folder_name: z
+        .string()
+        .max(120)
+        .optional()
+        .describe(`GHL Media folder name (default ${ghlMedia.DEFAULT_FOLDER_NAME}).`),
+      folder_id: z.string().optional().describe('Existing GHL media folder id (skips find/create).'),
+      use_hosted_url: z
+        .boolean()
+        .optional()
+        .describe('If true and image has a public http(s) URL, ask GHL to pull it (hosted=true). Default uploads bytes.'),
+    }),
+    run: syncMarketingDesignToGhl,
+  },
 ];
 
 const BY_NAME = Object.fromEntries(MARKETING_TOOLS.map((t) => [t.name, t]));
@@ -291,8 +559,11 @@ module.exports = {
     'get_direct_mail_playbook',
     'suggest_direct_mail_playbook',
     'list_direct_mail_queue',
+    'list_marketing_designs',
+    'get_marketing_design',
+    'list_ghl_media_folders',
   ],
-  DESTRUCTIVE_MARKETING_TOOLS: ['remove_leads_from_direct_mail_queue'],
+  DESTRUCTIVE_MARKETING_TOOLS: ['remove_leads_from_direct_mail_queue', 'delete_marketing_design'],
   executeMarketingTool,
   openAiFunctionTools,
 };
