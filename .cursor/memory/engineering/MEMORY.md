@@ -151,6 +151,16 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-18 — Shared Lob + Instantly (1.0.949)
+
+### What
+- `SHARED_GROUPS` now includes Lob (key + from address) and Instantly API key, same owner-sibling + agency pool as scrapers/AI.
+- GHL/SMS/email, Lob design URLs, and Instantly webhook secrets stay per-workspace.
+- Trial workspaces still cannot borrow shared messaging keys (`own` checked, not pooled).
+
+### Key files
+- `services/workspaceIntegrations.js`, `tests/sharedIntegrations.test.js`, `views/workspace/sections/integrations.ejs`
+
 ## 2026-11-19 — Instantly export (1.0.794)
 
 ### What
