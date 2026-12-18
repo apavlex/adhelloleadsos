@@ -59,7 +59,7 @@ describe('Marketing Studio + Social/FB + SOP MCP tools', () => {
       assert.ok(fnNames.includes(name), `inline missing ${name}`);
       assert.ok(manifestNames.includes(name), `manifest missing ${name}`);
     }
-    assert.equal(getOpenAiToolManifest().version, '1.11.0');
+    assert.equal(getOpenAiToolManifest().version, '1.12.0');
     assert.equal(new Set(TOOL_NAMES).size, TOOL_NAMES.length);
   });
 
@@ -97,6 +97,79 @@ describe('Marketing Studio + Social/FB + SOP MCP tools', () => {
 
     const denied = await executeCrmTool(viewer, 'queue_leads_for_direct_mail', { lead_ids: [lead.key] });
     assert.equal(denied.success, false);
+  });
+
+  it('saves designs to the workspace library and syncs to GHL media folders', async () => {
+    // Tiny valid JPEG
+    const jpeg = Buffer.from(
+      '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABgj/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABykX//Z',
+      'base64',
+    );
+
+    const saved = await executeCrmTool(owner, 'save_marketing_design', {
+      image_base64: jpeg.toString('base64'),
+      label: 'Camas postcard front',
+      platform: 'postcard',
+      slot: 'front',
+      file_name: 'camas_postcard.jpg',
+    });
+    assert.equal(saved.success, true, saved.error);
+    assert.ok(saved.design && saved.design.id);
+    assert.equal(saved.design.platform, 'postcard');
+    assert.match(saved.design.image_url, /creative/);
+
+    const listed = await executeCrmTool(owner, 'list_marketing_designs', {});
+    assert.equal(listed.success, true);
+    assert.ok(listed.designs.some((d) => d.id === saved.design.id));
+
+    const one = await executeCrmTool(owner, 'get_marketing_design', { design_id: saved.design.id });
+    assert.equal(one.success, true);
+    assert.equal(one.design.label, 'Camas postcard front');
+
+    const viewerDenied = await executeCrmTool(viewer, 'save_marketing_design', {
+      image_base64: jpeg.toString('base64'),
+      label: 'Nope',
+    });
+    assert.equal(viewerDenied.success, false);
+
+    const ghlClient = require('../services/ghlClient');
+    const ghlMedia = require('../services/ghlMedia');
+    const wi = require('../services/workspaceIntegrations');
+    const prevIsConfigured = ghlClient.isConfigured;
+    const prevFind = ghlMedia.findOrCreateMediaFolder;
+    const prevUpload = ghlMedia.uploadMediaFile;
+    const prevList = ghlMedia.listMediaFiles;
+    const prevEnv = wi.getResolvedIntegrationEnv;
+    ghlClient.isConfigured = () => true;
+    wi.getResolvedIntegrationEnv = async () => ({ GHL_API_KEY: 'test', GHL_LOCATION_ID: 'loc_1' });
+    ghlMedia.findOrCreateMediaFolder = async () => ({ id: 'folder_1', name: 'AdHello Designs', created: true });
+    ghlMedia.uploadMediaFile = async () => ({
+      fileId: 'file_abc',
+      url: 'https://storage.googleapis.com/example/camas.jpg',
+    });
+    ghlMedia.listMediaFiles = async () => [{ id: 'folder_1', name: 'AdHello Designs', type: 'folder' }];
+    try {
+      const folders = await executeCrmTool(owner, 'list_ghl_media_folders', {});
+      assert.equal(folders.success, true, folders.error);
+      assert.ok(folders.folders.some((f) => f.id === 'folder_1'));
+
+      const synced = await executeCrmTool(owner, 'sync_marketing_design_to_ghl', {
+        design_id: saved.design.id,
+      });
+      assert.equal(synced.success, true, synced.error);
+      assert.equal(synced.ghl.file_id, 'file_abc');
+      assert.equal(synced.ghl.folder_name, 'AdHello Designs');
+      assert.ok(synced.design && synced.design.ghl && synced.design.ghl.file_id === 'file_abc');
+    } finally {
+      ghlClient.isConfigured = prevIsConfigured;
+      ghlMedia.findOrCreateMediaFolder = prevFind;
+      ghlMedia.uploadMediaFile = prevUpload;
+      ghlMedia.listMediaFiles = prevList;
+      wi.getResolvedIntegrationEnv = prevEnv;
+    }
+
+    const removed = await executeCrmTool(owner, 'delete_marketing_design', { design_id: saved.design.id });
+    assert.equal(removed.success, true, removed.error);
   });
 
   it('generates social ideas, saves posts, and manages Facebook groups + scripts', async () => {

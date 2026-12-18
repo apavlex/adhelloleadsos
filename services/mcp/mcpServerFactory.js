@@ -250,7 +250,7 @@ function createCrmMcpServer(ctx) {
   const server = new McpServer(
     {
       name: 'adhello-ceo-crm',
-      version: '1.11.0',
+      version: '1.12.0',
     },
     multi
       ? {
@@ -717,9 +717,9 @@ function getOpenAiToolManifest() {
 
   return {
     name: 'adhello-ceo-crm',
-    version: '1.11.0',
+    version: '1.12.0',
     description:
-      'AdHello CEO Command Center — full workspace platform for AI managers: CRM and prospecting, public business directory listings, referral network and trades pool, team field work, appointment packages, Marketing Studio (direct-mail queue, playbooks, brand kit), Social Posts and Facebook Groups, SOPs, messaging, and Ops agents.',
+      'AdHello CEO Command Center — full workspace platform for AI managers: CRM and prospecting, public business directory listings, referral network and trades pool, team field work, appointment packages, Marketing Studio (direct-mail queue, playbooks, brand kit, design library, GHL media sync), Social Posts and Facebook Groups, SOPs, messaging, and Ops agents.',
     authentication: {
       type: 'oauth2',
       header: 'Authorization',
