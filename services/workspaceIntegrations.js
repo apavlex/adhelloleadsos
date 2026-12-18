@@ -1,8 +1,8 @@
 /**
  * Per-workspace API keys and URLs. Same resolved values apply to every member (owner, admin, SDR, viewer).
- * Resolution for SHARED_GROUPS (scrapers, enrichers, AI — not CRM/SMS/email/mail):
+ * Resolution for SHARED_GROUPS (scrapers, enrichers, AI, Lob, Instantly — not CRM/SMS/email):
  *   1) this workspace's own key
- *   2) other workspaces with the same owner (so AdHello ↔ HomeElk share BetterContact, etc.)
+ *   2) other workspaces with the same owner (so AdHello ↔ HomeElk share BetterContact, Lob, etc.)
  *   3) AdHello agency workspace (slug adhello-agency / SHARED_INTEGRATIONS_WORKSPACE_ID)
  *   4) process.env
  */
@@ -193,11 +193,11 @@ async function getResolvedIntegrationEnv(workspaceId) {
     for (const envName of DEMO_BLOCKED_ENV) out[envName] = 'demo-disabled';
     out.DEMO_WORKSPACE = '1';
   } else if (ws && ws.trial && !ws.trial.activatedAt) {
-    // Trials may text/email/mail with their own accounts, never with the agency's.
+    // Trials may text/email/mail with their own accounts, never with shared/agency keys.
     for (const field of INTEGRATION_FIELDS) {
       const envName = FIELD_TO_ENV[field];
       if (!DEMO_BLOCKED_ENV.includes(envName)) continue;
-      const v = fromWs[field];
+      const v = own[field];
       if (!(typeof v === 'string' && v.trim())) out[envName] = TRIAL_DISABLED;
     }
   }
@@ -214,9 +214,10 @@ async function getResolvedIntegrationEnv(workspaceId) {
 const TRIAL_DISABLED = 'trial-disabled';
 
 /**
- * Lead search, scraping and AI keys workspaces borrow when they have none.
+ * Lead search, scraping, AI, Lob, and Instantly keys workspaces borrow when they have none.
  * Each group is all-or-nothing so a workspace's own key is never paired with another host/endpoint.
- * CRM, texting, email and direct mail are never shared: those stay per-workspace.
+ * CRM, SMS, and email stay per-workspace (different locations / from-numbers).
+ * Lob design URLs stay per-workspace (brand art); Instantly webhook secrets stay per-workspace.
  */
 const SHARED_GROUPS = [
   ['rapidapiKey', 'rapidapiHost', 'rapidapiLocalBusinessEndpoint', 'rapidapiSearchQueryParam', 'rapidapiSearchLimitParam'],
@@ -238,6 +239,8 @@ const SHARED_GROUPS = [
   ['openrouterApiKey', 'openrouterModel'],
   ['xaiApiKey', 'xaiModel'],
   ['tregToken'],
+  ['instantlyApiKey'],
+  ['lobApiKey', 'lobFromName', 'lobFromAddressLine1', 'lobFromCity', 'lobFromState', 'lobFromZip'],
 ];
 
 const SHARED_SOURCE_SLUG = 'adhello-agency';
@@ -409,6 +412,8 @@ async function sharedProvidersFor(workspaceId) {
     openrouterApiKey: 'OpenRouter AI',
     xaiApiKey: 'xAI / Grok',
     tregToken: 'Treg',
+    instantlyApiKey: 'Instantly',
+    lobApiKey: 'Lob',
   };
   return SHARED_GROUPS.filter((group) => !group.some((f) => hasValue(own[f])) && hasValue(pooled[group[0]])).map(
     (group) => labels[group[0]] || group[0],
