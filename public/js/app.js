@@ -2869,6 +2869,40 @@ document.addEventListener('DOMContentLoaded', () => {
     return !s || /^n\/?a$/i.test(s) || s === '—' || s === '-';
   }
 
+  const CSV_NAME_ACRONYMS = {
+    LLC: 1, PLLC: 1, INC: 1, LTD: 1, CORP: 1, CO: 1, SE: 1, USA: 1, US: 1, UK: 1, NW: 1, NE: 1, SW: 1, PC: 1, LP: 1, LLP: 1,
+  };
+
+  function csvTitleCaseToken(token) {
+    const bare = String(token || '').replace(/\.$/, '');
+    if (!bare) return '';
+    const titled = bare.charAt(0).toUpperCase() + bare.slice(1).toLowerCase();
+    return CSV_NAME_ACRONYMS[titled.toUpperCase()] ? titled.toUpperCase() : titled;
+  }
+
+  function csvTitleCaseWord(word) {
+    const upper = String(word || '').toUpperCase().replace(/\.$/, '');
+    if (CSV_NAME_ACRONYMS[upper]) return upper;
+    return String(word || '')
+      .split(/([-'])/)
+      .map((part) => (part === '-' || part === "'" ? part : csvTitleCaseToken(part)))
+      .join('');
+  }
+
+  /** Company / contact names in CSV: Title Case, never ALL CAPS dumps. */
+  function exportDisplayName(input) {
+    let s = String(input == null ? '' : input).replace(/\s+/g, ' ').trim();
+    if (!s || /^n\/?a$/i.test(s)) return '';
+    s = s
+      .replace(/\bP\.?\s*L\.?\s*L\.?\s*C\.?\b/gi, 'PLLC')
+      .replace(/\bL\.?\s*L\.?\s*C\.?\b/gi, 'LLC')
+      .replace(/\bI\.?\s*N\.?\s*C\.?\b/gi, 'INC')
+      .replace(/\bL\.?\s*T\.?\s*D\.?\b/gi, 'LTD')
+      .replace(/\bC\.?\s*O\.?\s*R\.?\s*P\.?\b/gi, 'CORP')
+      .replace(/\b(LLC|INC|LTD|CORP|PLLC|SE)\./gi, '$1');
+    return s.split(' ').filter(Boolean).map(csvTitleCaseWord).join(' ');
+  }
+
   function hydrateLeadContactsForCsv(l) {
     const contacts = parseContactsFromDataset(l);
     let email = String(l.email || '').trim();
@@ -2918,7 +2952,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return {
       email: isBlankExportField(email) ? '' : email,
       phone: isBlankExportField(phone) ? '' : phone,
-      contactName,
+      contactName: exportDisplayName(contactName),
       extraEmails: extraEmails.join('; '),
       extraPhones: extraPhones.join('; '),
     };
@@ -2965,7 +2999,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Number.isFinite(priceNum) && priceNum > 0 ? `$${Math.round(priceNum).toLocaleString('en-US')}` : priceRaw;
     const hydrated = hydrateLeadContactsForCsv(l);
     return [
-      esc(l.title),
+      esc(exportDisplayName(l.title)),
       esc(hydrated.contactName),
       esc(l.category),
       esc(hydrated.phone || l.phone),

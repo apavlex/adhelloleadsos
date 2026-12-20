@@ -22,6 +22,25 @@ const SYNC_ACRONYMS = new Set([
   'LLP',
 ]);
 
+function titleCaseToken(token) {
+  const bare = String(token || '').replace(/\.$/, '');
+  if (!bare) return '';
+  const titled = bare.charAt(0).toUpperCase() + bare.slice(1).toLowerCase();
+  if (SYNC_ACRONYMS.has(titled.toUpperCase())) return titled.toUpperCase();
+  return titled;
+}
+
+function titleCaseWord(word) {
+  // Keep intentional short ALL-CAPS tokens (SE, NW) and legal suffixes.
+  const upper = String(word || '').toUpperCase().replace(/\.$/, '');
+  if (SYNC_ACRONYMS.has(upper)) return upper;
+  // Title Case each hyphen/apostrophe part: ARDON-LOBOS → Ardon-Lobos, O'BRIEN → O'Brien
+  return String(word || '')
+    .split(/([-'])/)
+    .map((part) => (part === '-' || part === "'" ? part : titleCaseToken(part)))
+    .join('');
+}
+
 function toSyncDisplayName(input, maxLen = 160) {
   let s = String(input == null ? '' : input).replace(/\s+/g, ' ').trim();
   if (!s || /^n\/?a$/i.test(s)) return '';
@@ -34,22 +53,15 @@ function toSyncDisplayName(input, maxLen = 160) {
     .replace(/\bC\.?\s*O\.?\s*R\.?\s*P\.?\b/gi, 'CORP')
     .replace(/\b(LLC|INC|LTD|CORP|PLLC|SE)\./gi, '$1');
 
-  s = s
-    .split(' ')
-    .filter(Boolean)
-    .map((word) => {
-      // Keep intentional short ALL-CAPS tokens (SE, NW) and legal suffixes.
-      const upper = word.toUpperCase().replace(/\.$/, '');
-      if (SYNC_ACRONYMS.has(upper)) return upper;
-      // Title Case: YANA → Yana, alex → Alex
-      const bare = word.replace(/\.$/, '');
-      const titled = bare.charAt(0).toUpperCase() + bare.slice(1).toLowerCase();
-      if (SYNC_ACRONYMS.has(titled.toUpperCase())) return titled.toUpperCase();
-      return titled;
-    })
-    .join(' ');
+  s = s.split(' ').filter(Boolean).map(titleCaseWord).join(' ');
 
   return s.slice(0, Math.max(1, Number(maxLen) || 160));
+}
+
+/** True when a stored/exported name is still an ALL CAPS dump. */
+function isAllCapsName(value) {
+  const letters = String(value == null ? '' : value).replace(/[^A-Za-z]/g, '');
+  return letters.length >= 2 && letters === letters.toUpperCase();
 }
 
 /** @deprecated Use toSyncDisplayName — kept as alias for in-progress callers. */
@@ -120,4 +132,4 @@ function cleanBusinessName(input) {
   return name || 'New Lead';
 }
 
-module.exports = { cleanBusinessName, toSyncDisplayName, toSyncCapsName };
+module.exports = { cleanBusinessName, toSyncDisplayName, toSyncCapsName, isAllCapsName };

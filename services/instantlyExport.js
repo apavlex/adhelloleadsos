@@ -7,7 +7,7 @@
  */
 
 const instantlyClient = require('./instantlyClient');
-const { toSyncDisplayName } = require('../utils/nameCleaner');
+const { toSyncDisplayName, isAllCapsName } = require('../utils/nameCleaner');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LEADS = 2000;
@@ -186,7 +186,9 @@ function blank(value) {
   return !String(value == null ? '' : value).trim();
 }
 
-/** Only keys Instantly is missing — never overwrite existing Instantly values. */
+const NAME_FILL_KEYS = new Set(['first_name', 'last_name', 'company_name']);
+
+/** Fill blank Instantly fields. Recase ALL CAPS names to Title Case. */
 function fillMissingLeadPatch(remoteLead, desiredPayload) {
   const remote = remoteLead && typeof remoteLead === 'object' ? remoteLead : {};
   const desired = desiredPayload && typeof desiredPayload === 'object' ? desiredPayload : {};
@@ -200,7 +202,16 @@ function fillMissingLeadPatch(remoteLead, desiredPayload) {
     ['website', 'website'],
     ['personalization', 'personalization'],
   ].forEach(([remoteKey, desiredKey]) => {
-    if (blank(remote[remoteKey]) && !blank(desired[desiredKey])) {
+    if (blank(desired[desiredKey])) return;
+    if (blank(remote[remoteKey])) {
+      patch[desiredKey] = desired[desiredKey];
+      return;
+    }
+    if (
+      NAME_FILL_KEYS.has(desiredKey) &&
+      isAllCapsName(remote[remoteKey]) &&
+      String(remote[remoteKey]).trim() !== String(desired[desiredKey]).trim()
+    ) {
       patch[desiredKey] = desired[desiredKey];
     }
   });

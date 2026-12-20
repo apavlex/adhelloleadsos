@@ -151,6 +151,16 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-19 — Export names Title Case, not ALL CAPS (1.0.953)
+
+### What
+- CSV / Drive export title-cases **Company** and **Contact name** (`SCM TRANSPORTATION INC` → `Scm Transportation INC`).
+- Instantly re-export recases existing ALL CAPS first/last/company without overwriting mixed-case Instantly values.
+- Hyphenated names: `ARDON-LOBOS` → `Ardon-Lobos`. LLC / INC stay uppercase.
+
+### Key files
+- `utils/nameCleaner.js`, `public/js/app.js`, `services/instantlyExport.js`
+
 ## 2026-12-19 — Instantly Send stuck then “export failed” (1.0.951)
 
 ### Symptom
