@@ -227,7 +227,10 @@ test('Instantly send UI shows loading and looks up only selected leads', () => {
   assert.match(js, /SEND_TIMEOUT_MS/);
   assert.match(js, /AbortController/);
   assert.match(js, /timed out/);
+  assert.match(js, /Transferred ' \+ safeDone \+ ' of ' \+ safeTotal/);
+  assert.match(js, /BATCH_SIZE/);
   assert.match(modal, /instantlyExportStatus/);
+  assert.match(modal, /instantlyExportProgressBar/);
   assert.match(route, /getLead\(/);
   assert.doesNotMatch(route, /getAllLeads/);
 });

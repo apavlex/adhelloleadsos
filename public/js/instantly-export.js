@@ -6,12 +6,15 @@
   var selectEl = document.getElementById('instantlyDestination');
   var errorEl = document.getElementById('instantlyExportError');
   var statusEl = document.getElementById('instantlyExportStatus');
+  var progressWrap = document.getElementById('instantlyExportProgressWrap');
+  var progressBar = document.getElementById('instantlyExportProgressBar');
   var submitBtn = document.getElementById('instantlyExportSubmit');
   var pendingKeys = [];
   var sending = false;
   var inFlight = null;
   var DEST_TIMEOUT_MS = 30000;
   var SEND_TIMEOUT_MS = 90000;
+  var BATCH_SIZE = 100;
 
   function selectedKeys() {
     if (typeof window.__getSelectedLeadKeysForBulk === 'function') {
@@ -43,9 +46,18 @@
   }
 
   function showStatus(message) {
-    if (!statusEl) return;
-    statusEl.textContent = message || '';
-    statusEl.classList.toggle('hidden', !message);
+    if (statusEl) statusEl.textContent = message || '';
+    if (progressWrap) progressWrap.classList.toggle('hidden', !message);
+  }
+
+  function setProgress(done, total) {
+    var safeTotal = Math.max(0, Number(total) || 0);
+    var safeDone = Math.max(0, Math.min(safeTotal, Number(done) || 0));
+    showStatus('Transferred ' + safeDone + ' of ' + safeTotal);
+    if (progressBar) {
+      var pct = safeTotal ? Math.round((safeDone / safeTotal) * 100) : 0;
+      progressBar.style.width = pct + '%';
+    }
   }
 
   function setCloseDisabled(on) {
@@ -62,7 +74,8 @@
     }
     if (selectEl) selectEl.disabled = !!on;
     setCloseDisabled(on);
-    showStatus(on ? 'Sending ' + pendingKeys.length + ' lead(s) to Instantly…' : '');
+    if (on) setProgress(0, pendingKeys.length);
+    else showStatus('');
   }
 
   function abortInFlight() {
@@ -86,6 +99,7 @@
     setCloseDisabled(false);
     showStatus('');
     showError('');
+    if (progressBar) progressBar.style.width = '0%';
   }
 
   function openModal() {
@@ -199,6 +213,58 @@
     });
   }
 
+  function sendBatches(kind, id) {
+    var total = pendingKeys.length;
+    var offset = 0;
+    var uploaded = 0;
+    var skipped = 0;
+    var dupes = 0;
+
+    function finishOk() {
+      var msg = 'Transferred ' + total + ' of ' + total;
+      if (uploaded) msg += ' · ' + uploaded + ' uploaded';
+      if (dupes) msg += ' · ' + dupes + ' already there';
+      if (skipped) msg += ' · ' + skipped + ' skipped (no email)';
+      feedback(msg, true);
+      setSending(false);
+      closeModal(true);
+    }
+
+    function next() {
+      if (offset >= total) {
+        finishOk();
+        return Promise.resolve();
+      }
+      var slice = pendingKeys.slice(offset, offset + BATCH_SIZE);
+      setProgress(offset, total);
+      var body = { leadKeys: slice };
+      if (kind === 'campaign') body.campaignId = id;
+      else body.listId = id;
+      return fetchJson('/leads/instantly/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body),
+      }, SEND_TIMEOUT_MS).then(function (result) {
+        if (!result.ok || !result.data.success) {
+          setSending(false);
+          setProgress(offset, total);
+          var err = (result.data && result.data.error) || 'Instantly export failed.';
+          if (offset) err += ' Transferred ' + offset + ' of ' + total + ' before this stopped.';
+          showError(err);
+          return;
+        }
+        uploaded += Number(result.data.uploaded) || 0;
+        skipped += Number(result.data.skippedNoEmail) || 0;
+        dupes += Number(result.data.duplicated) || 0;
+        offset += slice.length;
+        setProgress(offset, total);
+        return next();
+      });
+    }
+
+    return next();
+  }
+
   document.addEventListener('click', function (event) {
     var openBtn = event.target.closest('.js-bulk-instantly');
     if (openBtn) {
@@ -236,29 +302,7 @@
       }
       showError('');
       setSending(true);
-      var body = { leadKeys: pendingKeys };
-      if (kind === 'campaign') body.campaignId = id;
-      else body.listId = id;
-      fetchJson('/leads/instantly/export', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(body),
-      }, SEND_TIMEOUT_MS).then(function (result) {
-        if (!result.ok || !result.data.success) {
-          setSending(false);
-          showError((result.data && result.data.error) || 'Instantly export failed.');
-          return;
-        }
-        var uploaded = Number(result.data.uploaded) || 0;
-        var skipped = Number(result.data.skippedNoEmail) || 0;
-        var dupes = Number(result.data.duplicated) || 0;
-        var msg = 'Sent ' + uploaded + ' to Instantly';
-        if (dupes) msg += ' · ' + dupes + ' already there';
-        if (skipped) msg += ' · ' + skipped + ' skipped (no email)';
-        feedback(msg, true);
-        setSending(false);
-        closeModal(true);
-      });
+      sendBatches(kind, id);
     });
   }
 })();
