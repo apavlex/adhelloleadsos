@@ -5,8 +5,13 @@
   var formEl = document.getElementById('instantlyExportForm');
   var selectEl = document.getElementById('instantlyDestination');
   var errorEl = document.getElementById('instantlyExportError');
+  var statusEl = document.getElementById('instantlyExportStatus');
   var submitBtn = document.getElementById('instantlyExportSubmit');
   var pendingKeys = [];
+  var sending = false;
+  var inFlight = null;
+  var DEST_TIMEOUT_MS = 30000;
+  var SEND_TIMEOUT_MS = 90000;
 
   function selectedKeys() {
     if (typeof window.__getSelectedLeadKeysForBulk === 'function') {
@@ -37,10 +42,50 @@
     errorEl.classList.toggle('hidden', !message);
   }
 
-  function closeModal() {
+  function showStatus(message) {
+    if (!statusEl) return;
+    statusEl.textContent = message || '';
+    statusEl.classList.toggle('hidden', !message);
+  }
+
+  function setCloseDisabled(on) {
+    modal.querySelectorAll('button.js-instantly-close').forEach(function (btn) {
+      btn.disabled = !!on;
+    });
+  }
+
+  function setSending(on) {
+    sending = !!on;
+    if (submitBtn) {
+      submitBtn.disabled = !!on || (selectEl && !selectEl.value);
+      submitBtn.textContent = on ? 'Sending…' : 'Send';
+    }
+    if (selectEl) selectEl.disabled = !!on;
+    setCloseDisabled(on);
+    showStatus(on ? 'Sending ' + pendingKeys.length + ' lead(s) to Instantly…' : '');
+  }
+
+  function abortInFlight() {
+    if (inFlight) {
+      try { inFlight.abort(); } catch (_) { /* ignore */ }
+      inFlight = null;
+    }
+  }
+
+  function closeModal(force) {
+    if (sending && !force) return;
+    abortInFlight();
+    sending = false;
     modal.classList.add('hidden');
     pendingKeys = [];
-    if (submitBtn) submitBtn.disabled = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Send';
+    }
+    if (selectEl) selectEl.disabled = false;
+    setCloseDisabled(false);
+    showStatus('');
+    showError('');
   }
 
   function openModal() {
@@ -83,34 +128,75 @@
     if (submitBtn) submitBtn.disabled = false;
   }
 
+  function fetchJson(url, opts, timeoutMs) {
+    abortInFlight();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    inFlight = controller;
+    var timer = null;
+    var timedOut = false;
+    if (controller) {
+      timer = setTimeout(function () {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+    }
+    var init = Object.assign({ credentials: 'same-origin' }, opts || {});
+    init.headers = Object.assign({ Accept: 'application/json' }, (opts && opts.headers) || {});
+    if (controller) init.signal = controller.signal;
+    return fetch(url, init)
+      .then(function (res) {
+        return res.json().then(function (data) {
+          return { ok: res.ok, data: data || {} };
+        }).catch(function () {
+          var timedOutHttp = res.status === 502 || res.status === 503 || res.status === 504;
+          return {
+            ok: false,
+            data: {
+              error: timedOutHttp
+                ? 'Instantly send timed out. Try again with fewer leads.'
+                : 'Instantly send failed (' + res.status + '). Try again.',
+            },
+          };
+        });
+      })
+      .catch(function (err) {
+        if (timedOut || (err && err.name === 'AbortError')) {
+          return { ok: false, aborted: true, data: { error: 'This is taking too long. Try again.' } };
+        }
+        return { ok: false, data: { error: 'Could not reach Instantly.' } };
+      })
+      .then(function (result) {
+        if (timer) clearTimeout(timer);
+        if (inFlight === controller) inFlight = null;
+        return result;
+      });
+  }
+
   function loadDestinations() {
     loadingEl.classList.remove('hidden');
     loadingEl.textContent = 'Loading campaigns…';
     formEl.classList.add('hidden');
     showError('');
-    fetch('/leads/instantly/destinations', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(function (res) {
-        return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; });
-      })
-      .then(function (result) {
-        loadingEl.classList.add('hidden');
-        if (!result.ok || !result.data.success) {
-          loadingEl.classList.remove('hidden');
-          loadingEl.textContent = (result.data && result.data.error) || 'Could not reach Instantly.';
-          return;
-        }
-        if (!result.data.configured) {
-          loadingEl.classList.remove('hidden');
-          loadingEl.innerHTML = 'Add an Instantly API key under <a class="underline text-sky-300" href="/workspace/integrations#instantly-integration">Workspace → Integrations</a>.';
-          return;
-        }
-        formEl.classList.remove('hidden');
-        fillDestinations(result.data);
-      })
-      .catch(function () {
+    showStatus('');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Send';
+    }
+    fetchJson('/leads/instantly/destinations', {}, DEST_TIMEOUT_MS).then(function (result) {
+      loadingEl.classList.add('hidden');
+      if (!result.ok || !result.data.success) {
         loadingEl.classList.remove('hidden');
-        loadingEl.textContent = 'Could not reach Instantly.';
-      });
+        loadingEl.textContent = (result.data && result.data.error) || 'Could not reach Instantly.';
+        return;
+      }
+      if (!result.data.configured) {
+        loadingEl.classList.remove('hidden');
+        loadingEl.innerHTML = 'Add an Instantly API key under <a class="underline text-sky-300" href="/workspace/integrations#instantly-integration">Workspace → Integrations</a>.';
+        return;
+      }
+      formEl.classList.remove('hidden');
+      fillDestinations(result.data);
+    });
   }
 
   document.addEventListener('click', function (event) {
@@ -135,6 +221,7 @@
 
   if (submitBtn) {
     submitBtn.addEventListener('click', function () {
+      if (sending) return;
       var value = selectEl ? String(selectEl.value || '') : '';
       var splitAt = value.indexOf(':');
       var kind = splitAt > 0 ? value.slice(0, splitAt) : '';
@@ -143,41 +230,35 @@
         showError('Choose a campaign or list.');
         return;
       }
+      if (!pendingKeys.length) {
+        showError('Select at least one lead.');
+        return;
+      }
       showError('');
-      submitBtn.disabled = true;
+      setSending(true);
       var body = { leadKeys: pendingKeys };
       if (kind === 'campaign') body.campaignId = id;
       else body.listId = id;
-      fetch('/leads/instantly/export', {
+      fetchJson('/leads/instantly/export', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),
-      })
-        .then(function (res) {
-          return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }).catch(function () {
-            return { ok: false, data: {} };
-          });
-        })
-        .then(function (result) {
-          submitBtn.disabled = false;
-          if (!result.ok || !result.data.success) {
-            showError((result.data && result.data.error) || 'Instantly export failed.');
-            return;
-          }
-          var uploaded = Number(result.data.uploaded) || 0;
-          var skipped = Number(result.data.skippedNoEmail) || 0;
-          var dupes = Number(result.data.duplicated) || 0;
-          var msg = 'Sent ' + uploaded + ' to Instantly';
-          if (dupes) msg += ' · ' + dupes + ' already there';
-          if (skipped) msg += ' · ' + skipped + ' skipped (no email)';
-          feedback(msg, true);
-          closeModal();
-        })
-        .catch(function () {
-          submitBtn.disabled = false;
-          showError('Instantly export failed.');
-        });
+      }, SEND_TIMEOUT_MS).then(function (result) {
+        if (!result.ok || !result.data.success) {
+          setSending(false);
+          showError((result.data && result.data.error) || 'Instantly export failed.');
+          return;
+        }
+        var uploaded = Number(result.data.uploaded) || 0;
+        var skipped = Number(result.data.skippedNoEmail) || 0;
+        var dupes = Number(result.data.duplicated) || 0;
+        var msg = 'Sent ' + uploaded + ' to Instantly';
+        if (dupes) msg += ' · ' + dupes + ' already there';
+        if (skipped) msg += ' · ' + skipped + ' skipped (no email)';
+        feedback(msg, true);
+        setSending(false);
+        closeModal(true);
+      });
     });
   }
 })();

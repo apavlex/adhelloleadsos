@@ -154,19 +154,29 @@ router.post('/export', async (req, res) => {
     const campaignId = String(body.campaignId || '').trim();
     const listId = String(body.listId || '').trim();
     const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
-    const visible = filterLeadsForRequest(req, await dbService.getAllLeads(req.workspaceId));
-    const byKey = new Map(visible.map((lead) => [lead.key, lead]));
     const leads = [];
     const missing = [];
+    const seen = new Set();
     for (const raw of leadKeys) {
-      let lead = byKey.get(raw) || byKey.get(raw.replace(/^lead:/i, '')) || byKey.get(`lead:${raw}`);
+      // eslint-disable-next-line no-await-in-loop
+      let lead = await dbService.getLead(raw, req.workspaceId);
       if (!lead) {
         // eslint-disable-next-line no-await-in-loop
         const resolved = await dbService.resolveLeadStorageKey(raw, req.workspaceId);
-        if (resolved) lead = byKey.get(resolved);
+        if (resolved) {
+          // eslint-disable-next-line no-await-in-loop
+          lead = await dbService.getLead(resolved, req.workspaceId);
+        }
       }
-      if (lead) leads.push(lead);
-      else missing.push(raw);
+      const allowed = lead ? filterLeadsForRequest(req, [lead]) : [];
+      const visible = allowed[0];
+      if (!visible) {
+        missing.push(raw);
+        continue;
+      }
+      if (seen.has(visible.key)) continue;
+      seen.add(visible.key);
+      leads.push(visible);
     }
     if (!leads.length) {
       return res.status(404).json({ success: false, error: 'None of the selected leads are in this workspace.' });
