@@ -50,10 +50,13 @@
     if (progressWrap) progressWrap.classList.toggle('hidden', !message);
   }
 
-  function setProgress(done, total) {
+  function setProgress(done, total, uploaded) {
     var safeTotal = Math.max(0, Number(total) || 0);
     var safeDone = Math.max(0, Math.min(safeTotal, Number(done) || 0));
-    showStatus('Transferred ' + safeDone + ' of ' + safeTotal);
+    var safeUploaded = Math.max(0, Number(uploaded) || 0);
+    var line = 'Transferred ' + safeDone + ' of ' + safeTotal + ' · ' + safeUploaded + ' uploaded';
+    showStatus(line);
+    feedback(line, true);
     if (progressBar) {
       var pct = safeTotal ? Math.round((safeDone / safeTotal) * 100) : 0;
       progressBar.style.width = pct + '%';
@@ -74,7 +77,7 @@
     }
     if (selectEl) selectEl.disabled = !!on;
     setCloseDisabled(on);
-    if (on) setProgress(0, pendingKeys.length);
+    if (on) setProgress(0, pendingKeys.length, 0);
     else showStatus('');
   }
 
@@ -219,13 +222,26 @@
     var uploaded = 0;
     var skipped = 0;
     var dupes = 0;
+    var invalid = 0;
+    var blocked = 0;
+    var remainingInPlan = null;
 
     function finishOk() {
-      var msg = 'Transferred ' + total + ' of ' + total;
-      if (uploaded) msg += ' · ' + uploaded + ' uploaded';
-      if (dupes) msg += ' · ' + dupes + ' already there';
+      var msg = 'Transferred ' + total + ' of ' + total + ' · ' + uploaded + ' uploaded';
+      if (dupes) msg += ' · ' + dupes + ' already in Instantly';
       if (skipped) msg += ' · ' + skipped + ' skipped (no email)';
-      feedback(msg, true);
+      if (invalid) msg += ' · ' + invalid + ' invalid email';
+      if (blocked) msg += ' · ' + blocked + ' blocked';
+      if (!uploaded && !dupes) {
+        var fail = 'Instantly uploaded 0 of ' + total;
+        if (skipped) fail += ' · ' + skipped + ' skipped (no email)';
+        if (invalid) fail += ' · ' + invalid + ' invalid email';
+        if (blocked) fail += ' · ' + blocked + ' blocked';
+        if (remainingInPlan === 0) fail += ' · Instantly plan has 0 uploads left';
+        feedback(fail + '. Try again.', false);
+      } else {
+        feedback(msg, uploaded > 0 || dupes > 0);
+      }
       setSending(false);
       closeModal(true);
     }
@@ -236,7 +252,7 @@
         return Promise.resolve();
       }
       var slice = pendingKeys.slice(offset, offset + BATCH_SIZE);
-      setProgress(offset, total);
+      setProgress(offset, total, uploaded);
       var body = { leadKeys: slice };
       if (kind === 'campaign') body.campaignId = id;
       else body.listId = id;
@@ -247,7 +263,12 @@
       }, SEND_TIMEOUT_MS).then(function (result) {
         if (!result.ok || !result.data.success) {
           setSending(false);
-          setProgress(offset, total);
+          setProgress(offset, total, uploaded);
+          feedback(
+            ((result.data && result.data.error) || 'Instantly export failed.') +
+              (offset ? ' Transferred ' + offset + ' of ' + total + '.' : ''),
+            false,
+          );
           var err = (result.data && result.data.error) || 'Instantly export failed.';
           if (offset) err += ' Transferred ' + offset + ' of ' + total + ' before this stopped.';
           showError(err);
@@ -256,8 +277,13 @@
         uploaded += Number(result.data.uploaded) || 0;
         skipped += Number(result.data.skippedNoEmail) || 0;
         dupes += Number(result.data.duplicated) || 0;
+        invalid += Number(result.data.invalidEmail) || 0;
+        blocked += Number(result.data.inBlocklist) || 0;
+        if (result.data.remainingInPlan != null && result.data.remainingInPlan !== '') {
+          remainingInPlan = Number(result.data.remainingInPlan);
+        }
         offset += slice.length;
-        setProgress(offset, total);
+        setProgress(offset, total, uploaded);
         return next();
       });
     }

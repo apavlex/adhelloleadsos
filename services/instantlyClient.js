@@ -252,9 +252,7 @@ async function addLeads(integrationEnv, { campaignId, listId, leads, fetchImpl, 
   const body = {
     leads: rows,
     verify_leads_on_import: false,
-    ...(campaign
-      ? { campaign_id: campaign, skip_if_in_campaign: true }
-      : { list_id: list, skip_if_in_list: true }),
+    ...(campaign ? { campaign_id: campaign } : { list_id: list }),
   };
   const key = String(idempotencyKey || '').trim();
   if (key) body.idempotency_key = key.slice(0, 128);
