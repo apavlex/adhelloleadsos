@@ -29,6 +29,9 @@ describe('toSyncDisplayName', () => {
     assert.equal(toSyncDisplayName('SWIFT'), 'Swift');
     assert.equal(toSyncDisplayName('DOLLAR TRANSPORT LLC'), 'Dollar Transport LLC');
     assert.equal(toSyncDisplayName('swift inc'), 'Swift INC');
+    assert.equal(toSyncDisplayName('SCM TRANSPORTATION INC'), 'Scm Transportation INC');
+    assert.equal(toSyncDisplayName('SANTOS CARLOS MOLINA'), 'Santos Carlos Molina');
+    assert.equal(toSyncDisplayName('JORGE ARDON-LOBOS'), 'Jorge Ardon-Lobos');
   });
 });
 
@@ -63,6 +66,22 @@ describe('GHL / Instantly / Directory sync display names', () => {
     assert.equal(row.first_name, 'Ada');
     assert.equal(row.last_name, 'Lovelace');
     assert.equal(row.company_name, 'Spark Electric LLC');
+  });
+
+  it('title-cases ALL CAPS trucking names on Instantly export', () => {
+    const built = instantlyExport.rowsForLead(
+      {
+        key: 'lead:trucking',
+        title: 'SCM TRANSPORTATION INC',
+        email: 'carlos@example.com',
+        contactName: 'SANTOS CARLOS MOLINA',
+      },
+      { requireEmail: true },
+    );
+    const row = built.payloads[0].payload;
+    assert.equal(row.first_name, 'Santos');
+    assert.equal(row.last_name, 'Carlos Molina');
+    assert.equal(row.company_name, 'Scm Transportation INC');
   });
 
   it('stores Directory listing and contact names in Title Case', () => {

@@ -56,4 +56,25 @@ describe('sync fill-missing', () => {
     assert.equal(patch.website, 'https://acme.example');
     assert.equal(patch.job_title, 'Owner');
   });
+
+  it('Instantly recases ALL CAPS names without overwriting mixed-case values', () => {
+    const patch = fillMissingLeadPatch(
+      {
+        first_name: 'SANTOS',
+        last_name: 'Carlos',
+        company_name: 'SCM TRANSPORTATION INC',
+        phone: '+1919',
+      },
+      {
+        first_name: 'Santos',
+        last_name: 'Carlos',
+        company_name: 'Scm Transportation INC',
+        phone: '+19192114882',
+      },
+    );
+    assert.equal(patch.first_name, 'Santos');
+    assert.equal(patch.last_name, undefined);
+    assert.equal(patch.company_name, 'Scm Transportation INC');
+    assert.equal(patch.phone, undefined);
+  });
 });
