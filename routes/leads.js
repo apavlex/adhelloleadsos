@@ -8,6 +8,11 @@ const router = express.Router();
 const SEARCH_TITLE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' });
 const dbService = require('../services/database');
 const { folderKeyForJobType, leadMetadataForJobType } = require('../services/pipelineFolders');
+const {
+  requestedImportFolderKey,
+  resolveLeadImportFolder,
+  stampImportFolder,
+} = require('../services/leadImportFolder');
 const { selectPipeline } = require('../services/opportunityBoards');
 const { normalizeJobType } = require('../services/scrapeJobTypes');
 const firecrawl = require('../services/firecrawl');
@@ -263,6 +268,8 @@ async function importLeadRecordsFromBuffer(buffer, originalFilename, req, import
   let skipped = 0;
   let failed = 0;
   const workspaceLeads = await dbService.getAllLeads(wid);
+  const destination = importOptions.importFolder
+    || await resolveLeadImportFolder(wid, requestedImportFolderKey(req, importOptions));
   const createdKeys = [];
   const updatedKeys = [];
   const onProgress = typeof importOptions.onProgress === 'function' ? importOptions.onProgress : null;
@@ -273,7 +280,7 @@ async function importLeadRecordsFromBuffer(buffer, originalFilename, req, import
     if (!rec.title) {
       skipped += 1;
     } else {
-      const payload = { ...rec, workspaceId: wid };
+      const payload = stampImportFolder({ ...rec, workspaceId: wid }, destination);
       const existing = findExistingLead(workspaceLeads, payload, wid);
       try {
         // eslint-disable-next-line no-await-in-loop
@@ -370,6 +377,7 @@ async function importLeadRecordsFromBuffer(buffer, originalFilename, req, import
     applied,
     rows: records.length,
     realEstateImport,
+    folderKey: destination.folderKey || '',
   };
 }
 
@@ -386,6 +394,7 @@ function startAsyncLeadImport({ buffer, fileName, req, importOptions = {} }) {
     workspaceId: req.workspaceId,
     fileName: fileName || 'import.csv',
     source: importOptions.leadSource === 'google_drive' ? 'google_drive' : 'csv',
+    folderKey: importOptions.folderKey || '',
   });
   const actorEmail = userEmail(req);
   const activityReq = {
@@ -425,6 +434,7 @@ function startAsyncLeadImport({ buffer, fileName, req, importOptions = {} }) {
           rejected: pack.rejected,
           rawRowCount: pack.rawRowCount,
           realEstateImport: !!pack.realEstateImport,
+          folderKey: pack.folderKey || importOptions.folderKey || '',
           finishedAt: Date.now(),
         });
       })
@@ -1007,6 +1017,10 @@ router.post('/drive-import/google', async (req, res, next) => {
       return res.status(401).json({ success: false, error: 'Google Drive is not connected for this account.' });
     }
     const { buffer, name } = await downloadDriveFileAsCsvBuffer(access, fileId);
+    const importFolder = await resolveLeadImportFolder(
+      req.workspaceId,
+      requestedImportFolderKey(req),
+    );
     if (wantsAsyncImport(req)) {
       const job = startAsyncLeadImport({
         buffer,
@@ -1015,6 +1029,8 @@ router.post('/drive-import/google', async (req, res, next) => {
         importOptions: {
           leadSource: 'google_drive',
           activationEvent: 'drive_csv_import',
+          folderKey: importFolder.folderKey,
+          importFolder,
         },
       });
       return res.json({ success: true, async: true, jobId: job.id, job: csvImportJobs.publicJob(job) });
@@ -1022,6 +1038,8 @@ router.post('/drive-import/google', async (req, res, next) => {
     const pack = await importLeadRecordsFromBuffer(buffer, name, req, {
       leadSource: 'google_drive',
       activationEvent: 'drive_csv_import',
+      folderKey: importFolder.folderKey,
+      importFolder,
     });
     res.json({
       success: true,
@@ -1034,6 +1052,7 @@ router.post('/drive-import/google', async (req, res, next) => {
       rawRows: pack.rawRowCount,
       rejected: pack.rejected,
       realEstateImport: !!pack.realEstateImport,
+      folderKey: pack.folderKey || importFolder.folderKey || '',
     });
   } catch (e) {
     console.error('[drive-import]', e);
@@ -1066,17 +1085,27 @@ router.post('/import', (req, res, next) => {
     }
 
     const fileName = req.file.originalname || 'import.csv';
+    const importFolder = await resolveLeadImportFolder(
+      req.workspaceId,
+      requestedImportFolderKey(req),
+    );
     if (wantsAsyncImport(req)) {
       const job = startAsyncLeadImport({
         buffer: req.file.buffer,
         fileName,
         req,
-        importOptions: {},
+        importOptions: {
+          folderKey: importFolder.folderKey,
+          importFolder,
+        },
       });
       return res.json({ success: true, async: true, jobId: job.id, job: csvImportJobs.publicJob(job) });
     }
 
-    const pack = await importLeadRecordsFromBuffer(req.file.buffer, fileName, req);
+    const pack = await importLeadRecordsFromBuffer(req.file.buffer, fileName, req, {
+      folderKey: importFolder.folderKey,
+      importFolder,
+    });
     const { created, updated, skipped, failed, rows, rawRowCount, rejected, realEstateImport } = pack;
     const applied = pack.applied;
     let q = `rows=${rows}&rawRows=${rawRowCount}&rejected=${rejected}&created=${created}&updated=${updated}&imported=${applied}&skipped=${skipped}&failed=${failed}`;
@@ -1093,8 +1122,10 @@ router.post('/import', (req, res, next) => {
         failed,
         totalRows: rows,
         realEstateImport: !!realEstateImport,
+        folderKey: pack.folderKey || importFolder.folderKey || '',
       });
     }
+    if (pack.folderKey) q += `&folderKey=${encodeURIComponent(pack.folderKey)}`;
     res.redirect(`/prospecting?tab=pipeline&${q}`);
   } catch (err) {
     next(err);

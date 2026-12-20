@@ -458,6 +458,10 @@
             </label>
             <p id="manualLeadFileName" class="text-xs font-semibold text-brand-dark dark:text-white mt-3 hidden"></p>
           </div>
+          <label for="manualLeadUploadFolder" class="block text-[10px] font-black uppercase tracking-widest text-brand-muted">Save into folder</label>
+          <select id="manualLeadUploadFolder" name="folderKey" class="w-full rounded-xl border border-brand-border dark:border-white/10 bg-white dark:bg-slate-800 px-4 py-3 text-sm font-semibold text-brand-dark dark:text-white">
+            <option value="">Businesses</option>
+          </select>
           <p id="manualLeadUploadError" class="text-sm text-red-600 dark:text-red-400 hidden"></p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
             <button type="submit" id="manualLeadUploadSubmit" disabled class="flex-1 btn-pill bg-brand-yellow/40 text-slate-400 dark:text-slate-600 py-4 text-xs font-black uppercase tracking-widest cursor-not-allowed transition-all" style="pointer-events:none">Upload &amp; import</button>

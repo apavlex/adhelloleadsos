@@ -221,7 +221,18 @@
     if (e.uploadSpinner) e.uploadSpinner.classList.add('hidden');
   }
 
+  function currentImportFolderKey() {
+    try {
+      var fromUrl = String(new URLSearchParams(window.location.search).get('folderKey') || '').trim();
+      if (fromUrl) return fromUrl;
+    } catch (_) {
+      /* ignore */
+    }
+    return '';
+  }
+
   function redirectAfterImport(job) {
+    var folderKey = String((job && job.folderKey) || currentImportFolderKey() || '').trim();
     var q =
       'tab=pipeline&origin=csv&includeFoldered=1&source=all&rows=' +
       encodeURIComponent(job.total || 0) +
@@ -240,6 +251,7 @@
       '&failed=' +
       encodeURIComponent(job.failed || 0);
     if (job.realEstateImport) q += '&realEstate=1';
+    if (folderKey) q += '&folderKey=' + encodeURIComponent(folderKey);
     window.location.href = '/prospecting?' + q;
   }
 
@@ -310,6 +322,8 @@
     });
     var body = new FormData();
     body.append('csvfile', file);
+    var folderKey = currentImportFolderKey();
+    if (folderKey) body.append('folderKey', folderKey);
     fetch('/leads/import?async=1', {
       method: 'POST',
       credentials: 'same-origin',

@@ -175,13 +175,13 @@
                       method: 'POST',
                       credentials: 'same-origin',
                       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                      body: JSON.stringify({ fileId: fileId, async: true }),
+                      body: JSON.stringify({ fileId: fileId, async: true, folderKey: (new URLSearchParams(window.location.search).get('folderKey') || '') }),
                     })
                   : fetch('/leads/drive-import/google', {
                       method: 'POST',
                       credentials: 'same-origin',
                       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                      body: JSON.stringify({ fileId: fileId, async: true }),
+                      body: JSON.stringify({ fileId: fileId, async: true, folderKey: (new URLSearchParams(window.location.search).get('folderKey') || '') }),
                     }).then(function (r) {
                       return r.json().then(function (j) { return { ok: r.ok, j: j }; });
                     });
@@ -205,6 +205,7 @@
                       + '&skipped=' + encodeURIComponent(j.skipped || 0)
                       + '&failed=' + encodeURIComponent(j.failed || 0);
                     if (j.realEstateImport) q += '&realEstate=1';
+                    if (j.folderKey) q += '&folderKey=' + encodeURIComponent(j.folderKey);
                     window.location.href = '/prospecting?' + q;
                   })
                   .catch(function (e) {
