@@ -5,6 +5,7 @@
 
 const BASE = 'https://api.instantly.ai';
 const BATCH_LIMIT = 1000;
+const REQUEST_TIMEOUT_MS = 25000;
 
 const CAMPAIGN_STATUS = {
   0: 'Draft',
@@ -59,15 +60,33 @@ async function request(integrationEnv, path, { method = 'GET', body, fetchImpl }
   if (typeof fetchFn !== 'function') {
     throw new Error('Instantly client has no fetch implementation.');
   }
-  const res = await fetchFn(`${BASE}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${key}`,
-      Accept: 'application/json',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const timeoutMs = Math.max(30, Number(process.env.INSTANTLY_TIMEOUT_MS) || REQUEST_TIMEOUT_MS);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetchFn(`${BASE}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${key}`,
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    const name = err && err.name;
+    if (controller.signal.aborted || name === 'TimeoutError' || name === 'AbortError') {
+      const timeoutErr = new Error('Instantly took too long to respond. Try again.');
+      timeoutErr.code = 'INSTANTLY_TIMEOUT';
+      timeoutErr.status = 504;
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   const text = await res.text();
   let data = null;
   if (text) {
@@ -325,6 +344,7 @@ async function replyToEmail(integrationEnv, opts = {}) {
 module.exports = {
   BASE,
   BATCH_LIMIT,
+  REQUEST_TIMEOUT_MS,
   apiKey,
   isConfigured,
   campaignStatusLabel,

@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const instantlyClient = require('../services/instantlyClient');
 const instantlyExport = require('../services/instantlyExport');
 
@@ -147,6 +149,57 @@ test('a rejected key surfaces Instantly’s message', async () => {
   );
 });
 
+test('hung Instantly calls time out instead of stalling Send', async () => {
+  const prev = process.env.INSTANTLY_TIMEOUT_MS;
+  process.env.INSTANTLY_TIMEOUT_MS = '40';
+  const fetchImpl = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      const signal = init && init.signal;
+      if (!signal) return;
+      const onAbort = () => {
+        const err = new Error('aborted');
+        err.name = signal.reason && signal.reason.name ? signal.reason.name : 'AbortError';
+        reject(err);
+      };
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    });
+  try {
+    await assert.rejects(
+      () => instantlyClient.listCampaigns({ INSTANTLY_API_KEY: 'k' }, { fetchImpl, pageLimit: 1, limit: 1 }),
+      (err) => err.code === 'INSTANTLY_TIMEOUT' && /too long/i.test(err.message),
+    );
+  } finally {
+    if (prev === undefined) delete process.env.INSTANTLY_TIMEOUT_MS;
+    else process.env.INSTANTLY_TIMEOUT_MS = prev;
+  }
+});
+
+test('export returns after Instantly upload even if fill-missing stalls', async () => {
+  const started = Date.now();
+  const result = await instantlyExport.exportLeads({
+    integrationEnv: { INSTANTLY_API_KEY: 'secret-key' },
+    campaignId: 'camp-1',
+    fillMissingBudgetMs: 40,
+    leads: [{ key: 'lead:1', title: 'Spark Electric', email: 'ada@spark.example', contactName: 'Ada' }],
+    client: {
+      isConfigured: () => true,
+      addLeads: async () => ({
+        total_sent: 1,
+        leads_uploaded: 1,
+        duplicated_leads: 0,
+        skipped_count: 0,
+        invalid_email_count: 0,
+        in_blocklist: 0,
+      }),
+      listLeads: () => new Promise(() => {}),
+      patchLead: async () => ({}),
+    },
+  });
+  assert.ok(Date.now() - started < 1500, 'Send must not wait on stalled fill-missing');
+  assert.equal(result.uploaded, 1);
+});
+
 test('list campaigns follows the cursor', async () => {
   const pages = [];
   const fetchImpl = mockFetch(async (url) => {
@@ -165,3 +218,17 @@ test('list campaigns follows the cursor', async () => {
   assert.match(pages[1], /starting_after=c1/);
   assert.equal(instantlyClient.campaignStatusLabel(1), 'Active');
 });
+
+test('Instantly send UI shows loading and looks up only selected leads', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/js/instantly-export.js'), 'utf8');
+  const modal = fs.readFileSync(path.join(__dirname, '../views/partials/bulk_action_bar.ejs'), 'utf8');
+  const route = fs.readFileSync(path.join(__dirname, '../routes/instantly.js'), 'utf8');
+  assert.match(js, /Sending…/);
+  assert.match(js, /SEND_TIMEOUT_MS/);
+  assert.match(js, /AbortController/);
+  assert.match(js, /timed out/);
+  assert.match(modal, /instantlyExportStatus/);
+  assert.match(route, /getLead\(/);
+  assert.doesNotMatch(route, /getAllLeads/);
+});
+

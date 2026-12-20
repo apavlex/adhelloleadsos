@@ -151,6 +151,23 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-19 — Instantly Send stuck then “export failed” (1.0.951)
+
+### Symptom
+- Pipeline Instantly modal: Send looked stuck (no loading), then generic **Instantly export failed.**
+
+### Cause
+- Export loaded **all** workspace leads, then Instantly add + fill-missing with **no Instantly timeout**.
+- Proxy/gateway timeout returned non-JSON; client parse failed → generic error. Send stayed disabled with no status text.
+
+### Fix
+- Resolve only selected lead keys. Instantly HTTP 25s timeout. Fill-missing budget 8s so Send returns after upload.
+- Modal: Loading campaigns… / Sending… + status line; timeout/502 copy; Send re-enables on failure.
+
+### Key files
+- `public/js/instantly-export.js`, `routes/instantly.js`, `services/instantlyClient.js`, `services/instantlyExport.js`
+- `views/partials/bulk_action_bar.ejs`, `tests/instantlyExport.test.js`
+
 ## 2026-12-18 — MCP Marketing designs + GHL media sync (1.0.950)
 
 ### What

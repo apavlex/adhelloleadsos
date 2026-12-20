@@ -11,6 +11,7 @@ const { toSyncDisplayName } = require('../utils/nameCleaner');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LEADS = 2000;
+const FILL_MISSING_BUDGET_MS = 8000;
 
 function clean(value, max = 180) {
   const s = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
@@ -265,6 +266,7 @@ async function exportLeads({
   fetchImpl,
   markLead,
   fillMissing = true,
+  fillMissingBudgetMs = FILL_MISSING_BUDGET_MS,
 } = {}) {
   const api = client || instantlyClient;
   if (!api.isConfigured(integrationEnv)) {
@@ -355,14 +357,30 @@ async function exportLeads({
   // Instantly skips duplicates via skip_if_in_*; patch blank fields on existing rows.
   if (fillMissing !== false && prepared.length && typeof api.listLeads === 'function' && typeof api.patchLead === 'function') {
     try {
-      filledMissing = await fillMissingOnExistingLeads({
-        api,
-        integrationEnv,
-        campaignId: campaign,
-        listId: list,
-        prepared,
-        fetchImpl,
-      });
+      let budgetTimer = null;
+      const budgetMs = Math.max(0, Number(fillMissingBudgetMs) || 0);
+      try {
+        filledMissing = await Promise.race([
+          fillMissingOnExistingLeads({
+            api,
+            integrationEnv,
+            campaignId: campaign,
+            listId: list,
+            prepared,
+            fetchImpl,
+          }).finally(() => {
+            if (budgetTimer) clearTimeout(budgetTimer);
+          }),
+          new Promise((resolve) => {
+            budgetTimer = setTimeout(
+              () => resolve({ updated: 0, checked: 0, timedOut: true }),
+              budgetMs,
+            );
+          }),
+        ]);
+      } finally {
+        if (budgetTimer) clearTimeout(budgetTimer);
+      }
     } catch (_) {
       filledMissing = { updated: 0, checked: 0 };
     }
@@ -384,6 +402,7 @@ async function exportLeads({
 
 module.exports = {
   MAX_LEADS,
+  FILL_MISSING_BUDGET_MS,
   normalizeEmail,
   rowsForLead,
   fillMissingLeadPatch,
