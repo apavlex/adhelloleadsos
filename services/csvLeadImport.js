@@ -984,7 +984,8 @@ function mergeCarrierDuplicates(leads) {
   const out = [];
   const byKey = new Map();
   for (const lead of leads) {
-    const key = lead.mcNumber ? `mc:${lead.mcNumber}` : lead.dotNumber ? `dot:${lead.dotNumber}` : '';
+    // DOT identifies the carrier. The same MC can appear on two different DOTs.
+    const key = lead.dotNumber ? `dot:${lead.dotNumber}` : lead.mcNumber ? `mc:${lead.mcNumber}` : '';
     if (!key) {
       out.push(lead);
       continue;

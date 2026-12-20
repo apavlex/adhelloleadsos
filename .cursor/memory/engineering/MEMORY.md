@@ -151,7 +151,7 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
-## 2026-12-20 — Instantly Send uploaded 0 / stuck at 0 (1.0.956)
+## 2026-12-20 — Instantly Send uploaded 0 / stuck at 0 (1.0.957)
 
 ### Symptom
 - Pipeline Instantly send of 2491 leads sat at 0, then **Sent 0 to Instantly · 97 skipped (no email)**.
@@ -167,6 +167,21 @@
 
 ### Key files
 - `public/js/instantly-export.js`, `routes/instantly.js`, `services/instantlyExport.js`, `services/instantlyClient.js`, `services/database.js`
+
+## 2026-12-20 — Carrier import collapsed different USDOT rows (1.0.956)
+
+### Symptom
+- NC carrier CSV had 634 rows. Folder **North Carolina Truckers** showed 631 leads after import.
+
+### Cause
+- Carrier rows were merged by MC number. ALL-STAR HAULING (DOT 3615409) and CRADDOCKS TRANSPORTATION (DOT 3046872) share MC 48229, so one carrier was dropped. Two REPL brokerage rows with different DOTs were also merged. Save then matched remaining rows by phone even when USDOT differed.
+
+### Fix
+- Collapse carrier rows only when the USDOT matches. If both leads have a USDOT and the numbers differ, phone/email/name matches do not merge them.
+- Same USDOT with two insurance rows still becomes one lead.
+
+### Key files
+- `services/csvLeadImport.js`, `services/leadDedupe.js`
 
 ## 2026-12-20 — CSV import files leads into a folder (1.0.955)
 

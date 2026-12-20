@@ -116,6 +116,32 @@ describe('csvLeadImport parse', () => {
     assert.equal(leads[3].jobType, undefined);
   });
 
+  it('keeps different USDOT carriers separate when they share an MC number', () => {
+    const csv = [
+      'Type,MC No.,Auth,DOT No,Name,Address,City,St,Zip,County,Phone,Fax No,Company Rep,Email,Power,Driver,Cargo,Fleet Operations,Safety Rate,Rating Date,Ins Co,Cover,EffDate,Month,Day,Year,Policy No',
+      'FF,48229,P,3615409,ALL-STAR HAULING,716 HIDDENLAKE CT,BROWNS SUMMIT,NC,27214,GUILFORD,3364055892,,DENISE H RUCKER,terryhooks42@gmail.com,0,0,4,A,,  /  /,INTEGON,BI&PD,12/20/2024,12,20,2024,2025403382',
+      'MC,48229,P,3046872,CRADDOCKS TRANSPORTATION,1883 SCULL RD,RAEFORD,NC,28376,HOKE,9109782465,,MICHAEL CRADDOCK,craddockstrans@gmail.com,B,1,ATVXY,A,,  /  /,INTEGON,BI&PD,12/20/2024,12,20,2024,2025403382',
+      'MC,206004,B,2214061,REPL BROKERAGE HOLDING LL,PO BOX 7205,CHARLOTTE,NC,28241,MECKLENBURG,7045048922,,,,0,0,,A,,  /  /,SURETEC,Bond,12/16/2023,12,16,2023,3519625',
+      'MC,206004,B,3565557,REPL BROKERAGE HOLDINGS L,5950 FAIRVIEW RD,CHARLOTTE,NC,28210,MECKLENBURG,7045048922,,ONU OKEBIE,onu@reservequitypartners.com,0,0,,A,,  /  /,SURETEC,Bond,12/16/2023,12,16,2023,3519625',
+      'MC,127810,C,90867,SHERMAN AND BODDIE INC,P O BOX 621,OXFORD,NC,27565,GRANVILLE,9196937371,,S.G. SLAUGHTER,,G,12,A,A,,  /  /,ERIE,BI&PD,12/31/2019,12,31,2019,Q12',
+      'MC,127810,C,90867,SHERMAN AND BODDIE INC,P O BOX 621,OXFORD,NC,27565,GRANVILLE,9196937371,,S.G. SLAUGHTER,,G,12,A,A,,  /  /,TRAVELERS,Cargo,12/31/2008,12,31,2008,9460',
+    ].join('\n');
+    const { leads, rawRowCount } = parseImportFile(Buffer.from(csv, 'utf8'), 'NC - December cleaned.csv');
+    assert.equal(rawRowCount, 6);
+    assert.equal(leads.length, 5);
+    assert.deepEqual(
+      leads.map((lead) => lead.title),
+      [
+        'ALL-STAR HAULING',
+        'CRADDOCKS TRANSPORTATION',
+        'REPL BROKERAGE HOLDING LL',
+        'REPL BROKERAGE HOLDINGS L',
+        'SHERMAN AND BODDIE INC',
+      ],
+    );
+    assert.match(leads[4].updates[0].message, /Cargo/);
+  });
+
   it('keeps a normal type column as the category', () => {
     const csv = 'name,type,state\nAcme Paint,Painter,OR\n';
     const { leads } = parseImportFile(Buffer.from(csv, 'utf8'), 'leads.csv');

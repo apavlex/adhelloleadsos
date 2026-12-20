@@ -155,8 +155,20 @@ function mapsPlaceKeysConflict(existing, incoming) {
   return a !== b;
 }
 
+/** True when both sides have USDOT numbers that disagree (distinct carriers). */
+function carrierDotsConflict(existing, incoming) {
+  const a = String(existing?.dotNumber || '').trim();
+  const b = String(incoming?.dotNumber || '').trim();
+  if (!a || !b) return false;
+  return a !== b;
+}
+
 function weakIdentityConflict(existing, incoming) {
-  return listingPageUrlsDiffer(existing, incoming) || mapsPlaceKeysConflict(existing, incoming);
+  return (
+    listingPageUrlsDiffer(existing, incoming) ||
+    mapsPlaceKeysConflict(existing, incoming) ||
+    carrierDotsConflict(existing, incoming)
+  );
 }
 
 function computeDedupeKey(lead) {

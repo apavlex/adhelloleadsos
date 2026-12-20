@@ -148,4 +148,30 @@ describe('leadDedupe', () => {
     assert.ok(match);
     assert.equal(match.key, 'lead:9');
   });
+
+  it('does not merge carriers that share a phone but have different USDOT numbers', () => {
+    const existing = [
+      {
+        key: 'lead:dot',
+        workspaceId: 'default',
+        title: 'REPL BROKERAGE HOLDING LL',
+        phone: '7045048922',
+        dotNumber: '2214061',
+        mcNumber: '206004',
+        city: 'CHARLOTTE',
+        state: 'NC',
+      },
+    ];
+    const incoming = {
+      workspaceId: 'default',
+      title: 'REPL BROKERAGE HOLDINGS L',
+      phone: '7045048922',
+      email: 'onu@reservequitypartners.com',
+      dotNumber: '3565557',
+      mcNumber: '206004',
+      city: 'CHARLOTTE',
+      state: 'NC',
+    };
+    assert.equal(findExistingLead(existing, incoming, 'default'), null);
+  });
 });
