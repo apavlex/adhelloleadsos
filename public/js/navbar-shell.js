@@ -1005,12 +1005,41 @@ function readJsonReply(r) {
       });
   }
 
+  function loadManualLeadUploadFolders() {
+    var select = document.getElementById('manualLeadUploadFolder');
+    if (!select) return;
+    var preferred = '';
+    try { preferred = String(new URLSearchParams(window.location.search).get('folderKey') || '').trim(); } catch (_) { preferred = ''; }
+    fetch('/prospecting/folders-inbox.json', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        var folders = data && Array.isArray(data.folders) ? data.folders : [];
+        if (!folders.length) return;
+        select.innerHTML = '';
+        folders.forEach(function (folder) {
+          if (!folder || !folder.key) return;
+          var option = document.createElement('option');
+          option.value = folder.key;
+          option.textContent = folder.name || 'Folder';
+          select.appendChild(option);
+        });
+        if (preferred && Array.prototype.some.call(select.options, function (opt) { return opt.value === preferred; })) {
+          select.value = preferred;
+        } else {
+          var businesses = folders.find(function (folder) { return folder && folder.isPipelineDefault && String(folder.name || '') === 'Businesses'; });
+          if (businesses && businesses.key) select.value = businesses.key;
+        }
+      })
+      .catch(function () { /* keep the Businesses fallback option */ });
+  }
+
   function openManualLead() {
     if (!mlModal) return;
     mlModal.classList.remove('hidden');
     mlModal.classList.add('flex');
     mlModal.setAttribute('aria-hidden', 'false');
     if (mlErr) { mlErr.classList.add('hidden'); mlErr.textContent = ''; }
+    loadManualLeadUploadFolders();
     var mobileMenu = document.getElementById('mobileMenu');
     if (mobileMenu && !mobileMenu.classList.contains('hidden')) {
       mobileMenu.classList.add('hidden', 'opacity-0', 'pointer-events-none');
@@ -1274,6 +1303,12 @@ function readJsonReply(r) {
       if (mlUploadSubmit) { mlUploadSubmit.disabled = true; mlUploadSubmit.textContent = 'Importing…'; }
       var fd = new FormData();
       fd.append('csvfile', file);
+      var folderSelect = document.getElementById('manualLeadUploadFolder');
+      var folderKey = folderSelect ? String(folderSelect.value || '').trim() : '';
+      if (!folderKey) {
+        try { folderKey = String(new URLSearchParams(window.location.search).get('folderKey') || '').trim(); } catch (_) { folderKey = ''; }
+      }
+      if (folderKey) fd.append('folderKey', folderKey);
       fetch('/leads/import', {
         method: 'POST',
         headers: { Accept: 'application/json' },
@@ -1287,7 +1322,7 @@ function readJsonReply(r) {
           if (mlUploadSubmit) { mlUploadSubmit.disabled = false; mlUploadSubmit.textContent = 'Upload & import'; }
           if (ok && data.success) {
             closeManualLead();
-            window.location.href = '/prospecting?tab=pipeline&origin=csv&includeFoldered=1&source=all&imported=' + (data.imported || 0) + '&created=' + (data.created || 0) + '&updated=' + (data.updated || 0) + '&skipped=' + (data.skipped || 0) + '&failed=' + (data.failed || 0) + (data.realEstateImport ? '&realEstate=1' : '');
+            window.location.href = '/prospecting?tab=pipeline&origin=csv&includeFoldered=1&source=all&imported=' + (data.imported || 0) + '&created=' + (data.created || 0) + '&updated=' + (data.updated || 0) + '&skipped=' + (data.skipped || 0) + '&failed=' + (data.failed || 0) + (data.folderKey ? '&folderKey=' + encodeURIComponent(data.folderKey) : '') + (data.realEstateImport ? '&realEstate=1' : '');
             return;
           }
           if (mlFileName && file) {

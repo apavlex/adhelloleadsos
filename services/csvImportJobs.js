@@ -27,7 +27,7 @@ function pruneJobs(now = Date.now()) {
   }
 }
 
-function createJob({ workspaceId, fileName, source }) {
+function createJob({ workspaceId, fileName, source, folderKey }) {
   pruneJobs();
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -36,6 +36,7 @@ function createJob({ workspaceId, fileName, source }) {
     workspaceId: String(workspaceId || ''),
     fileName: String(fileName || 'import.csv'),
     source: String(source || 'csv'),
+    folderKey: String(folderKey || ''),
     status: 'queued',
     processed: 0,
     total: 0,
@@ -94,6 +95,7 @@ function publicJob(job) {
     rejected: job.rejected,
     rawRowCount: job.rawRowCount,
     realEstateImport: !!job.realEstateImport,
+    folderKey: job.folderKey || '',
     error: job.error,
     startedAt: job.startedAt,
     updatedAt: job.updatedAt,

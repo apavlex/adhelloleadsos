@@ -151,7 +151,7 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
-## 2026-12-20 — Instantly Send uploaded 0 / stuck at 0 (1.0.954)
+## 2026-12-20 — Instantly Send uploaded 0 / stuck at 0 (1.0.956)
 
 ### Symptom
 - Pipeline Instantly send of 2491 leads sat at 0, then **Sent 0 to Instantly · 97 skipped (no email)**.
@@ -167,6 +167,21 @@
 
 ### Key files
 - `public/js/instantly-export.js`, `routes/instantly.js`, `services/instantlyExport.js`, `services/instantlyClient.js`, `services/database.js`
+
+## 2026-12-20 — CSV import files leads into a folder (1.0.955)
+
+### Symptom
+- Folder manager showed **North Carolina Truckers** and **South Carolina** at 0 leads after CSV import, while the pipeline still listed the imported rows.
+
+### Cause
+- `/leads/import` saved each row with no `folderKey`. Folder counts only include leads filed in that folder.
+
+### Fix
+- Import files leads into the open folder, or the chosen upload folder, or Businesses when none is selected.
+- Re-importing the same file into a folder moves those leads there.
+
+### Key files
+- `services/leadImportFolder.js`, `routes/leads.js`, `public/js/pipeline-import-export-menus.js`, `public/js/navbar-shell.js`
 
 ## 2026-12-19 — Export names Title Case, not ALL CAPS (1.0.953)
 
