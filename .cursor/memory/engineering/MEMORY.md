@@ -151,6 +151,15 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-19 — Instantly Send progress + batches (1.0.952)
+
+### What
+- Send 100 leads per request so 2,000+ selections (e.g. 2491) finish without the 90s client timeout.
+- Modal status: **Transferred N of TOTAL** plus a progress bar.
+
+### Key files
+- `public/js/instantly-export.js`, `views/partials/bulk_action_bar.ejs`
+
 ## 2026-12-19 — Instantly Send stuck then “export failed” (1.0.951)
 
 ### Symptom
