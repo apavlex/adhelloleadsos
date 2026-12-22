@@ -20,6 +20,7 @@ describe('pipelineColumnPresets', () => {
     assert.equal(d.vis.sponsored, false);
     assert.equal(d.vis.category, true);
     assert.equal(d.vis.phone, true);
+    assert.equal(d.vis.effectiveDate, true);
   });
 
   it('keeps agency Maps columns for agency_gap workspaces', () => {

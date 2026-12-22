@@ -1743,6 +1743,16 @@ document.addEventListener('DOMContentLoaded', () => {
           c = (parseInt(a.lastEnrichedMs, 10) || 0) - (parseInt(b.lastEnrichedMs, 10) || 0);
           if (c === 0) c = cmpStr(a.title || '', b.title || '');
           break;
+        case 'effectivedate': {
+          const ea = String(a.effectiveDateIso || '').trim();
+          const eb = String(b.effectiveDateIso || '').trim();
+          if (!ea && !eb) c = 0;
+          else if (!ea) c = descending ? -1 : 1;
+          else if (!eb) c = descending ? 1 : -1;
+          else c = ea.localeCompare(eb);
+          if (c === 0) c = cmpStr(a.title || '', b.title || '');
+          break;
+        }
         case 'actions':
           c = getUnifiedClientScore(a) - getUnifiedClientScore(b);
           if (c === 0) c = cmpStr(a.title || '', b.title || '');
@@ -2135,6 +2145,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'webPlatform', label: 'Website platform', defaultHidden: true },
         { id: 'aiAudit', label: 'AI audit score', defaultHidden: true },
         { id: 'lastEnriched', label: 'Last enriched', defaultHidden: true },
+        { id: 'effectiveDate', label: 'Effective date', defaultHidden: true },
         { id: 'actions', label: 'Actions' },
       ];
       const REAL_ESTATE_IMPORT_COLUMNS = [
