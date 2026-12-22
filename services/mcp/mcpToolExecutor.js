@@ -35,6 +35,7 @@ const TOOL_NAMES = [
   'update_lead',
   'bulk_update_leads',
   'search_leads',
+  'find_leads_by_effective_date',
   'find_leads',
   'get_search_status',
   'bookmark_leads',
@@ -172,6 +173,9 @@ async function executeCrmTool(rawCtx, toolName, args) {
         break;
       case 'search_leads':
         result = await crm.searchLeads(ctx, input);
+        break;
+      case 'find_leads_by_effective_date':
+        result = await crm.findLeadsByEffectiveDate(ctx, input);
         break;
       case 'list_opportunity_pipelines':
         result = await ops.listOpportunityPipelines(ctx);
@@ -327,6 +331,9 @@ function summarizeToolResult(toolName, payload) {
   }
   if (toolName === 'search_leads' && Array.isArray(payload.leads)) {
     return `${payload.leads.length} matches`;
+  }
+  if (toolName === 'find_leads_by_effective_date' && payload.pagination) {
+    return `${payload.pagination.total} effective-date matches`;
   }
   if (toolName === 'list_opportunity_pipelines' && Array.isArray(payload.pipelines)) {
     return `${payload.pipelines.length} pipelines`;
@@ -756,6 +763,40 @@ function getOpenAiFunctionTools() {
             offset: { type: 'integer', minimum: 0 },
           },
           required: ['query'],
+          additionalProperties: false,
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'find_leads_by_effective_date',
+        description:
+          'Scan CRM leads for insurance or policy effective dates. Use this when the user asks which leads have an effective date, renewal, or policy date next month, this month, in a named month, or between two dates. Default is next month. Without a year, matches that month in any year because carrier effective dates are often the original policy year. Reads the lead effective-date field, import fields, and notes labeled Effective.',
+        parameters: {
+          type: 'object',
+          properties: {
+            when: {
+              type: 'string',
+              enum: ['next_month', 'this_month'],
+              description: 'next_month (default) or this_month. Ignored when month, from, or to is set.',
+            },
+            month: {
+              type: 'string',
+              description: 'Month number 1-12 or a month name such as January.',
+            },
+            year: {
+              type: 'integer',
+              description: 'Optional calendar year. Omit to match the month in any year.',
+            },
+            from: { type: 'string', description: 'Range start, e.g. 2027-01-01 or 1/1/2027.' },
+            to: { type: 'string', description: 'Range end, e.g. 2027-01-31 or 1/31/2027.' },
+            folder_id: { type: 'string', description: 'Limit to this folder key.' },
+            folder_name: { type: 'string', description: 'Limit to this folder name, including subfolders.' },
+            stage: { type: 'string', description: 'Limit to a prospecting stage or status, e.g. New Trucking Lead.' },
+            limit: { type: 'integer', minimum: 1, maximum: 100 },
+            offset: { type: 'integer', minimum: 0 },
+          },
           additionalProperties: false,
         },
       },

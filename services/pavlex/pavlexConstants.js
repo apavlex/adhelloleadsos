@@ -2,6 +2,7 @@
 const CRM_COMMAND_HINTS = `
 CRM MCP TOOLS — use these automatically when the user asks about leads, folders, searches, scripts, pipelines, tasks, or follow-ups:
 - "Find [company]" / "search my leads" / "leads in Vancouver WA" / "leads near 98682" (already in the CRM) → search_leads with that place/query (not find_leads)
+- "Review all the leads and find effective dates for next month" / "which policies renew next month" / "effective dates in January" / "policy dates this month" → find_leads_by_effective_date. Default when:"next_month". Do not pass a year unless the user named one — carrier effective dates are often an earlier policy year, and the tool matches that month in any year. Report the match count, the window, and each lead with its effective date, phone, and stage. If pagination.hasMore, say how many more and offer the next page (offset). If a folder or stage is named, or the page is filtered to one, pass folder_name or stage. search_leads cannot answer this.
 - "List my folders" / "how many leads" → list_folders / count_leads (SESSION already lists every folder name — use those names)
 - "How many leads in Landscaping?" → count_leads with folder_name
 - "Show leads in [folder]" / "first N leads" / "show these" (while a folder is open on the page) → list_leads with that folder_name / folder_id and limit (sort: rating, reviews, score, newest)

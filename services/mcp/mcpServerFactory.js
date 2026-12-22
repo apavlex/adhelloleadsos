@@ -162,6 +162,7 @@ const READ_ONLY_TOOLS = new Set([
   'list_leads',
   'get_lead',
   'search_leads',
+  'find_leads_by_effective_date',
   'get_search_status',
   'list_tags',
   'get_ghl_sync_status',
@@ -553,6 +554,27 @@ function createCrmMcpServer(ctx) {
   );
 
   register(
+    'find_leads_by_effective_date',
+    {
+      description:
+        'Scan CRM leads for insurance or policy effective dates. Use for effective dates, renewals, or policy dates next month, this month, a named month, or a date range. Default is next month. Without a year, matches that month in any year.',
+      inputSchema: z.object({
+        when: z.enum(['next_month', 'this_month']).optional().describe('next_month (default) or this_month.'),
+        month: z.union([z.string(), z.number()]).optional().describe('Month 1-12 or a month name.'),
+        year: z.number().int().optional().describe('Optional calendar year. Omit to match the month in any year.'),
+        from: z.string().optional().describe('Range start date.'),
+        to: z.string().optional().describe('Range end date.'),
+        folder_id: z.string().optional(),
+        folder_name: z.string().optional(),
+        stage: z.string().optional().describe('Prospecting stage or status.'),
+        limit: z.number().int().min(1).max(100).optional(),
+        offset: z.number().int().min(0).optional(),
+      }),
+    },
+    async (args) => runTool(ctx, 'find_leads_by_effective_date', args),
+  );
+
+  register(
     'list_opportunity_pipelines',
     {
       description: 'List opportunity pipelines, stages, active pipeline, and templates.',
@@ -834,6 +856,27 @@ function getOpenAiToolManifest() {
             offset: { type: 'integer', minimum: 0 },
           },
           required: ['query'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'find_leads_by_effective_date',
+        description:
+          'Scan CRM leads for insurance or policy effective dates next month, this month, a named month, or a date range.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            when: { type: 'string', enum: ['next_month', 'this_month'] },
+            month: { type: 'string' },
+            year: { type: 'integer' },
+            from: { type: 'string' },
+            to: { type: 'string' },
+            folder_id: { type: 'string' },
+            folder_name: { type: 'string' },
+            stage: { type: 'string' },
+            limit: { type: 'integer', minimum: 1, maximum: 100 },
+            offset: { type: 'integer', minimum: 0 },
+          },
           additionalProperties: false,
         },
       },
