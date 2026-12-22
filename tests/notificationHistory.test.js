@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildNotificationHistory } = require('../services/notificationHistory');
+const { buildNotificationHistory, notificationChannel } = require('../services/notificationHistory');
 
 const NOW = Date.parse('2026-10-05T23:00:00Z');
 const iso = (hoursAgo) => new Date(NOW - hoursAgo * 3600000).toISOString();
@@ -44,7 +44,12 @@ test('history merges inbound, searches, and logged notifications newest first', 
       'Lead search failed',
     ],
   );
-  assert.deepEqual(h.counts, { all: 7, inbound: 3, search: 2, other: 2 });
+  assert.equal(h.counts.all, 7);
+  assert.equal(h.counts.inbound, 3);
+  assert.equal(h.counts.search, 2);
+  assert.equal(h.counts.other, 2);
+  assert.equal(h.counts.sms, 2);
+  assert.equal(h.counts.calls, 1);
   const [, , newText, , search, oldText, failed] = h.items;
   assert.equal(newText.status, 'open');
   assert.equal(oldText.status, 'handled');
@@ -60,4 +65,16 @@ test('history filters by kind', () => {
   assert.equal(h.kind, 'search');
   assert.deepEqual(h.items.map((i) => i.kind), ['search', 'search']);
   assert.equal(h.counts.all, 7);
+});
+
+test('history filters email, sms, and calls separately', () => {
+  assert.equal(notificationChannel({ type: 'email' }), 'email');
+  assert.equal(notificationChannel({ type: 'sms' }), 'sms');
+  assert.equal(notificationChannel({ type: 'missed_call' }), 'calls');
+  const sms = buildNotificationHistory({ leads, searches, logged, userEmail: 'me@x.com', now: NOW, kind: 'sms' });
+  assert.equal(sms.kind, 'sms');
+  assert.ok(sms.items.every((i) => i.type === 'sms'));
+  assert.equal(sms.counts.sms, 2);
+  assert.equal(sms.counts.calls, 1);
+  assert.equal(sms.counts.email, 0);
 });

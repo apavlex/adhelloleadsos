@@ -146,6 +146,12 @@ router.get('/inbound', async (req, res, next) => {
     if (ghlPaused) {
       items = items.filter((it) => !it || !GHL_ACTIVITY_TYPES.has(it.type));
     }
+    // Mark all reviewed hides inbound that arrived before the review. A newer
+    // email, text, or call on the same lead shows up again.
+    const reviewedMs = notificationReview.getReviewedMs(email);
+    if (reviewedMs) {
+      items = items.filter((it) => Date.parse(String((it && it.at) || '')) > reviewedMs);
+    }
     res.json({
       success: true,
       items,

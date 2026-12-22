@@ -151,6 +151,19 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-22 — Bell Mark all reviewed left inbound count (1.0.957)
+
+### Symptom
+- Mark all reviewed showed the caught-up toast, but the bell badge stayed at 15 and the inbound email list stayed open.
+- The bell stacked Inbound and Recent instead of channel tabs.
+
+### Fix
+- Inbound items at or before the review time stay hidden until a newer email, text, or call arrives.
+- The bell and Notifications page use Email, SMS, Calls, Forms, Searches, and Other tabs for the types that are present.
+
+### Key files
+- `routes/notifications.js`, `public/js/nav-inbound.js`, `views/partials/navbar.ejs`, `views/notifications.ejs`
+
 ## 2026-12-20 — Carrier import collapsed different USDOT rows (1.0.956)
 
 ### Symptom

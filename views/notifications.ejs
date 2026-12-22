@@ -1,10 +1,13 @@
 <%
   const _tabs = [
     { id: 'all', label: 'All' },
-    { id: 'inbound', label: 'Inbound' },
-    { id: 'search', label: 'Searches' },
+    { id: 'email', label: 'Email' },
+    { id: 'sms', label: 'SMS' },
+    { id: 'calls', label: 'Calls' },
+    { id: 'forms', label: 'Forms' },
+    { id: 'searches', label: 'Searches' },
     { id: 'other', label: 'Other' },
-  ];
+  ].filter(function (t) { return t.id === 'all' || (counts && counts[t.id]); });
   // Dedicated GHL missed-call / SMS list (Lead Connector Call links) lives at /notifications/ghl.
   const _tone = {
     form: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
@@ -57,7 +60,7 @@
 
     <nav class="flex flex-wrap gap-2 mb-6" aria-label="Filter notifications">
       <% _tabs.forEach(function (t) { const on = kind === t.id; %>
-      <a href="/notifications<%= t.id === 'all' ? '' : '?kind=' + t.id %>" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= on ? 'btn-primary' : 'border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 text-brand-muted hover:text-brand-yellow' %>" <%= on ? 'aria-current=page' : '' %>>
+      <a href="/notifications<%= t.id === 'all' ? '' : '?kind=' + t.id %>" class="btn-pill px-4 py-2 text-[10px] font-black uppercase tracking-widest <%= on || (kind === 'search' && t.id === 'searches') ? 'btn-primary' : 'border border-brand-border dark:border-white/10 bg-white dark:bg-slate-900 text-brand-muted hover:text-brand-yellow' %>" <%= on ? 'aria-current=page' : '' %>>
         <%= t.label %> <span class="tabular-nums opacity-70"><%= counts[t.id] || 0 %></span>
       </a>
       <% }) %>

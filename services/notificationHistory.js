@@ -6,7 +6,18 @@ const { TYPE_LABELS, ACTIONABLE_TYPES, lastFollowUpMs } = require('./inboundEven
 
 const DEFAULT_DAYS = 30;
 const DEFAULT_LIMIT = 300;
-const KINDS = ['inbound', 'search', 'other'];
+const KINDS = ['inbound', 'search', 'other', 'email', 'sms', 'calls', 'forms', 'searches'];
+
+/** Bell and history tabs. Calls covers missed calls, voicemails, and inbound calls. */
+function notificationChannel(item) {
+  const type = String((item && item.type) || '');
+  if (type === 'email') return 'email';
+  if (type === 'sms') return 'sms';
+  if (type === 'missed_call' || type === 'voicemail' || type === 'call') return 'calls';
+  if (type === 'form') return 'forms';
+  if (item && (item.kind === 'search' || type === 'search' || type === 'search_failed')) return 'searches';
+  return 'other';
+}
 
 function toMs(raw) {
   const t = Date.parse(String(raw || ''));
@@ -97,18 +108,41 @@ function loggedEntries(logged, cutoff, userEmail) {
 function buildNotificationHistory(input = {}) {
   const now = Number.isFinite(input.now) ? input.now : Date.now();
   const cutoff = now - (input.days || DEFAULT_DAYS) * 86400000;
-  const kind = KINDS.includes(input.kind) ? input.kind : 'all';
+  const requested = String(input.kind || '');
+  const kind = KINDS.includes(requested) ? requested : 'all';
   const all = [
     ...inboundEntries(input.leads, cutoff),
     ...searchEntries(input.searches, cutoff),
     ...loggedEntries(input.logged, cutoff, input.userEmail),
   ];
-  const counts = { all: all.length, inbound: 0, search: 0, other: 0 };
-  for (const e of all) counts[e.kind] += 1;
-  const items = (kind === 'all' ? all : all.filter((e) => e.kind === kind))
+  const counts = {
+    all: all.length,
+    inbound: 0,
+    search: 0,
+    other: 0,
+    email: 0,
+    sms: 0,
+    calls: 0,
+    forms: 0,
+    searches: 0,
+  };
+  for (const e of all) {
+    counts[e.kind] += 1;
+    const channel = notificationChannel(e);
+    if (channel !== 'other') counts[channel] += 1;
+  }
+  const items = (
+    kind === 'all'
+      ? all
+      : kind === 'search' || kind === 'searches'
+        ? all.filter((e) => e.kind === 'search')
+        : kind === 'inbound' || kind === 'other'
+          ? all.filter((e) => e.kind === kind)
+          : all.filter((e) => notificationChannel(e) === kind)
+  )
     .sort((a, b) => toMs(b.at) - toMs(a.at))
     .slice(0, input.limit || DEFAULT_LIMIT);
   return { items, counts, kind };
 }
 
-module.exports = { buildNotificationHistory, KINDS };
+module.exports = { buildNotificationHistory, notificationChannel, KINDS };
