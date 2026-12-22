@@ -10,7 +10,7 @@ const instantlyClient = require('./instantlyClient');
 const { toSyncDisplayName, isAllCapsName } = require('../utils/nameCleaner');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_LEADS = 2000;
+const MAX_LEADS = 10000;
 const FILL_MISSING_BUDGET_MS = 8000;
 
 function clean(value, max = 180) {
@@ -337,12 +337,19 @@ async function exportLeads({
       fetchImpl,
       idempotencyKey: `adhello-${Date.now()}-${i}`,
     });
-    totals.uploaded += num(summary.leads_uploaded);
-    totals.duplicated += num(summary.duplicated_leads);
+    let uploadedNow = num(summary.leads_uploaded);
+    if (!uploadedNow && Array.isArray(summary.created_leads) && summary.created_leads.length) {
+      uploadedNow = summary.created_leads.length;
+    }
+    totals.uploaded += uploadedNow;
+    totals.duplicated += num(summary.duplicated_leads) + num(summary.skipped_count);
     totals.skippedByInstantly += num(summary.skipped_count);
     totals.invalidEmail += num(summary.invalid_email_count);
     totals.inBlocklist += num(summary.in_blocklist);
     totals.sent += num(summary.total_sent) || slice.length;
+    if (summary.remaining_in_plan != null && summary.remaining_in_plan !== '') {
+      totals.remainingInPlan = num(summary.remaining_in_plan);
+    }
     slice.forEach((row) => {
       if (row.leadKey) sentKeys.add(row.leadKey);
     });
@@ -365,7 +372,7 @@ async function exportLeads({
   }
 
   let filledMissing = { updated: 0, checked: 0 };
-  // Instantly skips duplicates via skip_if_in_*; patch blank fields on existing rows.
+  // Instantly leaves duplicates already in this campaign; patch blank fields on those rows.
   if (fillMissing !== false && prepared.length && typeof api.listLeads === 'function' && typeof api.patchLead === 'function') {
     try {
       let budgetTimer = null;

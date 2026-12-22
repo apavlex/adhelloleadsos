@@ -154,30 +154,17 @@ router.post('/export', async (req, res) => {
     const campaignId = String(body.campaignId || '').trim();
     const listId = String(body.listId || '').trim();
     const integrationEnv = await workspaceIntegrations.getResolvedIntegrationEnv(req.workspaceId);
+    const found = await dbService.getLeadsByKeys(leadKeys, req.workspaceId);
+    const visible = filterLeadsForRequest(req, found);
     const leads = [];
-    const missing = [];
     const seen = new Set();
-    for (const raw of leadKeys) {
-      // eslint-disable-next-line no-await-in-loop
-      let lead = await dbService.getLead(raw, req.workspaceId);
-      if (!lead) {
-        // eslint-disable-next-line no-await-in-loop
-        const resolved = await dbService.resolveLeadStorageKey(raw, req.workspaceId);
-        if (resolved) {
-          // eslint-disable-next-line no-await-in-loop
-          lead = await dbService.getLead(resolved, req.workspaceId);
-        }
-      }
-      const allowed = lead ? filterLeadsForRequest(req, [lead]) : [];
-      const visible = allowed[0];
-      if (!visible) {
-        missing.push(raw);
-        continue;
-      }
-      if (seen.has(visible.key)) continue;
-      seen.add(visible.key);
-      leads.push(visible);
-    }
+    visible.forEach((lead) => {
+      const key = String((lead && lead.key) || '').trim();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      leads.push(lead);
+    });
+    const missing = Math.max(0, leadKeys.length - leads.length);
     if (!leads.length) {
       return res.status(404).json({ success: false, error: 'None of the selected leads are in this workspace.' });
     }
@@ -188,7 +175,7 @@ router.post('/export', async (req, res) => {
       integrationEnv,
       markLead: (key, stamp) => dbService.updateLead(key, stamp, req.workspaceId),
     });
-    return res.json({ success: true, missing: missing.length, ...result });
+    return res.json({ success: true, missing, ...result });
   } catch (e) {
     const code = e && e.code;
     const status =
