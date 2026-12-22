@@ -151,6 +151,18 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-22 — Pipeline columns can show insurance effective date (1.0.960)
+
+### Symptom
+- Alex could list leads by effective date, but the pipeline Columns menu had no Effective date option, so those dates were not visible on the table.
+
+### Fix
+- Add an Effective date column, hidden until it is checked in Columns. The cell reads the lead field, import EffDate, and notes labeled Effective.
+- Carriers / trucking workspace defaults turn the column on. Sort uses the parsed date.
+
+### Key files
+- `views/partials/pipeline_lead_rows.ejs`, `views/partials/leads_pipeline_core.ejs`, `public/js/app.js`, `services/leadPanelNormalize.js`, `services/pipelineColumnPresets.js`
+
 ## 2026-12-22 — Bell Mark all reviewed left inbound count (1.0.959)
 
 ### Symptom

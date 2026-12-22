@@ -4,6 +4,7 @@
  */
 
 const { applyCarrierSellingPoints } = require('./carrierSellingPoints');
+const { leadEffectiveDates } = require('./leadEffectiveDates');
 
 function hasContactValue(v) {
   const s = v == null ? '' : String(v).trim();
@@ -215,7 +216,12 @@ function normalizeLeadForPanel(lead) {
     out.tags = [];
   }
 
-  return applyCarrierSellingPoints(out);
+  const normalized = applyCarrierSellingPoints(out);
+  if (!hasContactValue(normalized.insuranceEffectiveDate)) {
+    const hits = leadEffectiveDates(normalized);
+    if (hits[0] && hits[0].raw) normalized.insuranceEffectiveDate = hits[0].raw;
+  }
+  return normalized;
 }
 
 function coalesceReviewSnippets(lead) {

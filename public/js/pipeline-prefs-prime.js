@@ -243,6 +243,7 @@
     { id: 'webPlatform', defaultHidden: true },
     { id: 'aiAudit', defaultHidden: true },
     { id: 'lastEnriched', defaultHidden: true },
+    { id: 'effectiveDate', defaultHidden: true },
     { id: 'actions' },
   ];
 

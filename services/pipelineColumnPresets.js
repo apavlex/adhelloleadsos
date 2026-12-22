@@ -54,6 +54,7 @@ const ALL_TOGGLE_IDS = Object.freeze([
   'webPlatform',
   'aiAudit',
   'lastEnriched',
+  'effectiveDate',
   'actions',
 ]);
 
@@ -99,7 +100,7 @@ const PRESET_CATALOG = Object.freeze([
     id: PRESET_IDS.CARRIERS,
     label: 'Carriers / trucking',
     bestFor: 'FMCSA lists, motor carriers, trucking insurance',
-    hint: 'Keeps company + MC/DOT/insurance chips, contacts, and pipeline. Hides Maps review/GBP columns.',
+    hint: 'Keeps company + MC/DOT/insurance chips, effective date, contacts, and pipeline. Hides Maps review/GBP columns.',
     density: 'comfortable',
     on: [
       'company',
@@ -113,6 +114,7 @@ const PRESET_CATALOG = Object.freeze([
       'cadence',
       'city',
       'state',
+      'effectiveDate',
       'added',
       'pipeline',
       'methods',

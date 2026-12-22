@@ -159,6 +159,7 @@ registerEjsEngine(app);
 app.locals.labelReviewFreshness = require('./services/reviewFreshness').labelReviewFreshness;
 app.locals.resolveCarrierSellingPoints =
   require('./services/carrierSellingPoints').resolveCarrierSellingPoints;
+app.locals.leadEffectiveDates = require('./services/leadEffectiveDates').leadEffectiveDates;
 app.locals.resolveGoogleMapsSearchHref =
   require('./services/googleMapsSearchHref').resolveGoogleMapsSearchHref;
 app.locals.buildGoogleMapsSearchQuery =

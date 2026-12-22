@@ -347,6 +347,20 @@
                 if (Number.isFinite(_ms) && _ms > _lastEnrichedMs) { _lastEnrichedMs = _ms; _lastEnrichedRaw = String(v); }
               });
               var _lastEnrichedShort = _lastEnrichedMs ? wsDate(_lastEnrichedRaw, { month: 'short', day: 'numeric' }) : '';
+              var _effHits = typeof leadEffectiveDates === 'function' ? leadEffectiveDates(lead) : [];
+              var _effHit = _effHits.length ? _effHits[0] : null;
+              var _effRaw = _effHit ? String(_effHit.raw || '').trim() : String(lead.insuranceEffectiveDate || '').trim();
+              var _effIso = _effHit ? String(_effHit.iso || '') : '';
+              var _effShort = '';
+              if (_effHit) {
+                var _effMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                _effShort = _effMonths[_effHit.month - 1] + ' ' + _effHit.day + ', ' + _effHit.year;
+              } else if (_effRaw) {
+                _effShort = _effRaw;
+              }
+              var _effTitle = _effHits.length > 1
+                ? _effHits.map(function (d) { return d.raw; }).join(', ')
+                : (_effRaw || '');
               var _emLower = _em.toLowerCase();
               var _otherEmails = [];
               var _contactsArr = Array.isArray(lead.contacts) ? lead.contacts : [];
@@ -465,6 +479,7 @@
                 data-decision-maker-name="<%= plcEscAttr(String(lead.decisionMakerName || '')) %>"
                 data-decision-maker-title="<%= plcEscAttr(String(lead.decisionMakerTitle || '')) %>"
                 data-last-enriched-ms="<%= _lastEnrichedMs %>"
+                data-effective-date-iso="<%= plcEscAttr(_effIso) %>"
                 data-tags='<%= JSON.stringify(Array.isArray(lead.tags) ? lead.tags : []) %>'
                 data-updates="[]"
                 data-logs-snippet="[]">
@@ -855,6 +870,9 @@
               </td>
               <td data-plc="lastEnriched" class="px-2 align-middle border-b border-brand-border/15 dark:border-white/[0.07] whitespace-nowrap">
                 <span class="text-[10px] font-semibold text-brand-muted dark:text-slate-400 tabular-nums" title="<%= plcEscAttr(_lastEnrichedRaw) %>"><%= _lastEnrichedShort || '—' %></span>
+              </td>
+              <td data-plc="effectiveDate" class="px-2 align-middle border-b border-brand-border/15 dark:border-white/[0.07] whitespace-nowrap">
+                <span class="text-[10px] font-semibold text-brand-dark dark:text-slate-200 tabular-nums" title="<%= plcEscAttr(_effTitle) %>"><%= _effShort || '—' %></span>
               </td>
               <td data-plc="actions" class="lead-actions-cell lead-col-tail-tight px-1.5 pr-4 sm:pr-5 align-middle border-b border-brand-border/15 dark:border-white/[0.07] text-right">
                 <div class="flex items-center justify-end gap-1">
