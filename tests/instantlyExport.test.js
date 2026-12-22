@@ -107,7 +107,7 @@ test('addLeads posts a bearer token and one destination', async () => {
   const body = JSON.parse(seen.init.body);
   assert.equal(body.campaign_id, 'camp-1');
   assert.equal(body.list_id, undefined);
-  assert.equal(body.skip_if_in_campaign, true);
+  assert.equal(body.skip_if_in_campaign, undefined);
   assert.equal(body.verify_leads_on_import, false);
   assert.equal(body.idempotency_key, 'batch-1');
 });
@@ -139,6 +139,45 @@ test('export skips leads with no email and sums Instantly counts', async () => {
   assert.equal(result.payloadsSent, 1);
   assert.deepEqual(marked.map((row) => row.key), ['lead:1']);
   assert.equal(marked[0].stamp.instantlyDestinationId, 'camp-1');
+});
+
+test('export counts Instantly skips and created leads when uploaded is 0', async () => {
+  const skipped = await instantlyExport.exportLeads({
+    integrationEnv: { INSTANTLY_API_KEY: 'secret-key' },
+    campaignId: 'camp-1',
+    leads: [{ key: 'lead:1', title: 'Spark Electric', email: 'ada@spark.example' }],
+    client: {
+      isConfigured: () => true,
+      addLeads: async () => ({
+        total_sent: 1,
+        leads_uploaded: 0,
+        duplicated_leads: 0,
+        skipped_count: 1,
+        invalid_email_count: 0,
+        in_blocklist: 0,
+      }),
+    },
+    fillMissing: false,
+  });
+  assert.equal(skipped.uploaded, 0);
+  assert.equal(skipped.duplicated, 1);
+  assert.equal(skipped.skippedByInstantly, 1);
+
+  const created = await instantlyExport.exportLeads({
+    integrationEnv: { INSTANTLY_API_KEY: 'secret-key' },
+    campaignId: 'camp-1',
+    leads: [{ key: 'lead:9', title: 'Nova Haul', email: 'pat@nova.example' }],
+    client: {
+      isConfigured: () => true,
+      addLeads: async () => ({
+        total_sent: 1,
+        leads_uploaded: 0,
+        created_leads: [{ id: 'lead-9', email: 'pat@nova.example', index: 0 }],
+      }),
+    },
+    fillMissing: false,
+  });
+  assert.equal(created.uploaded, 1);
 });
 
 test('a rejected key surfaces Instantly’s message', async () => {
@@ -227,11 +266,12 @@ test('Instantly send UI shows loading and looks up only selected leads', () => {
   assert.match(js, /SEND_TIMEOUT_MS/);
   assert.match(js, /AbortController/);
   assert.match(js, /timed out/);
-  assert.match(js, /Transferred ' \+ safeDone \+ ' of ' \+ safeTotal/);
+  assert.match(js, /Transferred ' \+ safeDone \+ ' of ' \+ safeTotal \+ ' · ' \+ safeUploaded \+ ' uploaded'/);
+  assert.match(js, /already in Instantly/);
   assert.match(js, /BATCH_SIZE/);
   assert.match(modal, /instantlyExportStatus/);
   assert.match(modal, /instantlyExportProgressBar/);
-  assert.match(route, /getLead\(/);
+  assert.match(route, /getLeadsByKeys\(/);
   assert.doesNotMatch(route, /getAllLeads/);
 });
 

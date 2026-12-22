@@ -151,6 +151,23 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-20 — Instantly Send uploaded 0 / stuck at 0 (1.0.957)
+
+### Symptom
+- Pipeline Instantly send of 2491 leads sat at 0, then **Sent 0 to Instantly · 97 skipped (no email)**.
+
+### Cause
+- `skip_if_in_campaign` skipped leads already in any Instantly campaign; UI only showed `leads_uploaded`.
+- A stale tab still ran the pre-1.0.952 client, which sent the whole selection in one request and looked up leads one key at a time.
+
+### Fix
+- Add to the chosen campaign/list without the workspace-wide skip flags.
+- Count Instantly `skipped_count` + `duplicated_leads` as already in Instantly; show uploaded/invalid/blocklist.
+- Load selected leads in one KV batch. Progress shows transferred and uploaded on the modal and bulk bar.
+
+### Key files
+- `public/js/instantly-export.js`, `routes/instantly.js`, `services/instantlyExport.js`, `services/instantlyClient.js`, `services/database.js`
+
 ## 2026-12-20 — Carrier import collapsed different USDOT rows (1.0.956)
 
 ### Symptom

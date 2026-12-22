@@ -817,6 +817,62 @@ module.exports = {
   },
 
   /**
+   * Load many leads with one KV read. Direct storage-key hits skip the per-lead
+   * fallback scan that made large Instantly sends sit at 0.
+   */
+  async getLeadsByKeys(keys, workspaceId) {
+    const unique = [...new Set((keys || []).map((k) => String(k || '').trim()).filter(Boolean))];
+    const storageCandidates = (raw) => {
+      const variants = [raw];
+      if (/^lead:/i.test(raw)) variants.push(raw.replace(/^lead:/i, ''));
+      else variants.push(`lead:${raw}`);
+      return [...new Set(variants.map((v) => (/^lead:/i.test(v) ? v : `lead:${v}`)))];
+    };
+    const candidates = [];
+    unique.forEach((raw) => {
+      storageCandidates(raw).forEach((key) => candidates.push(key));
+    });
+    const rawByKey = kvGetMany(candidates);
+    const found = [];
+    const unresolved = [];
+    unique.forEach((raw) => {
+      let hit = null;
+      let storageKey = '';
+      storageCandidates(raw).some((candidate) => {
+        if (!rawByKey.has(candidate)) return false;
+        hit = rawByKey.get(candidate);
+        storageKey = candidate;
+        return true;
+      });
+      if (hit == null) {
+        unresolved.push(raw);
+        return;
+      }
+      try {
+        const parsed = typeof hit === 'string' ? JSON.parse(hit) : hit;
+        if (!parsed || typeof parsed !== 'object') {
+          unresolved.push(raw);
+          return;
+        }
+        found.push(
+          normalizeLeadForPanel({
+            ...parsed,
+            key: parsed.key || storageKey,
+          }),
+        );
+      } catch {
+        unresolved.push(raw);
+      }
+    });
+    for (const raw of unresolved) {
+      // eslint-disable-next-line no-await-in-loop
+      const lead = await this.getLead(raw, workspaceId);
+      if (lead) found.push(lead);
+    }
+    return found;
+  },
+
+  /**
    * Title + workspace for many lead keys in one query (no full-lead parse).
    * @returns {Map<string, {title: string, workspaceId: string}>}
    */
