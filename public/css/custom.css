@@ -4076,7 +4076,8 @@ body.find-leads-page #findTypeTabs .find-type-tab {
 }
 
 .nav-inbound-badge.hidden,
-#notificationDropdown.has-inbound #notificationList > div.italic:only-child {
+#notificationDropdown.has-inbound #notificationList > div.italic:only-child,
+#notificationDropdown.has-inbound #notificationList .notif-caught-up {
   display: none !important;
 }
 

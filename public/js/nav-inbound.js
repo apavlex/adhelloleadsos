@@ -19,10 +19,30 @@
     email: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
   };
 
-  var section, list, count, badge, dropdown, ghlToggle, ghlStatus;
+  var section, list, count, badge, dropdown, ghlToggle, ghlStatus, tabs;
   var seen = null;
   var loading = false;
   var ghlPaused = false;
+  var inboundItems = [];
+  var activeTab = 'all';
+  var TABS = [
+    { id: 'email', label: 'Email' },
+    { id: 'sms', label: 'SMS' },
+    { id: 'calls', label: 'Calls' },
+    { id: 'forms', label: 'Forms' },
+    { id: 'searches', label: 'Searches' },
+    { id: 'other', label: 'Other' },
+  ];
+
+  function channelOf(type, kind) {
+    var t = String(type || '');
+    if (t === 'email') return 'email';
+    if (t === 'sms') return 'sms';
+    if (t === 'missed_call' || t === 'voicemail' || t === 'call') return 'calls';
+    if (t === 'form') return 'forms';
+    if (kind === 'search' || t === 'search' || t === 'search_failed') return 'searches';
+    return 'other';
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -56,7 +76,7 @@
       (it.label ? ' · ' + esc(it.label) : '') +
       (it.count > 1 ? ' · ' + it.count + ' events' : '');
     return (
-      '<li class="px-4 py-3 flex items-start gap-3 border-t border-brand-border dark:border-white/5 first:border-0" data-nav-inbound-row="' + esc(it.leadKey) + '">' +
+      '<li class="px-4 py-3 flex items-start gap-3 border-t border-brand-border dark:border-white/5 first:border-0" data-nav-inbound-row="' + esc(it.leadKey) + '" data-nav-inbound-type="' + esc(it.type) + '">' +
       '<span class="shrink-0 mt-0.5 grid place-items-center w-8 h-8 rounded-xl ' + (TONES[it.type] || TONES.sms) + '" aria-hidden="true">' +
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' + (ICONS[it.type] || ICONS.sms) + '</svg></span>' +
       '<div class="min-w-0 flex-1">' +
@@ -96,9 +116,84 @@
     ids.forEach(function (id) { seen[id] = true; });
   }
 
+  function recentRows() {
+    return Array.prototype.slice.call(document.querySelectorAll('#notificationList [data-notif-type], #notificationList [data-notif-kind]'));
+  }
+
+  function tabCounts() {
+    var counts = { email: 0, sms: 0, calls: 0, forms: 0, searches: 0, other: 0 };
+    inboundItems.forEach(function (it) {
+      counts[channelOf(it.type)] += 1;
+    });
+    recentRows().forEach(function (row) {
+      var ch = channelOf(row.getAttribute('data-notif-type'), row.getAttribute('data-notif-kind'));
+      if (ch === 'searches' || ch === 'other') counts[ch] += 1;
+    });
+    return counts;
+  }
+
+  function renderTabs() {
+    if (!tabs) return;
+    var counts = tabCounts();
+    var present = TABS.filter(function (t) { return counts[t.id] > 0; });
+    if (!present.length) {
+      tabs.innerHTML = '';
+      tabs.classList.add('hidden');
+      activeTab = 'all';
+      applyTab();
+      return;
+    }
+    if (activeTab !== 'all' && !counts[activeTab]) activeTab = 'all';
+    var buttons = [{ id: 'all', label: 'All' }].concat(present);
+    tabs.innerHTML = buttons
+      .map(function (t) {
+        var on = activeTab === t.id;
+        var n = t.id === 'all' ? inboundItems.length + counts.searches + counts.other : counts[t.id];
+        return (
+          '<button type="button" role="tab" data-nav-notif-tab="' +
+          t.id +
+          '" aria-selected="' +
+          (on ? 'true' : 'false') +
+          '" class="rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ' +
+          (on
+            ? 'bg-brand-yellow text-brand-dark'
+            : 'text-brand-muted hover:text-brand-dark dark:hover:text-white') +
+          '">' +
+          t.label +
+          ' <span class="tabular-nums opacity-70">' +
+          n +
+          '</span></button>'
+        );
+      })
+      .join('');
+    tabs.classList.remove('hidden');
+    applyTab();
+  }
+
+  function applyTab() {
+    var rows = list ? list.querySelectorAll('[data-nav-inbound-row]') : [];
+    var visibleInbound = 0;
+    Array.prototype.forEach.call(rows, function (row) {
+      var show = activeTab === 'all' || channelOf(row.getAttribute('data-nav-inbound-type')) === activeTab;
+      row.classList.toggle('hidden', !show);
+      if (show) visibleInbound += 1;
+    });
+    if (section) section.classList.toggle('hidden', !visibleInbound);
+    if (count) count.textContent = String(visibleInbound);
+    recentRows().forEach(function (row) {
+      var ch = channelOf(row.getAttribute('data-notif-type'), row.getAttribute('data-notif-kind'));
+      var show = activeTab === 'all' || ch === activeTab;
+      // Inbound emails and texts already have their own rows. Hide the duplicate recent copy.
+      if (ch === 'email' || ch === 'sms' || ch === 'calls' || ch === 'forms') show = false;
+      row.classList.toggle('hidden', !show);
+    });
+  }
+
   function render(items) {
-    if (list) list.innerHTML = items.map(rowHtml).join('');
-    setCount(items.length);
+    inboundItems = Array.isArray(items) ? items : [];
+    if (list) list.innerHTML = inboundItems.map(rowHtml).join('');
+    setCount(inboundItems.length);
+    renderTabs();
   }
 
   function renderGhlToggle(paused) {
@@ -190,6 +285,18 @@
     count = document.getElementById('navInboundCount');
     badge = document.getElementById('navInboundBadge');
     dropdown = document.getElementById('notificationDropdown');
+    tabs = document.getElementById('navNotificationTabs');
+
+    if (tabs) {
+      tabs.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-nav-notif-tab]');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        activeTab = btn.getAttribute('data-nav-notif-tab') || 'all';
+        renderTabs();
+      });
+    }
 
     section.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-nav-inbound-done]');
@@ -207,6 +314,13 @@
     }
     document.addEventListener('adhello:nav-popover', function (e) {
       if (e.detail && e.detail.id === 'notifications') refresh();
+    });
+    document.addEventListener('adhello:notifications-reviewed', function () {
+      render([]);
+      refresh(true);
+    });
+    document.addEventListener('adhello:bell-recent-rendered', function () {
+      renderTabs();
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') refresh();

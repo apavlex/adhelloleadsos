@@ -26,7 +26,13 @@ test('bell and history templates expose Mark reviewed', () => {
   const js = fs.readFileSync(path.join(__dirname, '../public/js/nav-notifications.js'), 'utf8');
   const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
   assert.match(nav, /notificationMarkReviewed/);
+  assert.match(nav, /navNotificationTabs/);
   assert.match(nav, /Mark all reviewed/);
+  const inboundJs = fs.readFileSync(path.join(__dirname, '../public/js/nav-inbound.js'), 'utf8');
+  assert.match(inboundJs, /data-nav-notif-tab/);
+  assert.match(inboundJs, /adhello:notifications-reviewed/);
+  const route = fs.readFileSync(path.join(__dirname, '../routes/notifications.js'), 'utf8');
+  assert.match(route, /getReviewedMs/);
   assert.match(page, /Mark all reviewed/);
   assert.match(js, /\/notifications\/reviewed/);
   assert.match(js, /CLEAR_NOTIFICATIONS/);

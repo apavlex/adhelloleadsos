@@ -2753,11 +2753,26 @@
         .replace(/"/g, '&quot;');
     }
 
+    function isInboundBellType(type) {
+      return (
+        type === 'email' ||
+        type === 'sms' ||
+        type === 'missed_call' ||
+        type === 'voicemail' ||
+        type === 'call' ||
+        type === 'form'
+      );
+    }
+
     function buildRecentBellHtml(items, meta) {
       meta = meta || {};
-      if (!items || !items.length) {
+      // Email, SMS, calls, and forms already sit in Waiting on a reply.
+      items = (items || []).filter(function (n) {
+        return n && !isInboundBellType(n.type);
+      });
+      if (!items.length) {
         return (
-          '<div class="p-6 text-center">' +
+          '<div class="notif-caught-up p-6 text-center">' +
           '<p class="text-brand-muted dark:text-slate-500 italic text-[11px] mb-2">' +
           (meta.caughtUp
             ? 'You\'re caught up — no new notifications since your last review.'
@@ -2786,6 +2801,10 @@
           return (
             '<a href="' +
             href +
+            '" data-notif-type="' +
+            escBell(n.type || '') +
+            '" data-notif-kind="' +
+            escBell(n.kind || '') +
             '" class="block px-4 py-3 border-t border-brand-border dark:border-white/5 first:border-0 hover:bg-brand-cream/30 dark:hover:bg-white/5 transition-colors">' +
             '<div class="flex items-baseline gap-2">' +
             '<span class="text-[11px] font-black text-brand-dark dark:text-white uppercase tracking-tight truncate min-w-0">' +
@@ -2812,6 +2831,9 @@
         caughtUp: recentBellCache.caughtUp,
       });
       notificationList.innerHTML = (autoOutreachHtml || '') + html;
+      try {
+        document.dispatchEvent(new CustomEvent('adhello:bell-recent-rendered'));
+      } catch (_) {}
       if (notificationPing) {
         if (recentBellCache.unreadCount > 0) {
           notificationPing.classList.remove('hidden');
@@ -2868,6 +2890,9 @@
       if (notificationList) {
         notificationList.innerHTML = buildRecentBellHtml([], { caughtUp: true });
       }
+      try {
+        document.dispatchEvent(new CustomEvent('adhello:bell-recent-rendered'));
+      } catch (_) {}
     }
 
     function markAllNotificationsReviewed() {
@@ -2904,6 +2929,9 @@
               : Promise.resolve();
           // Update bell immediately — do not wait on OS tray clear or task refresh.
           applyCaughtUpBellUi();
+          try {
+            document.dispatchEvent(new CustomEvent('adhello:notifications-reviewed'));
+          } catch (_) {}
           if (typeof window.showAppToast === 'function') {
             window.showAppToast('Notifications reviewed — phone alerts on this device were cleared.', {
               variant: 'success',
