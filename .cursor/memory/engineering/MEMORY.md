@@ -151,6 +151,18 @@
 - `routes/api.js` webhook, `routes/instantly.js` reply, `routes/workspace.js` webhook URL
 - `views/engagement.ejs`, `views/workspace/sections/integrations.ejs`
 
+## 2026-12-22 — Alex can find leads by insurance effective date (1.0.957)
+
+### Symptom
+- Asking Alex to review leads and find effective dates for next month returned that there was no tool for policy dates. search_leads does not return effective dates, and get_lead drops import notes.
+
+### Fix
+- `find_leads_by_effective_date` scans CRM leads for insurance effective dates on the lead, import fields, and notes labeled Effective.
+- Next month / a named month matches that month in any year unless the user names a year, because carrier EffDate is often the original policy year.
+
+### Key files
+- `services/leadEffectiveDates.js`, `services/mcp/mcpCrmService.js`, `services/pavlex/pavlexConstants.js`
+
 ## 2026-12-20 — Carrier import collapsed different USDOT rows (1.0.956)
 
 ### Symptom

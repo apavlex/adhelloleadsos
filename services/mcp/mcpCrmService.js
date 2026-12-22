@@ -13,6 +13,12 @@ const {
 const { buildFolderTree, folderKeysIncludingDescendants } = require('../folderTree');
 const { normalizeLeadKey: normalizeActivityKey } = require('../teamActivity');
 const leadPeople = require('./mcpLeadPeople');
+const pipelineStagesService = require('../pipelineStagesService');
+const {
+  leadEffectiveDates,
+  dateMatchesWindow,
+  resolveEffectiveDateWindow,
+} = require('../leadEffectiveDates');
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
@@ -671,6 +677,114 @@ async function searchLeads(ctx, { query, limit, offset }) {
   };
 }
 
+function leadStageLabel(lead, stageNameById) {
+  const sid = String((lead && lead.stageId) || '').trim();
+  if (sid && stageNameById && stageNameById.has(sid)) return stageNameById.get(sid);
+  return String((lead && lead.status) || '').trim();
+}
+
+/**
+ * Scan CRM leads for insurance / policy effective dates in a month or date range.
+ * Default window is next month, matching the month in any year (renewal anniversary).
+ */
+async function findLeadsByEffectiveDate(ctx, args = {}) {
+  const { workspaceId, userEmail } = ctx;
+  const lim = clampLimit(args.limit);
+  const off = clampOffset(args.offset);
+  const workspace = (await dbService.getWorkspace(workspaceId)) || {};
+  const window = resolveEffectiveDateWindow(args, {
+    timeZone: workspace.timezone || 'America/Los_Angeles',
+  });
+
+  const reqLike = buildReqLike(workspaceId, userEmail);
+  const all = await dbService.getAllLeads(workspaceId);
+  let visible = filterLeadsForRequest(reqLike, all);
+
+  let folder = null;
+  if (args.folder_id || args.folder_name || args.folder_key) {
+    folder = await resolveFolderRef(workspaceId, args);
+    const folders = await dbService.listFolders(workspaceId);
+    const keys = folderKeySet(folders, folder.key, wantsSubfolders(args));
+    visible = visible.filter((l) => keys.has(String(l.folderKey || '').trim()));
+  }
+
+  const stages = await pipelineStagesService.ensureWorkspaceStagesSeeded(workspaceId);
+  const stageNameById = new Map(
+    (stages || []).filter((s) => s && s.id).map((s) => [String(s.id), String(s.name || s.key || '')]),
+  );
+  const stage = String(args.stage || args.status || '').trim().toLowerCase();
+  if (stage) {
+    const stageHit = (stages || []).find(
+      (s) =>
+        String(s.id || '').toLowerCase() === stage ||
+        String(s.name || '').toLowerCase() === stage ||
+        String(s.key || '').toLowerCase() === stage,
+    );
+    visible = visible.filter((l) => {
+      if (stageHit) return String(l.stageId || '') === String(stageHit.id);
+      const status = String(l.status || '').trim().toLowerCase();
+      return status === stage;
+    });
+  }
+
+  const folders = await dbService.listFolders(workspaceId);
+  const folderByKey = new Map(
+    (folders || []).filter((f) => f && f.key).map((f) => [String(f.key), String(f.name || 'Folder')]),
+  );
+
+  let withDate = 0;
+  const matched = [];
+  for (const lead of visible) {
+    const dates = leadEffectiveDates(lead);
+    if (!dates.length) continue;
+    withDate += 1;
+    const hits = dates.filter((d) => dateMatchesWindow(d, window));
+    if (!hits.length) continue;
+    const folderKey = String(lead.folderKey || '').trim();
+    matched.push({
+      key: lead.key,
+      title: lead.title || '',
+      phone: lead.phone && lead.phone !== 'N/A' ? lead.phone : '',
+      email: lead.email && lead.email !== 'N/A' ? lead.email : '',
+      city: lead.city || '',
+      state: lead.state || '',
+      stage: leadStageLabel(lead, stageNameById),
+      folderKey,
+      folderName: folderKey ? folderByKey.get(folderKey) || '' : '',
+      mcNumber: lead.mcNumber || '',
+      dotNumber: lead.dotNumber || '',
+      insuranceCompany: lead.insuranceCompany || '',
+      insuranceCoverage: lead.insuranceCoverage || '',
+      effectiveDate: hits[0].raw,
+      effectiveDates: hits.map((d) => d.raw),
+      effectiveDateIso: hits[0].iso,
+    });
+  }
+
+  matched.sort((a, b) => {
+    const day = String(a.effectiveDateIso).localeCompare(String(b.effectiveDateIso));
+    if (day) return day;
+    return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+  });
+
+  const page = matched.slice(off, off + lim);
+  return {
+    window,
+    scanned: visible.length,
+    with_effective_date: withDate,
+    missing_effective_date: visible.length - withDate,
+    folder: folder ? { key: folder.key, name: folder.name } : null,
+    stage: stage ? String(args.stage || args.status).trim() : '',
+    leads: page,
+    pagination: {
+      limit: lim,
+      offset: off,
+      total: matched.length,
+      hasMore: off + lim < matched.length,
+    },
+  };
+}
+
 module.exports = {
   MCP_UPDATABLE_LEAD_FIELDS,
   LIST_SORTS,
@@ -686,4 +800,5 @@ module.exports = {
   updateLead,
   bulkUpdateLeads,
   searchLeads,
+  findLeadsByEffectiveDate,
 };
